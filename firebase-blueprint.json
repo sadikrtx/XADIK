@@ -1,0 +1,420 @@
+{
+  "entities": {
+    "LocalizedText": {
+      "title": "LocalizedText",
+      "description": "Bilingual text field containing Bengali and English copy",
+      "type": "object",
+      "properties": {
+        "bn": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Bengali text"
+        },
+        "en": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "English text"
+        }
+      },
+      "required": ["bn", "en"]
+    },
+    "StatItem": {
+      "title": "StatItem",
+      "description": "Hero highlight metric item",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "Numeric stat value"
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Stat suffix such as + or %"
+        },
+        "labelBn": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Bengali label"
+        },
+        "labelEn": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "English label"
+        }
+      },
+      "required": ["value", "suffix", "labelBn", "labelEn"]
+    },
+    "SocialLinks": {
+      "title": "SocialLinks",
+      "description": "Optional public social profile URLs",
+      "type": "object",
+      "properties": {
+        "facebook": { "type": "string", "maxLength": 300 },
+        "youtube": { "type": "string", "maxLength": 300 },
+        "tiktok": { "type": "string", "maxLength": 300 },
+        "linkedin": { "type": "string", "maxLength": 300 },
+        "github": { "type": "string", "maxLength": 300 },
+        "whatsapp": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["facebook", "youtube", "tiktok", "linkedin", "github", "whatsapp"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site configuration for XADIK portfolio and digital store",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public site brand name (e.g. XADIK)"
+        },
+        "siteLogoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional override image URL for the site logo wordmark"
+        },
+        "heroBadge": { "$ref": "#/entities/LocalizedText" },
+        "heroTitleA": { "$ref": "#/entities/LocalizedText" },
+        "heroTitleAccent": { "$ref": "#/entities/LocalizedText" },
+        "heroSubtitle": { "$ref": "#/entities/LocalizedText" },
+        "heroPhotoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional override URL for hero portrait photo"
+        },
+        "aboutTitle": { "$ref": "#/entities/LocalizedText" },
+        "aboutText": { "$ref": "#/entities/LocalizedText" },
+        "aboutPhotoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional override URL for about section portrait photo"
+        },
+        "stats": {
+          "type": "array",
+          "description": "Bounded list of up to 6 hero statistics"
+        },
+        "socials": { "$ref": "#/entities/SocialLinks" },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Public business phone number"
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional public business email"
+        },
+        "footerAbout": { "$ref": "#/entities/LocalizedText" }
+      },
+      "required": [
+        "heroBadge",
+        "heroTitleA",
+        "heroTitleAccent",
+        "heroSubtitle",
+        "stats",
+        "socials",
+        "contactPhone",
+        "contactEmail",
+        "footerAbout"
+      ]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Portfolio showcase project displayed in the Portfolio grid and Project Detail page",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "Unique URL slug and document ID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Brand name shown identically in both languages"
+        },
+        "taglineBn": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "taglineEn": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "descriptionBn": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "descriptionEn": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "featuresBn": { "type": "array", "description": "Up to 10 Bengali feature bullets" },
+        "featuresEn": { "type": "array", "description": "Up to 10 English feature bullets" },
+        "tech": { "type": "array", "description": "Up to 12 technology tags" },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["live", "coming-soon", "android"],
+          "maxLength": 20
+        },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "galleryImages": { "type": "array", "description": "Up to 4 optional gallery image URLs" },
+        "resultsBn": { "type": "array", "description": "Up to 3 optional Bengali result/metric lines" },
+        "resultsEn": { "type": "array", "description": "Up to 3 optional English result/metric lines" },
+        "category": { "type": "string", "maxLength": 40, "description": "Optional project category for related project matching" },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": [
+        "slug",
+        "name",
+        "taglineBn",
+        "taglineEn",
+        "descriptionBn",
+        "descriptionEn",
+        "featuresBn",
+        "featuresEn",
+        "tech",
+        "liveUrl",
+        "status",
+        "imageUrl",
+        "sortOrder",
+        "active"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor inquiry submitted via the portfolio Contact form",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Sender name"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 20,
+          "pattern": "^(\\+?880|0)1[3-9][0-9]{8}$",
+          "description": "Bangladesh mobile number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Inquiry message body"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "read"],
+          "maxLength": 16,
+          "description": "Message review status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation"
+        }
+      },
+      "required": ["name", "phone", "message", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator registry entry",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"], "maxLength": 16 }
+      },
+      "required": ["email", "role"]
+    },
+    "PayVerifySettings": {
+      "title": "PayVerifySettings",
+      "description": "Public PayVerify payment connection configuration (contains NO secret keys)",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "payBaseUrl": { "type": "string", "maxLength": 300 },
+        "payWebUrl": { "type": "string", "maxLength": 300 },
+        "deliveryWorkerUrl": { "type": "string", "maxLength": 300 },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 80 }
+      },
+      "required": ["enabled", "payBaseUrl", "payWebUrl", "deliveryWorkerUrl", "storeName"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Digital store product sold via XADIK checkout",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "taglineBn": { "type": "string", "maxLength": 300 },
+        "taglineEn": { "type": "string", "maxLength": 300 },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "descriptionBn": { "type": "string", "maxLength": 3000 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "featuresBn": { "type": "array", "description": "Up to 20 Bengali feature lines" },
+        "featuresEn": { "type": "array", "description": "Up to 20 English feature lines" },
+        "category": { "type": "string", "maxLength": 40 },
+        "price": { "type": "number" },
+        "oldPrice": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "images": { "type": "array", "description": "Up to 10 product image URLs" },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["download", "license", "account", "manual"],
+          "maxLength": 20
+        },
+        "deliveryFileUrl": { "type": "string", "maxLength": 1000 },
+        "featured": { "type": "boolean" },
+        "salesCount": { "type": "number" },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["slug", "name", "price", "deliveryType", "active"]
+    },
+    "LicenseKey": {
+      "title": "LicenseKey",
+      "description": "Single-use license key pool item under a product",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "usedBy": { "type": "string", "maxLength": 32 },
+        "usedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "usedBy"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer digital product order tracked through PayVerify payment and auto-delivery",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productSlug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "buyerPhone": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^01[3-9][0-9]{8}$"
+        },
+        "buyerEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["download", "license", "account", "manual"],
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid", "delivered", "failed"],
+          "maxLength": 20
+        },
+        "payverifySessionId": { "type": "string", "maxLength": 160 },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["", "bkash", "nagad", "rocket", "upay"],
+          "maxLength": 20
+        },
+        "trxId": { "type": "string", "maxLength": 120 },
+        "sender": { "type": "string", "maxLength": 40 },
+        "deliveryInfo": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "deliveredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productId",
+        "productSlug",
+        "productName",
+        "buyerName",
+        "buyerPhone",
+        "buyerEmail",
+        "amount",
+        "deliveryType",
+        "status",
+        "payverifySessionId",
+        "paymentMethod",
+        "trxId",
+        "deliveryInfo",
+        "createdAt"
+      ]
+    },
+    "AdminSettings": {
+      "title": "AdminSettings",
+      "description": "Authorized admin owner email allowlist stored at /settings/admin",
+      "type": "object",
+      "properties": {
+        "ownerEmails": {
+          "type": "array",
+          "description": "List of verified Google email addresses allowed to access /admin"
+        }
+      },
+      "required": ["ownerEmails"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Buyer testimonial submitted publicly as pending and displayed after owner approval",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "rating": { "type": "number" },
+        "text": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved"],
+          "maxLength": 16
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "productId", "productName", "rating", "text", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/site": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Singleton site settings document at /settings/site"
+    },
+    "/settings/payverify": {
+      "schema": { "$ref": "#/entities/PayVerifySettings" },
+      "description": "Public PayVerify connection settings document (no secrets)"
+    },
+    "/settings/admin": {
+      "schema": { "$ref": "#/entities/AdminSettings" },
+      "description": "Owner email allowlist readable and writable only by authorized owners"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Portfolio projects keyed by slug"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Digital store products"
+    },
+    "/products/{productId}/licenseKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/LicenseKey" },
+      "description": "Single-use license keys belonging to a product"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Digital store orders keyed by XD-###### orderId"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Buyer testimonials; public creates pending only and reads approved only"
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form submissions readable only by verified admins"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Trusted admin role lookup collection"
+    }
+  }
+}

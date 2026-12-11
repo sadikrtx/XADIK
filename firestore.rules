@@ -1,0 +1,749 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOrderId(id) {
+      return id is string && id.size() == 9 && id.matches('^XD-[0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sadikrtx3060@gmail.com' ||
+        request.auth.token.email == 'muktasadik8@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/settings/admin)
+        && request.auth.token.email in get(/databases/$(database)/documents/settings/admin).data.ownerEmails
+      ) || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminSettings(data) {
+      return data is map
+        && data.keys().hasAll(['ownerEmails'])
+        && data.keys().hasOnly(['ownerEmails'])
+        && data.ownerEmails is list
+        && data.ownerEmails.size() >= 1 && data.ownerEmails.size() <= 10
+        && data.ownerEmails[0] is string && data.ownerEmails[0].size() >= 3 && data.ownerEmails[0].size() <= 160;
+    }
+
+    function isValidLocalizedText(obj, maxLen) {
+      return obj is map
+        && obj.size() == 2
+        && obj.keys().hasOnly(['bn', 'en'])
+        && obj.bn is string && obj.bn.size() <= maxLen
+        && obj.en is string && obj.en.size() <= maxLen;
+    }
+
+    function isValidSocials(obj) {
+      return obj is map
+        && obj.size() == 6
+        && obj.keys().hasOnly(['facebook', 'youtube', 'tiktok', 'linkedin', 'github', 'whatsapp'])
+        && obj.facebook is string && obj.facebook.size() <= 300
+        && obj.youtube is string && obj.youtube.size() <= 300
+        && obj.tiktok is string && obj.tiktok.size() <= 300
+        && obj.linkedin is string && obj.linkedin.size() <= 300
+        && obj.github is string && obj.github.size() <= 300
+        && obj.whatsapp is string && obj.whatsapp.size() <= 300;
+    }
+
+    function isValidStatItem(item) {
+      return item is map
+        && item.size() == 4
+        && item.keys().hasOnly(['value', 'suffix', 'labelBn', 'labelEn'])
+        && (item.value is int || item.value is float)
+        && item.value >= 0 && item.value <= 1000000
+        && item.suffix is string && item.suffix.size() <= 10
+        && item.labelBn is string && item.labelBn.size() <= 80
+        && item.labelEn is string && item.labelEn.size() <= 80;
+    }
+
+    function isValidStatsList(stats) {
+      return stats is list
+        && stats.size() >= 1 && stats.size() <= 6
+        && isValidStatItem(stats[0]);
+    }
+
+    function isValidSiteSettings(data) {
+      return data is map
+        && data.keys().hasAll([
+          'heroBadge',
+          'heroTitleA',
+          'heroTitleAccent',
+          'heroSubtitle',
+          'stats',
+          'socials',
+          'contactPhone',
+          'contactEmail',
+          'footerAbout'
+        ])
+        && data.keys().hasOnly([
+          'siteName',
+          'siteLogoUrl',
+          'heroBadge',
+          'heroTitleA',
+          'heroTitleAccent',
+          'heroSubtitle',
+          'heroPhotoUrl',
+          'aboutTitle',
+          'aboutText',
+          'aboutPhotoUrl',
+          'stats',
+          'socials',
+          'contactPhone',
+          'contactEmail',
+          'footerAbout'
+        ])
+        && (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60))
+        && (!('siteLogoUrl' in data) || (data.siteLogoUrl is string && data.siteLogoUrl.size() <= 1000))
+        && isValidLocalizedText(data.heroBadge, 120)
+        && isValidLocalizedText(data.heroTitleA, 120)
+        && isValidLocalizedText(data.heroTitleAccent, 160)
+        && isValidLocalizedText(data.heroSubtitle, 500)
+        && (!('heroPhotoUrl' in data) || (data.heroPhotoUrl is string && data.heroPhotoUrl.size() <= 1000))
+        && (!('aboutTitle' in data) || isValidLocalizedText(data.aboutTitle, 120))
+        && (!('aboutText' in data) || isValidLocalizedText(data.aboutText, 1200))
+        && (!('aboutPhotoUrl' in data) || (data.aboutPhotoUrl is string && data.aboutPhotoUrl.size() <= 1000))
+        && isValidStatsList(data.stats)
+        && isValidSocials(data.socials)
+        && data.contactPhone is string && data.contactPhone.size() <= 40
+        && data.contactEmail is string && data.contactEmail.size() <= 160
+        && isValidLocalizedText(data.footerAbout, 300);
+    }
+
+    // Caller must already validate isValidSiteSettings(data).
+    // Kept concise so total rule evaluation stays well under Firestore's 1000-expression limit.
+    function isExactInitialSeed(data) {
+      return (!('siteName' in data) || data.siteName == 'XADIK')
+        && (!('siteLogoUrl' in data) || data.siteLogoUrl == '')
+        && (!('heroPhotoUrl' in data) || data.heroPhotoUrl == '')
+        && (!('aboutPhotoUrl' in data) || data.aboutPhotoUrl == '')
+        && (!('aboutTitle' in data) || data.aboutTitle.en == "I'm Sadik")
+        && data.heroBadge.en == 'AI Tools & Web App Builder'
+        && data.heroTitleA.en == 'I build'
+        && data.heroTitleAccent.en == 'Smart Digital Products'
+        && data.stats.size() == 4
+        && data.stats[0].value == 6
+        && data.stats[1].value == 5
+        && data.stats[2].value == 10
+        && data.stats[3].value == 100
+        && data.socials.whatsapp == 'https://wa.me/8801887713212'
+        && data.contactPhone == '+880 1887-713212'
+        && data.contactEmail == ''
+        && data.footerAbout.en == 'I build AI-powered digital products for businesses in Bangladesh.';
+    }
+
+    function isBackfillMissingSeedFields() {
+      return incoming().diff(existing()).affectedKeys().size() > 0
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName',
+          'siteLogoUrl',
+          'aboutTitle',
+          'aboutText',
+          'aboutPhotoUrl'
+        ])
+        && (!('siteName' in existing()) || incoming().siteName == existing().siteName)
+        && (!('siteLogoUrl' in existing()) || incoming().siteLogoUrl == existing().siteLogoUrl)
+        && (!('aboutTitle' in existing()) || incoming().aboutTitle == existing().aboutTitle)
+        && (!('aboutText' in existing()) || incoming().aboutText == existing().aboutText)
+        && (!('aboutPhotoUrl' in existing()) || incoming().aboutPhotoUrl == existing().aboutPhotoUrl)
+        && (!('siteName' in incoming()) || 'siteName' in existing() || incoming().siteName == 'XADIK')
+        && (!('siteLogoUrl' in incoming()) || 'siteLogoUrl' in existing() || incoming().siteLogoUrl == '')
+        && (!('aboutTitle' in incoming()) || 'aboutTitle' in existing() || (incoming().aboutTitle.bn.size() >= 1 && incoming().aboutTitle.en == "I'm Sadik"))
+        && (!('aboutText' in incoming()) || 'aboutText' in existing() || (
+          incoming().aboutText.bn.size() >= 1
+          && incoming().aboutText.en.matches('^I build AI tools and web apps for small and growing businesses in Bangladesh\\. PayVerify BD, XADIK AI, KenaX BD, Shromik Sathi and GarmeX BD .+ every product was built to solve a real problem, by hand, from idea to live\\.$')
+        ))
+        && (!('aboutPhotoUrl' in incoming()) || 'aboutPhotoUrl' in existing() || incoming().aboutPhotoUrl == '');
+    }
+
+    function isValidPayVerifySettings(data) {
+      return data is map
+        && data.keys().hasAll(['enabled', 'payBaseUrl', 'payWebUrl', 'deliveryWorkerUrl', 'storeName'])
+        && data.keys().hasOnly(['enabled', 'payBaseUrl', 'payWebUrl', 'deliveryWorkerUrl', 'storeName'])
+        && data.enabled is bool
+        && data.payBaseUrl is string && data.payBaseUrl.size() <= 300
+        && data.payWebUrl is string && data.payWebUrl.size() <= 300
+        && data.deliveryWorkerUrl is string && data.deliveryWorkerUrl.size() <= 300
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 80;
+    }
+
+    // Caller must already validate isValidPayVerifySettings(data)
+    function isExactPayVerifySeed(data) {
+      return data.enabled == false
+        && data.payBaseUrl == 'https://pay-verify.sadikulislam45974.workers.dev'
+        && data.payWebUrl == 'https://pay-verify-bd.web.app'
+        && data.deliveryWorkerUrl == ''
+        && data.storeName == 'XADIK';
+    }
+
+    function isValidStringArray(arr, minItems, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() >= minItems && arr.size() <= maxItems
+        && (arr.size() < 1 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= maxItemLen))
+        && (arr.size() < 2 || (arr[1] is string && arr[1].size() >= 1 && arr[1].size() <= maxItemLen))
+        && (arr.size() < 3 || (arr[2] is string && arr[2].size() >= 1 && arr[2].size() <= maxItemLen))
+        && (arr.size() < 4 || (arr[3] is string && arr[3].size() >= 1 && arr[3].size() <= maxItemLen))
+        && (arr.size() < 5 || (arr[4] is string && arr[4].size() >= 1 && arr[4].size() <= maxItemLen))
+        && (arr.size() < 6 || (arr[5] is string && arr[5].size() >= 1 && arr[5].size() <= maxItemLen));
+    }
+
+    function isValidProject(data) {
+      return data is map
+        && data.keys().hasAll([
+          'slug',
+          'name',
+          'taglineBn',
+          'taglineEn',
+          'descriptionBn',
+          'descriptionEn',
+          'featuresBn',
+          'featuresEn',
+          'tech',
+          'liveUrl',
+          'status',
+          'imageUrl',
+          'sortOrder',
+          'active'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'name',
+          'taglineBn',
+          'taglineEn',
+          'descriptionBn',
+          'descriptionEn',
+          'featuresBn',
+          'featuresEn',
+          'tech',
+          'liveUrl',
+          'status',
+          'imageUrl',
+          'galleryImages',
+          'resultsBn',
+          'resultsEn',
+          'category',
+          'sortOrder',
+          'active'
+        ])
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.taglineBn is string && data.taglineBn.size() >= 1 && data.taglineBn.size() <= 300
+        && data.taglineEn is string && data.taglineEn.size() >= 1 && data.taglineEn.size() <= 300
+        && data.descriptionBn is string && data.descriptionBn.size() >= 1 && data.descriptionBn.size() <= 1500
+        && data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 1500
+        && isValidStringArray(data.featuresBn, 0, 10, 200)
+        && isValidStringArray(data.featuresEn, 0, 10, 200)
+        && isValidStringArray(data.tech, 0, 12, 60)
+        && data.liveUrl is string && data.liveUrl.size() <= 500
+        && data.status is string && (data.status == 'live' || data.status == 'coming-soon' || data.status == 'android')
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && (!('galleryImages' in data) || isValidStringArray(data.galleryImages, 0, 4, 1000))
+        && (!('resultsBn' in data) || isValidStringArray(data.resultsBn, 0, 3, 180))
+        && (!('resultsEn' in data) || isValidStringArray(data.resultsEn, 0, 3, 180))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.active is bool;
+    }
+
+    function isExactSeedProject(projectId, data) {
+      return data.slug == projectId
+        && data.active == true
+        && data.imageUrl == ''
+        && (
+          (projectId == 'payverify-bd' && data.name == 'PayVerify BD' && data.status == 'live' && data.liveUrl == 'https://pay-verify-bd.web.app' && data.sortOrder == 1 && data.taglineEn.matches('^Auto-verified bKash/Nagad payments .+ the order confirms the moment the SMS matches$')) ||
+          (projectId == 'xadik-ai' && data.name == 'XADIK AI' && data.status == 'live' && data.liveUrl == 'https://xadik-ai.web.app' && data.sortOrder == 2 && data.taglineEn.matches('^An AI customer agent for stores .+ answers questions and even takes orders$')) ||
+          (projectId == 'kenax-bd' && data.name == 'KenaX BD' && data.status == 'live' && data.liveUrl == 'https://gen-lang-client-0077501500.web.app' && data.sortOrder == 3 && data.taglineEn.matches('^A fully custom e-commerce website .+ orders, stock, staff and reports in one dashboard$')) ||
+          (projectId == 'shromik-sathi' && data.name == 'Shromik Sathi' && data.status == 'live' && data.liveUrl == 'https://gen-lang-client-0524311670.web.app' && data.sortOrder == 4 && data.taglineEn.matches('^An assistant app for garments workers .+ attendance, overtime and salary, tracked by the worker$')) ||
+          (projectId == 'garmex-bd' && data.name == 'GarmeX BD' && data.status == 'coming-soon' && data.liveUrl == '' && data.sortOrder == 5 && data.taglineEn.matches('^A platform for garments job seekers .+ learning, quizzes and job circulars$')) ||
+          (projectId == 'rannaghar' && data.name == 'Rannaghar' && data.status == 'android' && data.liveUrl == '' && data.sortOrder == 6 && data.taglineEn.matches('^A Bangla recipe Android app .+ works offline, syncs when online$'))
+        );
+    }
+
+    function isValidDeliveryType(val) {
+      return val is string && val.size() <= 20 && (
+        val == 'download' || val == 'license' || val == 'account' || val == 'manual'
+      );
+    }
+
+    function isValidPaymentMethod(val, allowEmpty) {
+      return val is string && val.size() <= 20 && (
+        (allowEmpty && val == '') ||
+        val == 'bkash' || val == 'nagad' || val == 'rocket' || val == 'upay'
+      );
+    }
+
+    function isValidProduct(data) {
+      return data is map
+        && data.keys().hasAll(['slug', 'name', 'price', 'deliveryType', 'active'])
+        && data.keys().hasOnly([
+          'slug',
+          'name',
+          'tagline',
+          'taglineBn',
+          'taglineEn',
+          'descriptionBn',
+          'descriptionEn',
+          'featuresBn',
+          'featuresEn',
+          'category',
+          'price',
+          'oldPrice',
+          'imageUrl',
+          'images',
+          'deliveryType',
+          'deliveryFileUrl',
+          'featured',
+          'salesCount',
+          'sortOrder',
+          'active'
+        ])
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 300))
+        && (!('taglineBn' in data) || (data.taglineBn is string && data.taglineBn.size() <= 300))
+        && (!('taglineEn' in data) || (data.taglineEn is string && data.taglineEn.size() <= 300))
+        && (!('descriptionBn' in data) || (data.descriptionBn is string && data.descriptionBn.size() <= 3000))
+        && (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 3000))
+        && (!('featuresBn' in data) || isValidStringArray(data.featuresBn, 0, 20, 200))
+        && (!('featuresEn' in data) || isValidStringArray(data.featuresEn, 0, 20, 200))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 10000000
+        && (!('oldPrice' in data) || ((data.oldPrice is int || data.oldPrice is float) && data.oldPrice >= 0 && data.oldPrice <= 10000000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
+        && (!('images' in data) || isValidStringArray(data.images, 0, 10, 1000))
+        && isValidDeliveryType(data.deliveryType)
+        && (!('deliveryFileUrl' in data) || (data.deliveryFileUrl is string && data.deliveryFileUrl.size() <= 1000))
+        && (!('featured' in data) || data.featured is bool)
+        && (!('salesCount' in data) || (data.salesCount is int && data.salesCount >= 0 && data.salesCount <= 10000000))
+        && (!('sortOrder' in data) || ((data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && data.active is bool;
+    }
+
+    function isValidLicenseKey(data) {
+      return data is map
+        && data.keys().hasAll(['key', 'usedBy'])
+        && data.keys().hasOnly(['key', 'usedBy', 'usedAt', 'createdAt'])
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 500
+        && data.usedBy is string && data.usedBy.size() <= 32
+        && (!('usedAt' in data) || data.usedAt == null || data.usedAt is timestamp)
+        && (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp);
+    }
+
+    function isValidOrder(data) {
+      return data is map
+        && data.keys().hasAll([
+          'productId',
+          'productSlug',
+          'productName',
+          'buyerName',
+          'buyerPhone',
+          'buyerEmail',
+          'amount',
+          'deliveryType',
+          'status',
+          'payverifySessionId',
+          'paymentMethod',
+          'trxId',
+          'deliveryInfo',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'productId',
+          'productSlug',
+          'productName',
+          'buyerName',
+          'buyerPhone',
+          'buyerEmail',
+          'amount',
+          'deliveryType',
+          'status',
+          'payverifySessionId',
+          'paymentMethod',
+          'trxId',
+          'sender',
+          'deliveryInfo',
+          'createdAt',
+          'paidAt',
+          'deliveredAt'
+        ])
+        && isValidId(data.productId)
+        && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 100
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 140
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120
+        && data.buyerPhone is string && data.buyerPhone.size() == 11 && data.buyerPhone.matches('^01[3-9][0-9]{8}$')
+        && data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 160
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && isValidDeliveryType(data.deliveryType)
+        && data.status is string && data.status.size() <= 20 && (
+          data.status == 'pending' || data.status == 'paid' || data.status == 'delivered' || data.status == 'failed'
+        )
+        && data.payverifySessionId is string && data.payverifySessionId.size() <= 160
+        && isValidPaymentMethod(data.paymentMethod, true)
+        && data.trxId is string && data.trxId.size() <= 120
+        && (!('sender' in data) || (data.sender is string && data.sender.size() <= 40))
+        && data.deliveryInfo is string && data.deliveryInfo.size() <= 2000
+        && data.createdAt is timestamp
+        && (!('paidAt' in data) || data.paidAt is timestamp)
+        && (!('deliveredAt' in data) || data.deliveredAt is timestamp);
+    }
+
+    function isValidOrderCreate(data) {
+      return isValidOrder(data)
+        && data.status == 'pending'
+        && data.payverifySessionId == ''
+        && data.paymentMethod == ''
+        && data.trxId == ''
+        && data.deliveryInfo == ''
+        && !('paidAt' in data)
+        && !('deliveredAt' in data)
+        && data.createdAt == request.time;
+    }
+
+    function isOrderCoreImmutable() {
+      return incoming().productId == existing().productId
+        && incoming().productSlug == existing().productSlug
+        && incoming().productName == existing().productName
+        && incoming().buyerName == existing().buyerName
+        && incoming().buyerPhone == existing().buyerPhone
+        && incoming().buyerEmail == existing().buyerEmail
+        && incoming().amount == existing().amount
+        && incoming().deliveryType == existing().deliveryType
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    function isValidReviewCreate(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.productId is string && data.productId.size() <= 128
+        && data.productName is string && data.productName.size() <= 140
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.text is string && data.text.size() >= 10 && data.text.size() <= 1000
+        && data.status is string && data.status == 'pending'
+        && data.createdAt == request.time;
+    }
+
+    function isValidReviewUpdate(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.productId is string && data.productId.size() <= 128
+        && data.productName is string && data.productName.size() <= 140
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.text is string && data.text.size() >= 10 && data.text.size() <= 1000
+        && data.status is string && (data.status == 'pending' || data.status == 'approved')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactMessageCreate(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() >= 11 && data.phone.size() <= 20
+        && data.phone.matches('^(\\+?880|0)1[3-9][0-9]{8}$')
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.status is string && data.status == 'unread'
+        && data.createdAt == request.time;
+    }
+
+    function isValidContactMessageUpdate(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() >= 11 && data.phone.size() <= 20
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.status is string && (data.status == 'unread' || data.status == 'read')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data is map
+        && data.keys().hasAll(['email', 'role'])
+        && data.keys().hasOnly(['email', 'role'])
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.role is string && data.role == 'admin';
+    }
+
+    // Singleton settings documents: /settings/site, /settings/payverify (public read), /settings/admin (owner ONLY)
+    match /settings/{docId} {
+      allow get: if isValidId(docId) && (
+        docId == 'site' ||
+        docId == 'payverify' ||
+        (docId == 'admin' && isSignedIn() && isAdmin())
+      );
+      allow list: if false;
+      allow create: if isValidId(docId) && (
+        (docId == 'site' && isValidSiteSettings(incoming()) && (isExactInitialSeed(incoming()) || isAdmin())) ||
+        (docId == 'payverify' && isValidPayVerifySettings(incoming()) && (isExactPayVerifySeed(incoming()) || isAdmin())) ||
+        (docId == 'admin' && isSignedIn() && isAdmin() && isValidAdminSettings(incoming()))
+      );
+      allow update: if isValidId(docId) && (
+        (
+          docId == 'site'
+          && isValidSiteSettings(incoming())
+          && (
+            (isSignedIn() && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+              'siteName',
+              'siteLogoUrl',
+              'heroBadge',
+              'heroTitleA',
+              'heroTitleAccent',
+              'heroSubtitle',
+              'heroPhotoUrl',
+              'aboutTitle',
+              'aboutText',
+              'aboutPhotoUrl',
+              'stats',
+              'socials',
+              'contactPhone',
+              'contactEmail',
+              'footerAbout'
+            ])) ||
+            isBackfillMissingSeedFields()
+          )
+        ) ||
+        (
+          docId == 'payverify'
+          && isValidPayVerifySettings(incoming())
+          && isSignedIn()
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'enabled',
+            'payBaseUrl',
+            'payWebUrl',
+            'deliveryWorkerUrl',
+            'storeName'
+          ])
+        ) ||
+        (
+          docId == 'admin'
+          && isValidAdminSettings(incoming())
+          && isSignedIn()
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['ownerEmails'])
+        )
+      );
+      allow delete: if isSignedIn() && isValidId(docId) && (docId == 'site' || docId == 'payverify') && isAdmin();
+    }
+
+    // Portfolio projects collection keyed by slug
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().slug == projectId
+        && (isAdmin() || isExactSeedProject(projectId, incoming()));
+      allow update: if isValidProject(incoming())
+        && isSignedIn()
+        && isValidId(projectId)
+        && isAdmin()
+        && incoming().slug == existing().slug
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'taglineBn',
+          'taglineEn',
+          'descriptionBn',
+          'descriptionEn',
+          'featuresBn',
+          'featuresEn',
+          'tech',
+          'liveUrl',
+          'status',
+          'imageUrl',
+          'galleryImages',
+          'resultsBn',
+          'resultsEn',
+          'category',
+          'sortOrder',
+          'active'
+        ]);
+      allow delete: if isSignedIn() && isValidId(projectId) && isAdmin();
+    }
+
+    // Digital store products + single-use license keys subcollection
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(productId) && isValidProduct(incoming()) && isSignedIn() && isAdmin();
+      allow update: if isValidProduct(incoming())
+        && isValidId(productId)
+        && (
+          (isSignedIn() && isAdmin()) ||
+          (
+            // Trade-off: allows client-side delivery transaction to increment salesCount by exactly +1
+            incoming().diff(existing()).affectedKeys().hasOnly(['salesCount'])
+            && incoming().salesCount is int
+            && (
+              ('salesCount' in existing() && incoming().salesCount == existing().salesCount + 1) ||
+              (!('salesCount' in existing()) && incoming().salesCount == 1)
+            )
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(productId) && isAdmin();
+
+      match /licenseKeys/{keyId} {
+        allow get: if isValidId(productId)
+          && isValidId(keyId)
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && (isAdmin() || existing().usedBy == '');
+        allow list: if isValidId(productId) && (resource.data.usedBy == '' || isAdmin());
+        allow create: if isValidId(productId)
+          && isValidId(keyId)
+          && isValidLicenseKey(incoming())
+          && isSignedIn()
+          && isAdmin()
+          && exists(/databases/$(database)/documents/products/$(productId));
+        allow update: if isValidLicenseKey(incoming())
+          && isValidId(productId)
+          && isValidId(keyId)
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && (
+            (isSignedIn() && isAdmin()) ||
+            (
+              // Trade-off: allows atomic single-key claim bound to an order transitioning to delivered
+              existing().usedBy == ''
+              && incoming().key == existing().key
+              && isValidOrderId(incoming().usedBy)
+              && incoming().usedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+              && existsAfter(/databases/$(database)/documents/orders/$(incoming().usedBy))
+              && getAfter(/databases/$(database)/documents/orders/$(incoming().usedBy)).data.status == 'delivered'
+              && getAfter(/databases/$(database)/documents/orders/$(incoming().usedBy)).data.deliveryInfo == existing().key
+            )
+          );
+        allow delete: if isSignedIn() && isValidId(productId) && isValidId(keyId) && isAdmin();
+      }
+    }
+
+    // Store orders keyed by XD-###### orderId
+    // Trade-off (small-store mode): buyers without accounts can look up their own order by exact
+    // orderId (get) and complete pending -> session/delivery transitions; full list is owner-only
+    // and delete is disabled permanently.
+    match /orders/{orderId} {
+      allow get: if isValidOrderId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidOrderId(orderId)
+        && isValidOrderCreate(incoming())
+        && exists(/databases/$(database)/documents/products/$(incoming().productId))
+        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.active == true
+        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price > 0
+        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price == incoming().amount;
+      allow update: if isValidOrder(incoming())
+        && isValidOrderId(orderId)
+        && (
+          (isSignedIn() && isAdmin() && incoming().createdAt == existing().createdAt) ||
+          (
+            // Action 1: Attach PayVerify session ID & method to a pending order
+            isOrderCoreImmutable()
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['payverifySessionId', 'paymentMethod'])
+            && incoming().payverifySessionId.size() >= 1
+            && isValidPaymentMethod(incoming().paymentMethod, false)
+          ) ||
+          (
+            // Action 2: Idempotent delivery transition after confirmed PayVerify payment
+            isOrderCoreImmutable()
+            && existing().status == 'pending'
+            && existing().payverifySessionId.size() >= 1
+            && !('deliveredAt' in existing())
+            && (incoming().status == 'paid' || incoming().status == 'delivered')
+            && incoming().paidAt == request.time
+            && (
+              (incoming().status == 'delivered' && ('deliveredAt' in incoming()) && incoming().deliveredAt == request.time) ||
+              (incoming().status == 'paid' && !('deliveredAt' in incoming()))
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'paymentMethod',
+              'trxId',
+              'paidAt',
+              'deliveryInfo',
+              'deliveredAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Buyer testimonials: public creates pending-only and reads approved-only; owner manages all
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource.data.status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidId(reviewId) && isValidReviewCreate(incoming());
+      allow update: if isValidReviewUpdate(incoming())
+        && isSignedIn()
+        && isValidId(reviewId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isSignedIn() && isValidId(reviewId) && isAdmin();
+    }
+
+    // Contact form submissions (public create-only, verified owner read/manage only)
+    match /messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessageCreate(incoming());
+      allow update: if isValidContactMessageUpdate(incoming())
+        && isSignedIn()
+        && isValidId(messageId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isSignedIn() && isValidId(messageId) && isAdmin();
+    }
+
+    // Trusted admin registry
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isValidAdminUser(incoming()) && isSignedIn() && isValidId(userId) && isAdmin();
+      allow update: if isValidAdminUser(incoming())
+        && isSignedIn()
+        && isValidId(userId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin();
+    }
+  }
+}

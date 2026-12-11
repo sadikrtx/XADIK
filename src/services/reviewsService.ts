@@ -1,0 +1,123 @@
+import {
+  addDoc,
+  collection,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import { normalizeProduct, type Product } from '../types/product';
+import { normalizeReview, type Review } from '../types/review';
+
+const REVIEWS_COLLECTION = 'reviews';
+const PRODUCTS_COLLECTION = 'products';
+const MAX_PUBLIC_REVIEWS = 9;
+
+export interface SubmitReviewInput {
+  name: string;
+  productId: string;
+  productName: string;
+  rating: number;
+  text: string;
+}
+
+function sortByNewest(reviews: Review[]): Review[] {
+  return [...reviews].sort((a, b) => {
+    const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+    const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+    return bMs - aMs;
+  });
+}
+
+/**
+ * Subscribes to ONLY approved reviews in Firestore, capped at the latest 9.
+ * Never reads or returns pending reviews. Gracefully returns [] if unreachable.
+ */
+export function subscribeToApprovedReviews(
+  onUpdate: (reviews: Review[]) => void
+): Unsubscribe {
+  try {
+    const q = query(
+      collection(db, REVIEWS_COLLECTION),
+      where('status', '==', 'approved')
+    );
+
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const list: Review[] = [];
+        snapshot.forEach((docSnap) => {
+          const item = normalizeReview(docSnap.id, docSnap.data());
+          if (item && item.status === 'approved') {
+            list.push(item);
+          }
+        });
+        onUpdate(sortByNewest(list).slice(0, MAX_PUBLIC_REVIEWS));
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
+        } catch {
+          onUpdate([]);
+        }
+      }
+    );
+  } catch (error) {
+    try {
+      handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
+    } catch {
+      onUpdate([]);
+    }
+    return () => {};
+  }
+}
+
+/**
+ * Fetches active products for the public review modal dropdown.
+ */
+export async function getActiveProductsForReview(): Promise<Product[]> {
+  try {
+    const q = query(collection(db, PRODUCTS_COLLECTION), where('active', '==', true));
+    const snap = await getDocs(q);
+    const items: Product[] = [];
+    snap.forEach((docSnap) => {
+      const normalized = normalizeProduct(docSnap.id, docSnap.data());
+      if (normalized && normalized.active) {
+        items.push(normalized);
+      }
+    });
+    return items.sort((a, b) => a.sortOrder - b.sortOrder);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Public review submission. Always creates with `status: 'pending'` and `createdAt: serverTimestamp()`.
+ */
+export async function submitPendingReview(input: SubmitReviewInput): Promise<void> {
+  const name = input.name.trim().slice(0, 120);
+  const text = input.text.trim().slice(0, 1000);
+  const rating = Math.max(1, Math.min(5, Math.round(input.rating)));
+
+  if (!name || text.length < 10 || rating < 1 || rating > 5) {
+    throw new Error('INVALID_REVIEW_INPUT');
+  }
+
+  try {
+    await addDoc(collection(db, REVIEWS_COLLECTION), {
+      name,
+      productId: input.productId.trim().slice(0, 128),
+      productName: input.productName.trim().slice(0, 140),
+      rating,
+      text,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, REVIEWS_COLLECTION);
+  }
+}

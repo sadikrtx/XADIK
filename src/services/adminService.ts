@@ -1,0 +1,772 @@
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type Unsubscribe as AuthUnsubscribe,
+  type User,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { normalizeOrder, type Order } from '../types/order';
+import { normalizePayVerifySettings, type PayVerifySettings } from '../types/payverify';
+import { normalizeProduct, type LicenseKeyDoc, type Product } from '../types/product';
+import { normalizeProject, type PortfolioProject } from '../types/project';
+import { normalizeReview, type Review, type ReviewStatus } from '../types/review';
+import { normalizeSiteSettings, type SiteSettings } from '../types/settings';
+
+export const DEFAULT_OWNER_EMAILS: readonly string[] = [
+  'sadikrtx3060@gmail.com',
+  'muktasadik8@gmail.com',
+];
+
+export interface AdminMessage {
+  id: string;
+  name: string;
+  phone: string;
+  message: string;
+  status: 'unread' | 'read';
+  createdAt: Date | null;
+}
+
+export interface AdminAccessResult {
+  allowed: boolean;
+  ownerEmails: string[];
+}
+
+function toDate(value: unknown): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof (value as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return (value as { toDate: () => Date }).toDate();
+  }
+  if (typeof value === 'string' || typeof value === 'number') {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Auth & Owner Access Verification (Google Sign-In ONLY)
+// ---------------------------------------------------------------------------
+
+export function subscribeAdminAuth(callback: (user: User | null) => void): AuthUnsubscribe {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function signInWithGoogleAdmin(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const credential = await signInWithPopup(auth, provider);
+  return credential.user;
+}
+
+export async function signOutAdmin(): Promise<void> {
+  await signOut(auth);
+}
+
+/**
+ * Verifies whether the signed-in Google email is listed in `settings/admin.ownerEmails`.
+ * Seeds `settings/admin` ONLY if missing with `{ ownerEmails: ["sadikrtx3060@gmail.com"] }`.
+ * Never queries any other collection before confirming ownership.
+ */
+export async function verifyAdminAccess(email: string | null | undefined): Promise<AdminAccessResult> {
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    return { allowed: false, ownerEmails: [] };
+  }
+
+  const adminRef = doc(db, 'settings', 'admin');
+  try {
+    const snap = await getDoc(adminRef);
+    if (!snap.exists()) {
+      const seedEmails = [...DEFAULT_OWNER_EMAILS];
+      try {
+        await setDoc(adminRef, { ownerEmails: seedEmails });
+      } catch {
+        // Non-owner or write denied — fall through cleanly to check against seed list
+      }
+      const allowed = seedEmails.some((item) => item.toLowerCase() === normalizedEmail);
+      return { allowed, ownerEmails: seedEmails };
+    }
+
+    const data = snap.data() as Record<string, unknown>;
+    const rawEmails = Array.isArray(data.ownerEmails) ? data.ownerEmails : [];
+    const ownerEmails = rawEmails
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim());
+
+    const allowed = ownerEmails.some((item) => item.toLowerCase() === normalizedEmail);
+    return { allowed, ownerEmails };
+  } catch {
+    // Firestore permission-denied for non-owner users -> strictly denied
+    return { allowed: false, ownerEmails: [] };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Products & License Keys
+// ---------------------------------------------------------------------------
+
+export function subscribeToAllProducts(
+  onUpdate: (products: Product[]) => void,
+  onError?: () => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'products'),
+    (snap) => {
+      const items: Product[] = [];
+      snap.forEach((docSnap) => {
+        const normalized = normalizeProduct(docSnap.id, docSnap.data());
+        if (normalized) items.push(normalized);
+      });
+      items.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      onUpdate(items);
+    },
+    (error) => {
+      if (!auth.currentUser) return;
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'products');
+      } catch {
+        onError?.();
+      }
+    }
+  );
+}
+
+export async function getProductFreshById(id: string): Promise<Product | null> {
+  const path = `products/${id}`;
+  try {
+    const snap = await getDoc(doc(db, 'products', id));
+    if (!snap.exists()) return null;
+    return normalizeProduct(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export interface SaveProductPayload {
+  id?: string;
+  slug: string;
+  name: string;
+  taglineBn: string;
+  taglineEn: string;
+  descriptionBn: string;
+  descriptionEn: string;
+  featuresBn: string[];
+  featuresEn: string[];
+  category: string;
+  price: number;
+  oldPrice: number;
+  images: string[];
+  deliveryType: Product['deliveryType'];
+  deliveryFileUrl: string;
+  featured: boolean;
+  sortOrder: number;
+  active: boolean;
+  salesCount?: number;
+}
+
+export async function saveProduct(payload: SaveProductPayload, isNew: boolean): Promise<Product> {
+  const cleanSlug = payload.slug.trim().toLowerCase();
+  const docId = isNew ? cleanSlug : payload.id || cleanSlug;
+  const path = `products/${docId}`;
+  const cleanImages = payload.images
+    .map((url) => url.trim())
+    .filter((url) => url.length > 0)
+    .slice(0, 10);
+
+  const firestoreData = {
+    slug: cleanSlug,
+    name: payload.name.trim().slice(0, 140),
+    taglineBn: payload.taglineBn.trim().slice(0, 300),
+    taglineEn: payload.taglineEn.trim().slice(0, 300),
+    descriptionBn: payload.descriptionBn.trim().slice(0, 3000),
+    descriptionEn: payload.descriptionEn.trim().slice(0, 3000),
+    featuresBn: payload.featuresBn
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    featuresEn: payload.featuresEn
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    category: payload.category.trim().slice(0, 40) || 'ai-tools',
+    price: Math.max(0, Number.isFinite(payload.price) ? payload.price : 0),
+    oldPrice: Math.max(0, Number.isFinite(payload.oldPrice) ? payload.oldPrice : 0),
+    imageUrl: cleanImages[0] || '',
+    images: cleanImages,
+    deliveryType: payload.deliveryType,
+    deliveryFileUrl: payload.deliveryFileUrl.trim().slice(0, 1000),
+    featured: Boolean(payload.featured),
+    salesCount: Math.max(0, Math.floor(payload.salesCount ?? 0)),
+    sortOrder: Math.max(0, Number.isFinite(payload.sortOrder) ? payload.sortOrder : 0),
+    active: Boolean(payload.active),
+  };
+
+  try {
+    const ref = doc(db, 'products', docId);
+    if (isNew) {
+      const existingSnap = await getDoc(ref);
+      if (existingSnap.exists()) {
+        throw new Error('SLUG_ALREADY_EXISTS');
+      }
+      await setDoc(ref, firestoreData);
+    } else {
+      await updateDoc(ref, firestoreData);
+    }
+    const fresh = await getProductFreshById(docId);
+    if (!fresh) {
+      throw new Error('RELOAD_FAILED');
+    }
+    return fresh;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
+      throw error;
+    }
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleProductActive(id: string, active: boolean): Promise<void> {
+  const path = `products/${id}`;
+  try {
+    await updateDoc(doc(db, 'products', id), { active });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  const path = `products/${id}`;
+  try {
+    await deleteDoc(doc(db, 'products', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToLicenseKeys(
+  productId: string,
+  onUpdate: (keys: LicenseKeyDoc[]) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'products', productId, 'licenseKeys'),
+    (snap) => {
+      const list: LicenseKeyDoc[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Record<string, unknown>;
+        const keyStr = typeof d.key === 'string' ? d.key : '';
+        if (!keyStr) return;
+        list.push({
+          id: docSnap.id,
+          key: keyStr,
+          usedBy: typeof d.usedBy === 'string' ? d.usedBy : '',
+          usedAt: toDate(d.usedAt),
+          createdAt: toDate(d.createdAt),
+        });
+      });
+      list.sort((a, b) => {
+        // Unused first, then newest first
+        const aUsed = a.usedBy ? 1 : 0;
+        const bUsed = b.usedBy ? 1 : 0;
+        if (aUsed !== bUsed) return aUsed - bUsed;
+        const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+        const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+        return bMs - aMs;
+      });
+      onUpdate(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, `products/${productId}/licenseKeys`);
+      } catch {
+        onUpdate([]);
+      }
+    }
+  );
+}
+
+export async function bulkAddLicenseKeys(productId: string, rawLines: string[]): Promise<number> {
+  const cleanLines = rawLines
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && line.length <= 500);
+
+  if (cleanLines.length === 0) return 0;
+
+  const colRef = collection(db, 'products', productId, 'licenseKeys');
+  try {
+    if (cleanLines.length === 1) {
+      await addDoc(colRef, {
+        key: cleanLines[0],
+        usedBy: '',
+        createdAt: serverTimestamp(),
+      });
+      return 1;
+    }
+
+    // Batch in chunks of 400 to stay under Firestore 500-op batch limit
+    for (let i = 0; i < cleanLines.length; i += 400) {
+      const chunk = cleanLines.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const line of chunk) {
+        const keyRef = doc(colRef);
+        batch.set(keyRef, {
+          key: line,
+          usedBy: '',
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return cleanLines.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `products/${productId}/licenseKeys`);
+  }
+}
+
+export async function deleteLicenseKey(productId: string, keyId: string): Promise<void> {
+  const path = `products/${productId}/licenseKeys/${keyId}`;
+  try {
+    await deleteDoc(doc(db, 'products', productId, 'licenseKeys', keyId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Orders (No delete action — immutable financial record)
+// ---------------------------------------------------------------------------
+
+export function subscribeToAllOrders(
+  onUpdate: (orders: Order[]) => void,
+  onError?: () => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'orders'),
+    (snap) => {
+      const items: Order[] = [];
+      snap.forEach((docSnap) => {
+        const normalized = normalizeOrder(docSnap.id, docSnap.data());
+        if (normalized) items.push(normalized);
+      });
+      items.sort((a, b) => {
+        const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+        const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+        return bMs - aMs;
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (!auth.currentUser) return;
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'orders');
+      } catch {
+        onError?.();
+      }
+    }
+  );
+}
+
+export async function completeOrderDelivery(orderId: string, deliveryInfo: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      deliveryInfo: deliveryInfo.trim().slice(0, 2000),
+      status: 'delivered',
+      deliveredAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateOrderDeliveryInfo(orderId: string, deliveryInfo: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      deliveryInfo: deliveryInfo.trim().slice(0, 2000),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/**
+ * Manually marks a `pending` order as `paid` inside a Firestore transaction,
+ * setting `paidAt` and incrementing the product's `salesCount` by +1 ONCE.
+ */
+export async function markOrderPaidManual(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  const orderRef = doc(db, 'orders', orderId);
+  try {
+    await runTransaction(db, async (tx) => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists()) {
+        throw new Error('ORDER_NOT_FOUND');
+      }
+      const orderData = orderSnap.data() as Record<string, unknown>;
+      if (orderData.status !== 'pending') {
+        return; // Idempotent guard: already paid/delivered/failed
+      }
+
+      const productId = typeof orderData.productId === 'string' ? orderData.productId : '';
+      let productSnap = null;
+      const productRef = productId ? doc(db, 'products', productId) : null;
+      if (productRef) {
+        productSnap = await tx.get(productRef);
+      }
+
+      tx.update(orderRef, {
+        status: 'paid',
+        paidAt: serverTimestamp(),
+      });
+
+      if (productRef && productSnap && productSnap.exists()) {
+        const currentSales =
+          typeof productSnap.data().salesCount === 'number' &&
+          Number.isFinite(productSnap.data().salesCount)
+            ? Math.floor(productSnap.data().salesCount)
+            : 0;
+        tx.update(productRef, {
+          salesCount: currentSales + 1,
+        });
+      }
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markOrderFailed(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await runTransaction(db, async (tx) => {
+      const orderRef = doc(db, 'orders', orderId);
+      const snap = await tx.get(orderRef);
+      if (!snap.exists()) return;
+      if (snap.data().status !== 'pending') return;
+      tx.update(orderRef, { status: 'failed' });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------
+
+export function subscribeToAllProjects(
+  onUpdate: (projects: PortfolioProject[]) => void,
+  onError?: () => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'projects'),
+    (snap) => {
+      const items: PortfolioProject[] = [];
+      snap.forEach((docSnap) => {
+        const normalized = normalizeProject(docSnap.data(), docSnap.id);
+        if (normalized) items.push(normalized);
+      });
+      items.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      onUpdate(items);
+    },
+    (error) => {
+      if (!auth.currentUser) return;
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'projects');
+      } catch {
+        onError?.();
+      }
+    }
+  );
+}
+
+export async function getProjectFreshBySlug(slug: string): Promise<PortfolioProject | null> {
+  const path = `projects/${slug}`;
+  try {
+    const snap = await getDoc(doc(db, 'projects', slug));
+    if (!snap.exists()) return null;
+    return normalizeProject(snap.data(), snap.id);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveProject(project: PortfolioProject, isNew: boolean): Promise<PortfolioProject> {
+  const cleanSlug = project.slug.trim().toLowerCase();
+  const path = `projects/${cleanSlug}`;
+
+  const cleanGalleryImages = (project.galleryImages ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((s) => s.slice(0, 1000));
+  const cleanResultsBn = (project.resultsBn ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((s) => s.slice(0, 180));
+  const cleanResultsEn = (project.resultsEn ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((s) => s.slice(0, 180));
+  const cleanCategory = (project.category ?? '').trim().slice(0, 40);
+
+  const data: PortfolioProject = {
+    slug: cleanSlug,
+    name: project.name.trim().slice(0, 100),
+    taglineBn: project.taglineBn.trim().slice(0, 300),
+    taglineEn: project.taglineEn.trim().slice(0, 300),
+    descriptionBn: project.descriptionBn.trim().slice(0, 1500),
+    descriptionEn: project.descriptionEn.trim().slice(0, 1500),
+    featuresBn: project.featuresBn.map((s) => s.trim()).filter(Boolean).slice(0, 10),
+    featuresEn: project.featuresEn.map((s) => s.trim()).filter(Boolean).slice(0, 10),
+    tech: project.tech.map((s) => s.trim()).filter(Boolean).slice(0, 12),
+    liveUrl: project.liveUrl.trim().slice(0, 500),
+    status: project.status,
+    imageUrl: project.imageUrl.trim().slice(0, 1000),
+    galleryImages: cleanGalleryImages,
+    resultsBn: cleanResultsBn,
+    resultsEn: cleanResultsEn,
+    category: cleanCategory,
+    sortOrder: Math.max(0, Number.isFinite(project.sortOrder) ? project.sortOrder : 0),
+    active: Boolean(project.active),
+  };
+
+  try {
+    const ref = doc(db, 'projects', cleanSlug);
+    if (isNew) {
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        throw new Error('SLUG_ALREADY_EXISTS');
+      }
+      await setDoc(ref, data);
+    } else {
+      await updateDoc(ref, {
+        name: data.name,
+        taglineBn: data.taglineBn,
+        taglineEn: data.taglineEn,
+        descriptionBn: data.descriptionBn,
+        descriptionEn: data.descriptionEn,
+        featuresBn: data.featuresBn,
+        featuresEn: data.featuresEn,
+        tech: data.tech,
+        liveUrl: data.liveUrl,
+        status: data.status,
+        imageUrl: data.imageUrl,
+        galleryImages: cleanGalleryImages,
+        resultsBn: cleanResultsBn,
+        resultsEn: cleanResultsEn,
+        category: cleanCategory,
+        sortOrder: data.sortOrder,
+        active: data.active,
+      });
+    }
+    const fresh = await getProjectFreshBySlug(cleanSlug);
+    if (!fresh) throw new Error('RELOAD_FAILED');
+    return fresh;
+  } catch (error) {
+    if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
+      throw error;
+    }
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleProjectActive(slug: string, active: boolean): Promise<void> {
+  const path = `projects/${slug}`;
+  try {
+    await updateDoc(doc(db, 'projects', slug), { active });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reviews Moderation
+// ---------------------------------------------------------------------------
+
+export function subscribeToAllReviews(
+  onUpdate: (reviews: Review[]) => void,
+  onError?: () => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'reviews'),
+    (snap) => {
+      const items: Review[] = [];
+      snap.forEach((docSnap) => {
+        const normalized = normalizeReview(docSnap.id, docSnap.data());
+        if (normalized) items.push(normalized);
+      });
+      // Pending first, then newest first
+      items.sort((a, b) => {
+        if (a.status !== b.status) {
+          return a.status === 'pending' ? -1 : 1;
+        }
+        const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+        const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+        return bMs - aMs;
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (!auth.currentUser) return;
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'reviews');
+      } catch {
+        onError?.();
+      }
+    }
+  );
+}
+
+export async function updateReviewStatus(id: string, status: ReviewStatus): Promise<void> {
+  const path = `reviews/${id}`;
+  try {
+    await updateDoc(doc(db, 'reviews', id), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteReview(id: string): Promise<void> {
+  const path = `reviews/${id}`;
+  try {
+    await deleteDoc(doc(db, 'reviews', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Contact Messages
+// ---------------------------------------------------------------------------
+
+export function subscribeToAllMessages(
+  onUpdate: (messages: AdminMessage[]) => void,
+  onError?: () => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'messages'),
+    (snap) => {
+      const items: AdminMessage[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Record<string, unknown>;
+        items.push({
+          id: docSnap.id,
+          name: typeof d.name === 'string' ? d.name : '',
+          phone: typeof d.phone === 'string' ? d.phone : '',
+          message: typeof d.message === 'string' ? d.message : '',
+          status: d.status === 'read' ? 'read' : 'unread',
+          createdAt: toDate(d.createdAt),
+        });
+      });
+      items.sort((a, b) => {
+        const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+        const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+        return bMs - aMs;
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (!auth.currentUser) return;
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'messages');
+      } catch {
+        onError?.();
+      }
+    }
+  );
+}
+
+export async function setMessageStatus(id: string, status: 'read' | 'unread'): Promise<void> {
+  const path = `messages/${id}`;
+  try {
+    await updateDoc(doc(db, 'messages', id), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteMessage(id: string): Promise<void> {
+  const path = `messages/${id}`;
+  try {
+    await deleteDoc(doc(db, 'messages', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Site Settings & PayVerify Settings (Read Fresh + Save + Reload)
+// ---------------------------------------------------------------------------
+
+export async function getSiteSettingsFresh(): Promise<SiteSettings> {
+  const path = 'settings/site';
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'site'));
+    if (!snap.exists()) return normalizeSiteSettings(null);
+    return normalizeSiteSettings(snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveSiteSettings(next: SiteSettings): Promise<SiteSettings> {
+  const path = 'settings/site';
+  const payload = normalizeSiteSettings(next);
+  try {
+    await setDoc(doc(db, 'settings', 'site'), payload);
+    return await getSiteSettingsFresh();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function getPayVerifySettingsFresh(): Promise<PayVerifySettings> {
+  const path = 'settings/payverify';
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'payverify'));
+    if (!snap.exists()) return normalizePayVerifySettings(null);
+    return normalizePayVerifySettings(snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function savePayVerifySettings(next: PayVerifySettings): Promise<PayVerifySettings> {
+  const path = 'settings/payverify';
+  const payload = normalizePayVerifySettings(next);
+  try {
+    await setDoc(doc(db, 'settings', 'payverify'), payload);
+    return await getPayVerifySettingsFresh();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}

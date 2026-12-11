@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="x-main" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="26%" stop-color="#2DD4BF" />
+      <stop offset="72%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0891B2" />
+    </linearGradient>
+    <linearGradient id="x-upper" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFEFF" />
+      <stop offset="24%" stop-color="#67E8F9" />
+      <stop offset="70%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0E9FB3" />
+    </linearGradient>
+    <linearGradient id="x-lower" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2DD4BF" />
+      <stop offset="56%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#0F766E" />
+    </linearGradient>
+    <linearGradient id="x-sheen" x1="0%" y1="0%" x2="62%" y2="54%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="40%" stop-color="#FFFFFF" stop-opacity="0.1" />
+      <stop offset="56%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" ry="14" fill="#0B0F14" />
+  <rect
+    x="0.75"
+    y="0.75"
+    width="62.5"
+    height="62.5"
+    rx="13.25"
+    ry="13.25"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.08"
+    stroke-width="1.5"
+  />
+  <g transform="translate(9.5, 8.2) scale(1.18)">
+    <path d="M 2.5 36 L 11.7 36 L 17.6 27.8 L 13.0 21.4 Z" fill="url(#x-lower)" />
+    <path d="M 26.3 4 L 35.5 4 L 25.0 18.6 L 20.4 12.2 Z" fill="url(#x-upper)" />
+    <path d="M 2.5 4 L 11.9 4 L 35.5 36 L 26.1 36 Z" fill="url(#x-main)" />
+    <path d="M 2.5 4 L 11.9 4 L 35.5 36 L 26.1 36 Z" fill="url(#x-sheen)" />
+  </g>
+</svg>

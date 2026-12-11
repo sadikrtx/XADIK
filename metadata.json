@@ -1,0 +1,6 @@
+{
+  "name": "Sadik — AI Tools & Web App Builder",
+  "description": "Personal portfolio and digital product store by Sadik. AI agents, payment automation, and modern web apps for businesses in Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
