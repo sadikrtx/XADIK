@@ -18,8 +18,15 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ProjectMedia } from '../../components/ProjectVisual';
-import { sanitizeExternalUrl } from '../../components/SocialIcons';
+import { ProjectMedia, sanitizeProjectImageUrl } from '../../components/ProjectVisual';
+import {
+  classifyProductSaveError,
+  normalizeProductImageUrlInput,
+  toProductSlug,
+  validateAndBuildProductPayload,
+  type ProductFieldErrorKey,
+  type ProductStepFieldErrors,
+} from '../../utils/productValidation';
 import {
   bulkAddLicenseKeys,
   deleteLicenseKey,
@@ -106,14 +113,7 @@ type ProductStatusFilter = 'all' | 'priced' | 'unpriced' | 'active' | 'inactive'
 
 const PAGE_SIZE = 10;
 
-function toSlug(raw: string): string {
-  return raw
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 100);
-}
+const toSlug = toProductSlug;
 
 function emptyProductForm(): ProductFormState {
   return {
@@ -205,6 +205,12 @@ export function AdminProducts({
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ProductFieldErrorKey, string>>>({});
+  const [imageErrors, setImageErrors] = useState<Record<number, string>>({});
+  const [stepErrors, setStepErrors] = useState<Record<number, ProductStepFieldErrors>>({});
+  const [specsOpen, setSpecsOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [pickerTarget, setPickerTarget] = useState<
@@ -255,11 +261,36 @@ export function AdminProducts({
     return () => unsub();
   }, [activeProductId, form.deliveryType]);
 
+  const clearFieldError = (key: ProductFieldErrorKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    if (errorMsg) setErrorMsg(null);
+  };
+
+  const hasFormSubSpecs = (f: ProductFormState) =>
+    Boolean(
+      f.planName.trim() ||
+        f.duration.trim() ||
+        f.accountType.trim() ||
+        f.deliveryMethod.trim() ||
+        f.warranty.trim()
+    );
+
   const openNewProduct = () => {
     const fresh = emptyProductForm();
     setForm(fresh);
     setSavedSnapshot(JSON.stringify(fresh));
     setErrorMsg(null);
+    setFieldErrors({});
+    setImageErrors({});
+    setStepErrors({});
+    setSpecsOpen(false);
+    setDemoOpen(false);
+    setOnboardingOpen(false);
     setDeleteStep(0);
     setBulkKeysInput('');
     setRevealedKeyIds({});
@@ -268,12 +299,18 @@ export function AdminProducts({
 
   const openEditProduct = async (product: Product) => {
     setErrorMsg(null);
+    setFieldErrors({});
+    setImageErrors({});
+    setStepErrors({});
     setDeleteStep(0);
     setBulkKeysInput('');
     setRevealedKeyIds({});
     const initial = productToForm(product);
     setForm(initial);
     setSavedSnapshot(JSON.stringify(initial));
+    setSpecsOpen(hasFormSubSpecs(initial));
+    setDemoOpen(false);
+    setOnboardingOpen(false);
     setEditingMode('edit');
     setLoadingFresh(true);
     try {
@@ -282,6 +319,7 @@ export function AdminProducts({
         const mapped = productToForm(fresh);
         setForm(mapped);
         setSavedSnapshot(JSON.stringify(mapped));
+        setSpecsOpen(hasFormSubSpecs(mapped));
       }
     } catch {
       // Keep snapshot value if fresh read fails transiently
@@ -427,70 +465,71 @@ export function AdminProducts({
     }
   };
 
+  const focusProductField = (field: ProductFieldErrorKey) => {
+    const idMap: Partial<Record<ProductFieldErrorKey, string>> = {
+      name: 'prod-name',
+      slug: 'prod-slug',
+      price: 'prod-price',
+      oldPrice: 'prod-old-price',
+      sortOrder: 'prod-sort-order',
+      deliveryFileUrl: 'prod-delivery-url',
+      planName: 'prod-plan-name',
+      duration: 'prod-duration',
+      accountType: 'prod-account-type',
+      deliveryMethod: 'prod-delivery-method',
+      warranty: 'prod-warranty',
+      taglineBn: 'prod-tag-bn',
+      taglineEn: 'prod-tag-en',
+      descriptionBn: 'prod-desc-bn',
+      descriptionEn: 'prod-desc-en',
+      featuresBn: 'prod-feat-bn',
+      featuresEn: 'prod-feat-en',
+      images: 'prod-image-0',
+      demoUrl: 'prod-demo-url',
+      demoPosterUrl: 'prod-demo-poster',
+      onboardingSteps: 'prod-onboarding-section',
+    };
+    const targetId = idMap[field];
+    if (!targetId) return;
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if ('focus' in el && typeof el.focus === 'function') {
+          el.focus({ preventScroll: true });
+        }
+      }
+    });
+  };
+
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
 
-    const cleanName = form.name.trim();
-    const cleanSlug = toSlug(form.slug);
-    if (!cleanName) {
-      setErrorMsg('প্রোডাক্টের নাম দিন।');
-      return;
-    }
-    if (!cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
-      setErrorMsg('সঠিক স্লাগ দিন (শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন)।');
-      return;
-    }
+    const isNew = editingMode === 'new';
+    const validation = validateAndBuildProductPayload(form, isNew);
 
-    const priceNum = Number(form.price);
-    const oldPriceNum = Number(form.oldPrice || 0);
-    const sortOrderNum = Number(form.sortOrder || 0);
-    if (!Number.isFinite(priceNum) || priceNum < 0) {
-      setErrorMsg('সঠিক দাম লিখুন (0 বা তার বেশি)।');
-      return;
-    }
-    if (form.active && priceNum <= 0) {
-      setErrorMsg('দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না — আগে দাম সেট করুন।');
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      setImageErrors(validation.imageErrors);
+      setStepErrors(validation.stepErrors);
+      setErrorMsg(validation.summaryMessage);
+      if (validation.openSections.specs) setSpecsOpen(true);
+      if (validation.openSections.demo) setDemoOpen(true);
+      if (validation.openSections.onboarding) setOnboardingOpen(true);
+      onToast({ message: validation.summaryMessage, variant: 'error' });
+      focusProductField(validation.firstErrorField);
       return;
     }
 
     setSaving(true);
     setErrorMsg(null);
-    const isNew = editingMode === 'new';
+    setFieldErrors({});
+    setImageErrors({});
+    setStepErrors({});
 
     try {
-      const freshSaved = await saveProduct(
-        {
-          id: isNew ? cleanSlug : form.id,
-          slug: cleanSlug,
-          name: cleanName,
-          taglineBn: form.taglineBn,
-          taglineEn: form.taglineEn,
-          descriptionBn: form.descriptionBn,
-          descriptionEn: form.descriptionEn,
-          featuresBn: form.featuresBnText.split('\n'),
-          featuresEn: form.featuresEnText.split('\n'),
-          category: form.category,
-          price: priceNum,
-          oldPrice: Number.isFinite(oldPriceNum) && oldPriceNum >= 0 ? oldPriceNum : 0,
-          images: form.images,
-          deliveryType: form.deliveryType,
-          deliveryFileUrl: form.deliveryFileUrl,
-          featured: form.featured,
-          sortOrder: Number.isFinite(sortOrderNum) && sortOrderNum >= 0 ? sortOrderNum : 0,
-          active: form.active,
-          salesCount: form.salesCount,
-          planName: form.planName,
-          duration: form.duration,
-          accountType: form.accountType,
-          deliveryMethod: form.deliveryMethod,
-          warranty: form.warranty,
-          demoUrl: form.demoUrl,
-          demoPosterUrl: form.demoPosterUrl,
-          onboardingSteps: normalizeOnboardingSteps(form.onboardingSteps),
-        },
-        isNew
-      );
+      const freshSaved = await saveProduct(validation.payload, isNew);
 
       const mapped = productToForm(freshSaved);
       setForm(mapped);
@@ -498,11 +537,13 @@ export function AdminProducts({
       setEditingMode('edit');
       onToast('প্রোডাক্ট সংরক্ষণ হয়েছে');
     } catch (error) {
-      if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
-        setErrorMsg('এই স্লাগ দিয়ে ইতিমধ্যে একটি প্রোডাক্ট আছে। অন্য স্লাগ দিন।');
-      } else {
-        setErrorMsg('সেভ করা যায়নি — তথ্যগুলো যাচাই করে আবার চেষ্টা করুন।');
+      const classified = classifyProductSaveError(error);
+      if (classified.kind === 'slug_exists') {
+        setFieldErrors({ slug: classified.messageBn });
+        focusProductField('slug');
       }
+      setErrorMsg(classified.messageBn);
+      onToast({ message: classified.messageBn, variant: 'error' });
     } finally {
       setSaving(false);
     }
@@ -596,27 +637,19 @@ export function AdminProducts({
   // Full-Page Create / Edit Product View
   if (editingMode !== 'list') {
     const isNew = editingMode === 'new';
-    const previewUrl = sanitizeExternalUrl(form.images.find((u) => u.trim().length > 0) || '');
+    const firstRawImage = form.images.find((u) => u.trim().length > 0) || '';
+    const previewUrl = sanitizeProjectImageUrl(normalizeProductImageUrlInput(firstRawImage).value);
+    const demoPosterPreviewUrl = sanitizeProjectImageUrl(
+      normalizeProductImageUrlInput(form.demoPosterUrl).value
+    );
     const unusedKeysCount = licenseKeys.filter((k) => !k.usedBy).length;
     const usedKeysCount = licenseKeys.filter((k) => Boolean(k.usedBy)).length;
-    const priceNum = Number(form.price);
-    const hasSubSpecs = Boolean(
-      form.planName.trim() ||
-        form.duration.trim() ||
-        form.accountType.trim() ||
-        form.deliveryMethod.trim() ||
-        form.warranty.trim()
-    );
-    const cleanSlug = toSlug(form.slug);
-    const invalidReason = !form.name.trim()
-      ? 'প্রোডাক্টের নাম লিখুন'
-      : !cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)
-        ? 'সঠিক URL স্লাগ দিন'
-        : !Number.isFinite(priceNum) || priceNum < 0
-          ? 'সঠিক দাম দিন'
-          : form.active && priceNum <= 0
-            ? 'দাম ০ হলে চালু করা যাবে না'
-            : null;
+    const priceNum = Number(form.price || 0);
+    const hasSubSpecs = hasFormSubSpecs(form);
+    const invalidReason =
+      form.active && (!Number.isFinite(priceNum) || priceNum <= 0)
+        ? 'দাম ০ হলে চালু করা যাবে না'
+        : null;
 
     return (
       <div className="space-y-5 pb-20 min-[900px]:pb-6">
@@ -673,7 +706,7 @@ export function AdminProducts({
           </p>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-5">
+        <form onSubmit={handleSave} noValidate className="space-y-5">
           {/* Basic Info */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">মূল তথ্য</h2>
@@ -685,10 +718,10 @@ export function AdminProducts({
                 <input
                   id="prod-name"
                   type="text"
-                  required
                   value={form.name}
                   onChange={(e) => {
                     const nextName = e.target.value;
+                    clearFieldError('name');
                     setForm((prev) => ({
                       ...prev,
                       name: nextName,
@@ -696,8 +729,14 @@ export function AdminProducts({
                     }));
                   }}
                   placeholder="যেমন: XADIK AI Starter Kit"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.name ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.name && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">{fieldErrors.name}</p>
+                )}
               </div>
 
               <div>
@@ -707,13 +746,21 @@ export function AdminProducts({
                 <input
                   id="prod-slug"
                   type="text"
-                  required
                   disabled={!isNew}
                   value={form.slug}
-                  onChange={(e) => setForm((prev) => ({ ...prev, slug: e.target.value }))}
+                  onChange={(e) => {
+                    clearFieldError('slug');
+                    setForm((prev) => ({ ...prev, slug: e.target.value }));
+                  }}
                   placeholder="xadik-ai-starter-kit"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.slug)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.slug ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.slug && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">{fieldErrors.slug}</p>
+                )}
               </div>
 
               <div>
@@ -768,15 +815,24 @@ export function AdminProducts({
                   value={form.price}
                   onChange={(e) => {
                     const nextPrice = e.target.value;
-                    const parsed = Number(nextPrice);
+                    const parsed = Number(nextPrice || 0);
+                    clearFieldError('price');
                     setForm((prev) => ({
                       ...prev,
                       price: nextPrice,
                       active: Number.isFinite(parsed) && parsed <= 0 ? false : prev.active,
                     }));
                   }}
-                  className={`${adminInputClass} tabular-nums`}
+                  aria-invalid={Boolean(fieldErrors.price)}
+                  className={`${adminInputClass} tabular-nums ${
+                    fieldErrors.price ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.price && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.price}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -789,9 +845,25 @@ export function AdminProducts({
                   min={0}
                   step="1"
                   value={form.oldPrice}
-                  onChange={(e) => setForm((prev) => ({ ...prev, oldPrice: e.target.value }))}
-                  className={`${adminInputClass} tabular-nums`}
+                  onChange={(e) => {
+                    clearFieldError('oldPrice');
+                    setForm((prev) => ({ ...prev, oldPrice: e.target.value }));
+                  }}
+                  placeholder="0"
+                  aria-invalid={Boolean(fieldErrors.oldPrice)}
+                  className={`${adminInputClass} tabular-nums ${
+                    fieldErrors.oldPrice ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.oldPrice ? (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.oldPrice}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11.5px] text-[#9AA7B0]">
+                    ০ বা খালি রাখলে পুরোনো দাম দেখাবে না
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-6 sm:col-span-2">
@@ -801,9 +873,13 @@ export function AdminProducts({
                     disabled={priceNum <= 0}
                     onChange={(next) => {
                       if (next && priceNum <= 0) {
-                        onToast('দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না');
+                        onToast({
+                          message: 'দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না — আগে দাম সেট করুন।',
+                          variant: 'error',
+                        });
                         return;
                       }
+                      clearFieldError('price');
                       setForm((prev) => ({ ...prev, active: next }));
                     }}
                     label="চালু (Active)"
@@ -834,22 +910,32 @@ export function AdminProducts({
                 </label>
                 <input
                   id="prod-delivery-url"
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={form.deliveryFileUrl}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, deliveryFileUrl: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    clearFieldError('deliveryFileUrl');
+                    setForm((prev) => ({ ...prev, deliveryFileUrl: e.target.value }));
+                  }}
                   placeholder="https://drive.google.com/..."
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.deliveryFileUrl)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.deliveryFileUrl ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.deliveryFileUrl && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.deliveryFileUrl}
+                  </p>
+                )}
               </div>
             )}
           </div>
 
           {/* Optional Subscription / Manual Specs — COLLAPSED BY DEFAULT WHEN EMPTY */}
           <AdminCollapsible
-            storageKey={hasSubSpecs ? undefined : 'xadik_admin_prod_specs'}
-            defaultOpen={hasSubSpecs}
+            open={specsOpen}
+            onToggle={setSpecsOpen}
             title="সাবস্ক্রিপশন ও ডেলিভারি বিবরণ (ঐচ্ছিক)"
             subtitle="প্ল্যান, মেয়াদ, অ্যাকাউন্ট ধরন ও ওয়ারেন্টি — খালি ঘর পাবলিক পেজে দেখাবে না"
             badge={hasSubSpecs ? 'পূরণ করা আছে' : 'ঐচ্ছিক'}
@@ -862,12 +948,22 @@ export function AdminProducts({
                 <input
                   id="prod-plan-name"
                   type="text"
-                  maxLength={160}
                   value={form.planName}
-                  onChange={(e) => setForm((prev) => ({ ...prev, planName: e.target.value }))}
+                  onChange={(e) => {
+                    clearFieldError('planName');
+                    setForm((prev) => ({ ...prev, planName: e.target.value }));
+                  }}
                   placeholder="যেমন: Pro / Plus"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.planName)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.planName ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.planName && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.planName}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -877,12 +973,22 @@ export function AdminProducts({
                 <input
                   id="prod-duration"
                   type="text"
-                  maxLength={160}
                   value={form.duration}
-                  onChange={(e) => setForm((prev) => ({ ...prev, duration: e.target.value }))}
+                  onChange={(e) => {
+                    clearFieldError('duration');
+                    setForm((prev) => ({ ...prev, duration: e.target.value }));
+                  }}
                   placeholder="যেমন: ১ মাস / ১ বছর"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.duration)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.duration ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.duration && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.duration}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -892,12 +998,22 @@ export function AdminProducts({
                 <input
                   id="prod-account-type"
                   type="text"
-                  maxLength={160}
                   value={form.accountType}
-                  onChange={(e) => setForm((prev) => ({ ...prev, accountType: e.target.value }))}
+                  onChange={(e) => {
+                    clearFieldError('accountType');
+                    setForm((prev) => ({ ...prev, accountType: e.target.value }));
+                  }}
                   placeholder="যেমন: নিজের ইমেইল / শেয়ার্ড"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.accountType)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.accountType ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.accountType && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.accountType}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -907,14 +1023,22 @@ export function AdminProducts({
                 <input
                   id="prod-delivery-method"
                   type="text"
-                  maxLength={160}
                   value={form.deliveryMethod}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, deliveryMethod: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    clearFieldError('deliveryMethod');
+                    setForm((prev) => ({ ...prev, deliveryMethod: e.target.value }));
+                  }}
                   placeholder="যেমন: WhatsApp / ইমেইল অ্যাক্টিভেশন"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.deliveryMethod)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.deliveryMethod ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.deliveryMethod && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.deliveryMethod}
+                  </p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
@@ -924,12 +1048,22 @@ export function AdminProducts({
                 <input
                   id="prod-warranty"
                   type="text"
-                  maxLength={160}
                   value={form.warranty}
-                  onChange={(e) => setForm((prev) => ({ ...prev, warranty: e.target.value }))}
+                  onChange={(e) => {
+                    clearFieldError('warranty');
+                    setForm((prev) => ({ ...prev, warranty: e.target.value }));
+                  }}
                   placeholder="যেমন: পুরো মেয়াদ জুড়ে সাপোর্ট"
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.warranty)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.warranty ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.warranty && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.warranty}
+                  </p>
+                )}
               </div>
             </div>
           </AdminCollapsible>
@@ -948,9 +1082,20 @@ export function AdminProducts({
                   id="prod-tag-bn"
                   type="text"
                   value={form.taglineBn}
-                  onChange={(e) => setForm((prev) => ({ ...prev, taglineBn: e.target.value }))}
-                  className={adminInputClass}
+                  onChange={(e) => {
+                    clearFieldError('taglineBn');
+                    setForm((prev) => ({ ...prev, taglineBn: e.target.value }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.taglineBn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.taglineBn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.taglineBn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.taglineBn}
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="prod-tag-en" className={adminLabelClass}>
@@ -960,9 +1105,20 @@ export function AdminProducts({
                   id="prod-tag-en"
                   type="text"
                   value={form.taglineEn}
-                  onChange={(e) => setForm((prev) => ({ ...prev, taglineEn: e.target.value }))}
-                  className={adminInputClass}
+                  onChange={(e) => {
+                    clearFieldError('taglineEn');
+                    setForm((prev) => ({ ...prev, taglineEn: e.target.value }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.taglineEn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.taglineEn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.taglineEn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.taglineEn}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -973,9 +1129,20 @@ export function AdminProducts({
                   id="prod-desc-bn"
                   rows={4}
                   value={form.descriptionBn}
-                  onChange={(e) => setForm((prev) => ({ ...prev, descriptionBn: e.target.value }))}
-                  className={adminInputClass}
+                  onChange={(e) => {
+                    clearFieldError('descriptionBn');
+                    setForm((prev) => ({ ...prev, descriptionBn: e.target.value }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.descriptionBn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.descriptionBn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.descriptionBn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.descriptionBn}
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="prod-desc-en" className={adminLabelClass}>
@@ -985,9 +1152,20 @@ export function AdminProducts({
                   id="prod-desc-en"
                   rows={4}
                   value={form.descriptionEn}
-                  onChange={(e) => setForm((prev) => ({ ...prev, descriptionEn: e.target.value }))}
-                  className={adminInputClass}
+                  onChange={(e) => {
+                    clearFieldError('descriptionEn');
+                    setForm((prev) => ({ ...prev, descriptionEn: e.target.value }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.descriptionEn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.descriptionEn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.descriptionEn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.descriptionEn}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -998,12 +1176,21 @@ export function AdminProducts({
                   id="prod-feat-bn"
                   rows={4}
                   value={form.featuresBnText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, featuresBnText: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    clearFieldError('featuresBn');
+                    setForm((prev) => ({ ...prev, featuresBnText: e.target.value }));
+                  }}
                   placeholder={'অটো সেটআপ গাইড\nলাইফটাইম আপডেট'}
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.featuresBn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.featuresBn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.featuresBn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.featuresBn}
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="prod-feat-en" className={adminLabelClass}>
@@ -1013,12 +1200,21 @@ export function AdminProducts({
                   id="prod-feat-en"
                   rows={4}
                   value={form.featuresEnText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, featuresEnText: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    clearFieldError('featuresEn');
+                    setForm((prev) => ({ ...prev, featuresEnText: e.target.value }));
+                  }}
                   placeholder={'Auto setup guide\nLifetime updates'}
-                  className={adminInputClass}
+                  aria-invalid={Boolean(fieldErrors.featuresEn)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.featuresEn ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
+                {fieldErrors.featuresEn && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.featuresEn}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1026,9 +1222,14 @@ export function AdminProducts({
           {/* Images list + live preview of first image */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
-                প্রোডাক্টের ছবি (URL)
-              </h2>
+              <div>
+                <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+                  প্রোডাক্টের ছবি (URL)
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[#9AA7B0]">
+                  ঐচ্ছিক — খালি রাখলে সুন্দর মনোগ্রাম কার্ড দেখাবে, অথবা https://... বা /favicon.svg দিন
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() =>
@@ -1036,7 +1237,7 @@ export function AdminProducts({
                     prev.images.length < 10 ? { ...prev, images: [...prev.images, ''] } : prev
                   )
                 }
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-1.5 text-[13px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/50"
+                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-1.5 text-[13px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/50"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>ছবি যোগ</span>
@@ -1045,47 +1246,72 @@ export function AdminProducts({
 
             <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[1fr_200px]">
               <div className="space-y-2.5">
-                {form.images.map((url, idx) => (
-                  <div key={idx} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                    <input
-                      type="url"
-                      value={url}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setForm((prev) => {
-                          const next = [...prev.images];
-                          next[idx] = val;
-                          return { ...prev, images: next };
-                        });
-                      }}
-                      placeholder={`ছবির URL #${idx + 1} (https://...)`}
-                      className={`${adminInputClass} min-w-0 flex-1`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPickerTarget({ kind: 'gallery', idx })}
-                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
-                    >
-                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>মিডিয়া</span>
-                    </button>
-                    {form.images.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label="ছবি সরান"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            images: prev.images.filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.10] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#F87171]/40 hover:text-[#F87171]"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                {form.images.map((url, idx) => {
+                  const rowErr = imageErrors[idx];
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                        <input
+                          id={idx === 0 ? 'prod-image-0' : `prod-image-${idx}`}
+                          type="text"
+                          inputMode="url"
+                          value={url}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            clearFieldError('images');
+                            setImageErrors((prev) => {
+                              if (!prev[idx]) return prev;
+                              const next = { ...prev };
+                              delete next[idx];
+                              return next;
+                            });
+                            setForm((prev) => {
+                              const next = [...prev.images];
+                              next[idx] = val;
+                              return { ...prev, images: next };
+                            });
+                          }}
+                          placeholder={`ছবির URL #${idx + 1} (https://... বা /favicon.svg)`}
+                          aria-invalid={Boolean(rowErr)}
+                          className={`${adminInputClass} min-w-0 flex-1 ${
+                            rowErr ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setPickerTarget({ kind: 'gallery', idx })}
+                          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
+                        >
+                          <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>মিডিয়া</span>
+                        </button>
+                        {form.images.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label="ছবি সরান"
+                            onClick={() => {
+                              clearFieldError('images');
+                              setImageErrors({});
+                              setForm((prev) => ({
+                                ...prev,
+                                images: prev.images.filter((_, i) => i !== idx),
+                              }));
+                            }}
+                            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.10] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#F87171]/40 hover:text-[#F87171]"
+                          >
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      {rowErr && (
+                        <p className="text-[12px] font-medium text-[#F87171]">{rowErr}</p>
+                      )}
+                    </div>
+                  );
+                })}
+                {fieldErrors.images && Object.keys(imageErrors).length === 0 && (
+                  <p className="text-[12px] font-medium text-[#F87171]">{fieldErrors.images}</p>
+                )}
               </div>
 
               <div>
@@ -1099,8 +1325,8 @@ export function AdminProducts({
 
           {/* Live Demo Phone Frame Settings — COLLAPSED BY DEFAULT */}
           <AdminCollapsible
-            storageKey="xadik_admin_prod_demo"
-            defaultOpen={false}
+            open={demoOpen}
+            onToggle={setDemoOpen}
             title="লাইভ ডেমো সেটিংস (ঐচ্ছিক)"
             subtitle="ফোন ফ্রেমের ভেতর লাইভ ডেমো URL ও পোস্টার ছবি — খালি রাখলে পোস্টার + ডেমো বুক বাটন দেখাবে"
             badge={form.demoUrl.trim() ? 'ডেমো যুক্ত' : 'খালি'}
@@ -1112,15 +1338,28 @@ export function AdminProducts({
                 </label>
                 <input
                   id="prod-demo-url"
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={form.demoUrl}
-                  onChange={(e) => setForm((prev) => ({ ...prev, demoUrl: e.target.value }))}
-                  placeholder="https://demo.xadik.com/..."
-                  className={adminInputClass}
+                  onChange={(e) => {
+                    clearFieldError('demoUrl');
+                    setForm((prev) => ({ ...prev, demoUrl: e.target.value }));
+                  }}
+                  placeholder="https://pay-verify-bd.web.app"
+                  aria-invalid={Boolean(fieldErrors.demoUrl)}
+                  className={`${adminInputClass} ${
+                    fieldErrors.demoUrl ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                  }`}
                 />
-                <p className="mt-1.5 text-[12px] text-[#9AA7B0]">
-                  পাবলিক ভিজিটর “ডেমো চালু করুন” ট্যাপ করলেই কেবল এই URL লোড হবে।
-                </p>
+                {fieldErrors.demoUrl ? (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.demoUrl}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-[12px] text-[#9AA7B0]">
+                    পাবলিক ভিজিটর “ডেমো চালু করুন” ট্যাপ করলেই কেবল এই URL লোড হবে।
+                  </p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
@@ -1130,13 +1369,18 @@ export function AdminProducts({
                 <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                   <input
                     id="prod-demo-poster"
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     value={form.demoPosterUrl}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, demoPosterUrl: e.target.value }))
-                    }
-                    placeholder="https://.../demo-poster.png"
-                    className={`${adminInputClass} min-w-0 flex-1`}
+                    onChange={(e) => {
+                      clearFieldError('demoPosterUrl');
+                      setForm((prev) => ({ ...prev, demoPosterUrl: e.target.value }));
+                    }}
+                    placeholder="https://.../demo-poster.png অথবা /og-image.png"
+                    aria-invalid={Boolean(fieldErrors.demoPosterUrl)}
+                    className={`${adminInputClass} min-w-0 flex-1 ${
+                      fieldErrors.demoPosterUrl ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                    }`}
                   />
                   <button
                     type="button"
@@ -1147,10 +1391,15 @@ export function AdminProducts({
                     <span>মিডিয়া</span>
                   </button>
                 </div>
-                {sanitizeExternalUrl(form.demoPosterUrl) && (
+                {fieldErrors.demoPosterUrl && (
+                  <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                    {fieldErrors.demoPosterUrl}
+                  </p>
+                )}
+                {demoPosterPreviewUrl && (
                   <div className="mt-2.5 h-24 w-16 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#0B0F14]">
                     <img
-                      src={sanitizeExternalUrl(form.demoPosterUrl) || ''}
+                      src={demoPosterPreviewUrl}
                       alt="ডেমো পোস্টার প্রিভিউ"
                       loading="lazy"
                       referrerPolicy="no-referrer"
@@ -1163,205 +1412,267 @@ export function AdminProducts({
           </AdminCollapsible>
 
           {/* Onboarding Steps — COLLAPSED BY DEFAULT */}
-          <AdminCollapsible
-            storageKey="xadik_admin_prod_onboarding"
-            defaultOpen={false}
-            title="অনবোর্ডিং ধাপ (ঐচ্ছিক)"
-            subtitle="অর্ডার ডেলিভারির পর কাস্টমার পোর্টালে দেখানো সেটআপ চেকলিস্ট, গাইড লিংক ও ভিডিও"
-            badge={
-              form.onboardingSteps.length > 0
-                ? `${form.onboardingSteps.length}টি ধাপ`
-                : 'খালি'
-            }
-          >
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm((prev) => {
-                      if (prev.onboardingSteps.length >= 12) return prev;
-                      const nextIdx = prev.onboardingSteps.length + 1;
-                      return {
-                        ...prev,
-                        onboardingSteps: [
-                          ...prev.onboardingSteps,
-                          {
-                            id: `step-${Date.now().toString(36)}-${nextIdx}`,
-                            titleBn: '',
-                            titleEn: '',
-                          },
-                        ],
-                      };
-                    })
-                  }
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-1.5 text-[13px] font-bold text-[#2DD4BF] hover:bg-[#2DD4BF]/20"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>নতুন ধাপ যোগ</span>
-                </button>
-
-                {form.onboardingSteps.length === 0 && (
+          <div id="prod-onboarding-section">
+            <AdminCollapsible
+              open={onboardingOpen}
+              onToggle={setOnboardingOpen}
+              title="অনবোর্ডিং ধাপ (ঐচ্ছিক)"
+              subtitle="অর্ডার ডেলিভারির পর কাস্টমার পোর্টালে দেখানো সেটআপ চেকলিস্ট, গাইড লিংক ও ভিডিও"
+              badge={
+                form.onboardingSteps.length > 0
+                  ? `${form.onboardingSteps.length}টি ধাপ`
+                  : 'খালি'
+              }
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        onboardingSteps: EXAMPLE_ONBOARDING_STEPS.map((s) => ({ ...s })),
-                      }))
-                    }
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                    onClick={() => {
+                      clearFieldError('onboardingSteps');
+                      setForm((prev) => {
+                        if (prev.onboardingSteps.length >= 12) return prev;
+                        const nextIdx = prev.onboardingSteps.length + 1;
+                        return {
+                          ...prev,
+                          onboardingSteps: [
+                            ...prev.onboardingSteps,
+                            {
+                              id: `step-${Date.now().toString(36)}-${nextIdx}`,
+                              titleBn: '',
+                              titleEn: '',
+                            },
+                          ],
+                        };
+                      });
+                    }}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-1.5 text-[13px] font-bold text-[#2DD4BF] hover:bg-[#2DD4BF]/20"
                   >
-                    <span>উদাহরণ ধাপ লোড করুন (পরিবর্তনযোগ্য)</span>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>নতুন ধাপ যোগ</span>
                   </button>
+
+                  {form.onboardingSteps.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearFieldError('onboardingSteps');
+                        setForm((prev) => ({
+                          ...prev,
+                          onboardingSteps: EXAMPLE_ONBOARDING_STEPS.map((s) => ({ ...s })),
+                        }));
+                      }}
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                    >
+                      <span>উদাহরণ ধাপ লোড করুন (পরিবর্তনযোগ্য)</span>
+                    </button>
+                  )}
+                </div>
+
+                {form.onboardingSteps.length === 0 ? (
+                  <p className="rounded-[12px] border border-white/[0.06] bg-[#0B0F14] px-4 py-3 text-[13px] text-[#9AA7B0]">
+                    কোনো অনবোর্ডিং ধাপ নেই — খালি রাখলে কাস্টমার পোর্টালে সাধারণ অ্যাক্সেস কার্ড দেখাবে।
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {form.onboardingSteps.map((step, idx) => {
+                      const sErr = stepErrors[idx];
+                      return (
+                        <div
+                          key={step.id}
+                          className="rounded-[14px] border border-white/[0.08] bg-[#0B0F14] p-3.5"
+                        >
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[12px] font-bold text-[#2DD4BF]">
+                              ধাপ #{idx + 1}
+                              {step.isExample && (
+                                <span className="ml-2 rounded-full bg-[#E9A426]/15 px-2 py-0.5 text-[10px] text-[#E9A426]">
+                                  উদাহরণ — এডিট করুন
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    if (idx <= 0) return prev;
+                                    const [moved] = list.splice(idx, 1);
+                                    list.splice(idx - 1, 0, moved);
+                                    return { ...prev, onboardingSteps: list };
+                                  })
+                                }
+                                className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
+                              >
+                                উপরে
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === form.onboardingSteps.length - 1}
+                                onClick={() =>
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    if (idx >= list.length - 1) return prev;
+                                    const [moved] = list.splice(idx, 1);
+                                    list.splice(idx + 1, 0, moved);
+                                    return { ...prev, onboardingSteps: list };
+                                  })
+                                }
+                                className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
+                              >
+                                নিচে
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="ধাপ মুছুন"
+                                onClick={() => {
+                                  clearFieldError('onboardingSteps');
+                                  setStepErrors({});
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    onboardingSteps: prev.onboardingSteps.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  }));
+                                }}
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.1] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className={adminLabelClass}>ধাপের শিরোনাম (বাংলা) *</label>
+                              <input
+                                type="text"
+                                value={step.titleBn}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  clearFieldError('onboardingSteps');
+                                  setStepErrors((prev) => {
+                                    if (!prev[idx]?.title) return prev;
+                                    const next = { ...prev };
+                                    next[idx] = { ...next[idx], title: undefined };
+                                    return next;
+                                  });
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    list[idx] = { ...list[idx], titleBn: val, isExample: false };
+                                    return { ...prev, onboardingSteps: list };
+                                  });
+                                }}
+                                placeholder="যেমন: ডোমেইন ও SSL যুক্ত করুন"
+                                className={`${adminInputClass} ${
+                                  sErr?.title ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                                }`}
+                              />
+                              {sErr?.title && (
+                                <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                                  {sErr.title}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label className={adminLabelClass}>Step Title (English)</label>
+                              <input
+                                type="text"
+                                value={step.titleEn}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  clearFieldError('onboardingSteps');
+                                  setStepErrors((prev) => {
+                                    if (!prev[idx]?.title) return prev;
+                                    const next = { ...prev };
+                                    next[idx] = { ...next[idx], title: undefined };
+                                    return next;
+                                  });
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    list[idx] = { ...list[idx], titleEn: val, isExample: false };
+                                    return { ...prev, onboardingSteps: list };
+                                  });
+                                }}
+                                placeholder="e.g. Connect domain & SSL"
+                                className={adminInputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className={adminLabelClass}>গাইড / অ্যাকশন লিংক (ঐচ্ছিক)</label>
+                              <input
+                                type="text"
+                                inputMode="url"
+                                value={step.linkUrl ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  clearFieldError('onboardingSteps');
+                                  setStepErrors((prev) => {
+                                    if (!prev[idx]?.linkUrl) return prev;
+                                    const next = { ...prev };
+                                    next[idx] = { ...next[idx], linkUrl: undefined };
+                                    return next;
+                                  });
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    list[idx] = { ...list[idx], linkUrl: val };
+                                    return { ...prev, onboardingSteps: list };
+                                  });
+                                }}
+                                placeholder="https://docs..."
+                                className={`${adminInputClass} ${
+                                  sErr?.linkUrl ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                                }`}
+                              />
+                              {sErr?.linkUrl && (
+                                <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                                  {sErr.linkUrl}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label className={adminLabelClass}>ভিডিও টিউটোরিয়াল URL (ঐচ্ছিক)</label>
+                              <input
+                                type="text"
+                                inputMode="url"
+                                value={step.videoUrl ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  clearFieldError('onboardingSteps');
+                                  setStepErrors((prev) => {
+                                    if (!prev[idx]?.videoUrl) return prev;
+                                    const next = { ...prev };
+                                    next[idx] = { ...next[idx], videoUrl: undefined };
+                                    return next;
+                                  });
+                                  setForm((prev) => {
+                                    const list = [...prev.onboardingSteps];
+                                    list[idx] = { ...list[idx], videoUrl: val };
+                                    return { ...prev, onboardingSteps: list };
+                                  });
+                                }}
+                                placeholder="https://youtube.com/..."
+                                className={`${adminInputClass} ${
+                                  sErr?.videoUrl ? 'border-[#F87171] focus:border-[#F87171]' : ''
+                                }`}
+                              />
+                              {sErr?.videoUrl && (
+                                <p className="mt-1.5 text-[12px] font-medium text-[#F87171]">
+                                  {sErr.videoUrl}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-
-              {form.onboardingSteps.length === 0 ? (
-                <p className="rounded-[12px] border border-white/[0.06] bg-[#0B0F14] px-4 py-3 text-[13px] text-[#9AA7B0]">
-                  কোনো অনবোর্ডিং ধাপ নেই — খালি রাখলে কাস্টমার পোর্টালে সাধারণ অ্যাক্সেস কার্ড দেখাবে।
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {form.onboardingSteps.map((step, idx) => (
-                    <div
-                      key={step.id}
-                      className="rounded-[14px] border border-white/[0.08] bg-[#0B0F14] p-3.5"
-                    >
-                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[12px] font-bold text-[#2DD4BF]">
-                          ধাপ #{idx + 1}
-                          {step.isExample && (
-                            <span className="ml-2 rounded-full bg-[#E9A426]/15 px-2 py-0.5 text-[10px] text-[#E9A426]">
-                              উদাহরণ — এডিট করুন
-                            </span>
-                          )}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() =>
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                if (idx <= 0) return prev;
-                                const [moved] = list.splice(idx, 1);
-                                list.splice(idx - 1, 0, moved);
-                                return { ...prev, onboardingSteps: list };
-                              })
-                            }
-                            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
-                          >
-                            উপরে
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === form.onboardingSteps.length - 1}
-                            onClick={() =>
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                if (idx >= list.length - 1) return prev;
-                                const [moved] = list.splice(idx, 1);
-                                list.splice(idx + 1, 0, moved);
-                                return { ...prev, onboardingSteps: list };
-                              })
-                            }
-                            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
-                          >
-                            নিচে
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="ধাপ মুছুন"
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                onboardingSteps: prev.onboardingSteps.filter((_, i) => i !== idx),
-                              }))
-                            }
-                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.1] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className={adminLabelClass}>ধাপের শিরোনাম (বাংলা) *</label>
-                          <input
-                            type="text"
-                            value={step.titleBn}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                list[idx] = { ...list[idx], titleBn: val, isExample: false };
-                                return { ...prev, onboardingSteps: list };
-                              });
-                            }}
-                            placeholder="যেমন: ডোমেইন ও SSL যুক্ত করুন"
-                            className={adminInputClass}
-                          />
-                        </div>
-                        <div>
-                          <label className={adminLabelClass}>Step Title (English)</label>
-                          <input
-                            type="text"
-                            value={step.titleEn}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                list[idx] = { ...list[idx], titleEn: val, isExample: false };
-                                return { ...prev, onboardingSteps: list };
-                              });
-                            }}
-                            placeholder="e.g. Connect domain & SSL"
-                            className={adminInputClass}
-                          />
-                        </div>
-                        <div>
-                          <label className={adminLabelClass}>গাইড / অ্যাকশন লিংক (ঐচ্ছিক)</label>
-                          <input
-                            type="url"
-                            value={step.linkUrl ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                list[idx] = { ...list[idx], linkUrl: val };
-                                return { ...prev, onboardingSteps: list };
-                              });
-                            }}
-                            placeholder="https://docs..."
-                            className={adminInputClass}
-                          />
-                        </div>
-                        <div>
-                          <label className={adminLabelClass}>ভিডিও টিউটোরিয়াল URL (ঐচ্ছিক)</label>
-                          <input
-                            type="url"
-                            value={step.videoUrl ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setForm((prev) => {
-                                const list = [...prev.onboardingSteps];
-                                list[idx] = { ...list[idx], videoUrl: val };
-                                return { ...prev, onboardingSteps: list };
-                              });
-                            }}
-                            placeholder="https://youtube.com/..."
-                            className={adminInputClass}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </AdminCollapsible>
+            </AdminCollapsible>
+          </div>
 
           {errorMsg && (
             <p
@@ -1384,6 +1695,9 @@ export function AdminProducts({
                 ? () => {
                     setForm(JSON.parse(savedSnapshot) as ProductFormState);
                     setErrorMsg(null);
+                    setFieldErrors({});
+                    setImageErrors({});
+                    setStepErrors({});
                   }
                 : undefined
             }

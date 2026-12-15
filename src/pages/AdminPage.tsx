@@ -220,6 +220,7 @@ export default function AdminPage() {
 
   const [toastState, setToastState] = useState<{
     message: string;
+    variant?: 'success' | 'error';
     undoLabel?: string;
     onUndo?: () => void;
   } | null>(null);
@@ -243,7 +244,7 @@ export default function AdminPage() {
       () => {
         setToastState(null);
       },
-      normalized.onUndo ? 4500 : 2800
+      normalized.onUndo || normalized.variant === 'error' ? 4500 : 2800
     );
   }, []);
 

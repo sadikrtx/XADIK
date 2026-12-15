@@ -28,6 +28,7 @@ import { normalizeOnboardingSteps, type OnboardingStep } from '../types/portal';
 import { normalizeProject, type PortfolioProject } from '../types/project';
 import { normalizeReview, type Review, type ReviewStatus } from '../types/review';
 import { normalizeSiteSettings, type SiteSettings } from '../types/settings';
+import { normalizeProductImageUrlInput } from '../utils/productValidation';
 import { fireAlertWebhook } from './alertsService';
 import { recordAdminAudit } from './brandSeoService';
 import { ensureReferralCouponForDeliveredOrder } from './couponsService';
@@ -213,11 +214,26 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
   const docId = isNew ? cleanSlug : payload.id || cleanSlug;
   const path = `products/${docId}`;
   const cleanImages = payload.images
-    .map((url) => url.trim())
+    .map((url) => normalizeProductImageUrlInput(url).value.trim().slice(0, 1000))
     .filter((url) => url.length > 0)
     .slice(0, 10);
+  const cleanDemoPoster = normalizeProductImageUrlInput(payload.demoPosterUrl ?? '')
+    .value.trim()
+    .slice(0, 1000);
+  const cleanPrice = Math.max(
+    0,
+    Math.min(10000000, Number.isFinite(payload.price) ? payload.price : 0)
+  );
+  const cleanOldPrice = Math.max(
+    0,
+    Math.min(10000000, Number.isFinite(payload.oldPrice) ? payload.oldPrice : 0)
+  );
+  const cleanSortOrder = Math.max(
+    0,
+    Math.min(10000, Number.isFinite(payload.sortOrder) ? payload.sortOrder : 0)
+  );
 
-  const firestoreData = {
+  const baseData = {
     slug: cleanSlug,
     name: payload.name.trim().slice(0, 140),
     taglineBn: payload.taglineBn.trim().slice(0, 300),
@@ -225,23 +241,22 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     descriptionBn: payload.descriptionBn.trim().slice(0, 3000),
     descriptionEn: payload.descriptionEn.trim().slice(0, 3000),
     featuresBn: payload.featuresBn
-      .map((s) => s.trim())
+      .map((s) => s.trim().slice(0, 200))
       .filter(Boolean)
       .slice(0, 20),
     featuresEn: payload.featuresEn
-      .map((s) => s.trim())
+      .map((s) => s.trim().slice(0, 200))
       .filter(Boolean)
       .slice(0, 20),
     category: payload.category.trim().slice(0, 40) || 'ai-tools',
-    price: Math.max(0, Number.isFinite(payload.price) ? payload.price : 0),
-    oldPrice: Math.max(0, Number.isFinite(payload.oldPrice) ? payload.oldPrice : 0),
+    price: cleanPrice,
+    oldPrice: cleanOldPrice,
     imageUrl: cleanImages[0] || '',
     images: cleanImages,
     deliveryType: payload.deliveryType,
     deliveryFileUrl: payload.deliveryFileUrl.trim().slice(0, 1000),
     featured: Boolean(payload.featured),
-    salesCount: Math.max(0, Math.floor(payload.salesCount ?? 0)),
-    sortOrder: Math.max(0, Number.isFinite(payload.sortOrder) ? payload.sortOrder : 0),
+    sortOrder: cleanSortOrder,
     active: Boolean(payload.active),
     planName: (payload.planName ?? '').trim().slice(0, 160),
     duration: (payload.duration ?? '').trim().slice(0, 160),
@@ -249,7 +264,7 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     deliveryMethod: (payload.deliveryMethod ?? '').trim().slice(0, 160),
     warranty: (payload.warranty ?? '').trim().slice(0, 160),
     demoUrl: (payload.demoUrl ?? '').trim().slice(0, 1000),
-    demoPosterUrl: (payload.demoPosterUrl ?? '').trim().slice(0, 1000),
+    demoPosterUrl: cleanDemoPoster,
     onboardingSteps: normalizeOnboardingSteps(payload.onboardingSteps ?? []),
   };
 
@@ -260,9 +275,18 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
       if (existingSnap.exists()) {
         throw new Error('SLUG_ALREADY_EXISTS');
       }
-      await setDoc(ref, firestoreData);
+      const cleanSales = Math.max(
+        0,
+        Math.min(10000000, Math.floor(Number.isFinite(payload.salesCount) ? payload.salesCount! : 0))
+      );
+      await setDoc(ref, {
+        ...baseData,
+        salesCount: cleanSales,
+        ratingAvg: 0,
+        ratingCount: 0,
+      });
     } else {
-      await updateDoc(ref, firestoreData);
+      await updateDoc(ref, baseData);
     }
     const fresh = await getProductFreshById(docId);
     if (!fresh) {
@@ -276,7 +300,10 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     });
     return fresh;
   } catch (error) {
-    if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
+    if (
+      error instanceof Error &&
+      (error.message === 'SLUG_ALREADY_EXISTS' || error.message === 'RELOAD_FAILED')
+    ) {
       throw error;
     }
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);

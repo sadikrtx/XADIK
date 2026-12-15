@@ -22,7 +22,7 @@ import { Link, useParams } from 'react-router-dom';
 import { LiveDemoPhoneFrame } from '../components/LiveDemoPhoneFrame';
 import { ProductCard } from '../components/ProductCard';
 import { ProductQaSection } from '../components/ProductQaSection';
-import { ProjectMedia } from '../components/ProjectVisual';
+import { ProjectMedia, sanitizeProjectImageUrl } from '../components/ProjectVisual';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { RoiCalculator, type RoiCalculatorMode } from '../components/RoiCalculator';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
@@ -152,7 +152,7 @@ export function ProductDetailPage() {
   useSeo({
     title: product ? `${product.name} — ${siteName}` : `${t.productDetail.notFoundTitle} — ${siteName}`,
     description: tagline || description || undefined,
-    image: product?.imageUrl || undefined,
+    image: sanitizeProjectImageUrl(product?.imageUrl) || undefined,
     ogType: product ? 'product' : 'website',
   });
 
@@ -169,9 +169,9 @@ export function ProductDetailPage() {
 
   const gallery = useMemo(() => {
     if (!product) return [] as string[];
-    const list = product.images.filter((url) => Boolean(sanitizeExternalUrl(url)));
+    const list = product.images.filter((url) => Boolean(sanitizeProjectImageUrl(url)));
     if (list.length > 0) return list;
-    const single = sanitizeExternalUrl(product.imageUrl);
+    const single = sanitizeProjectImageUrl(product.imageUrl);
     return single ? [single] : [];
   }, [product]);
 
@@ -715,8 +715,8 @@ export function ProductDetailPage() {
           </section>
         )}
 
-        {/* Interactive Live Demo inside Phone Frame (own products) */}
-        {isOwnProduct && (
+        {/* Interactive Live Demo inside Phone Frame (own products or any product with a saved demoUrl) */}
+        {(isOwnProduct || Boolean(sanitizeExternalUrl(product.demoUrl))) && (
           <section
             aria-label={lang === 'bn' ? 'লাইভ ডেমো' : 'Live Demo'}
             className="mt-10 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8"

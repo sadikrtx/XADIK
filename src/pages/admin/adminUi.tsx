@@ -31,6 +31,7 @@ export type AdminToastPayload =
   | string
   | {
       message: string;
+      variant?: 'success' | 'error';
       undoLabel?: string;
       onUndo?: () => void;
     };
@@ -571,19 +572,37 @@ export function AdminToast({
   toast,
   onDismiss,
 }: {
-  toast: { message: string; undoLabel?: string; onUndo?: () => void } | null;
+  toast: {
+    message: string;
+    variant?: 'success' | 'error';
+    undoLabel?: string;
+    onUndo?: () => void;
+  } | null;
   onDismiss?: () => void;
 }) {
   if (!toast) return null;
+  const isError = toast.variant === 'error';
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="admin-print-hidden fixed bottom-[76px] left-1/2 z-[110] flex w-[min(calc(100vw-32px),380px)] -translate-x-1/2 items-center justify-between gap-3 rounded-[16px] border border-[rgba(45,212,191,0.35)] bg-[#12181F] px-4 py-3 text-[13px] font-medium text-[#F4F1EA] shadow-[0_18px_48px_rgba(0,0,0,0.6)] min-[900px]:right-6 min-[900px]:bottom-6 min-[900px]:left-auto min-[900px]:w-auto min-[900px]:translate-x-0"
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      className={`admin-print-hidden fixed bottom-[76px] left-1/2 z-[110] flex w-[min(calc(100vw-32px),420px)] -translate-x-1/2 items-center justify-between gap-3 rounded-[16px] border bg-[#12181F] px-4 py-3 text-[13px] font-medium text-[#F4F1EA] shadow-[0_18px_48px_rgba(0,0,0,0.6)] min-[900px]:right-6 min-[900px]:bottom-6 min-[900px]:left-auto min-[900px]:w-auto min-[900px]:max-w-[440px] min-[900px]:translate-x-0 ${
+        isError ? 'border-[#F87171]/45' : 'border-[rgba(45,212,191,0.35)]'
+      }`}
     >
       <div className="flex items-center gap-2.5">
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(45,212,191,0.16)] text-[#2DD4BF]">
-          <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+        <span
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+            isError
+              ? 'bg-[#F87171]/16 text-[#F87171]'
+              : 'bg-[rgba(45,212,191,0.16)] text-[#2DD4BF]'
+          }`}
+        >
+          {isError ? (
+            <AlertTriangle className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+          ) : (
+            <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+          )}
         </span>
         <span>{toast.message}</span>
       </div>

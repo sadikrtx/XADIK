@@ -1404,7 +1404,7 @@ service cloud.firestore {
       allow update: if isValidProduct(incoming())
         && isValidId(productId)
         && (
-          (isSignedIn() && isAdmin()) ||
+          (isSignedIn() && isAdmin() && incoming().slug == existing().slug) ||
           (
             // Trade-off: allows client-side delivery transaction to increment salesCount by exactly +1
             incoming().diff(existing()).affectedKeys().hasOnly(['salesCount'])
