@@ -42,6 +42,7 @@ import {
   type ReferralCommission,
 } from '../types/growthCampaigns';
 import { isValidOrderPhone, normalizeOrderPhone } from '../utils/format';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { getSiteSettingsFresh } from './adminService';
 
 const AFFILIATE_PROFILES_COL = 'affiliateProfiles';
@@ -861,11 +862,13 @@ export async function saveCampaignAdmin(input: {
     updatedAt: serverTimestamp(),
   };
 
+  const cleanPayload = stripUndefinedDeep(payload);
+
   try {
     if (isNew) {
-      await setDoc(doc(db, CAMPAIGNS_COL, id), payload);
+      await setDoc(doc(db, CAMPAIGNS_COL, id), cleanPayload);
     } else {
-      await updateDoc(doc(db, CAMPAIGNS_COL, id), payload);
+      await updateDoc(doc(db, CAMPAIGNS_COL, id), cleanPayload);
     }
     return id;
   } catch (error) {

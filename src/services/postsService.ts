@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { normalizePost, type BlogPost, type PostCategory } from '../types/blog';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 
 const POSTS_COLLECTION = 'posts';
 
@@ -193,9 +194,9 @@ export async function savePost(input: SavePostInput, isNew: boolean): Promise<Bl
 
     if (isNew) {
       payload.createdAt = serverTimestamp();
-      await setDoc(ref, payload);
+      await setDoc(ref, stripUndefinedDeep(payload));
     } else {
-      await updateDoc(ref, payload);
+      await updateDoc(ref, stripUndefinedDeep(payload));
     }
 
     const fresh = await getDoc(ref);
@@ -234,7 +235,7 @@ export async function togglePostPublished(slug: string, published: boolean): Pro
         updateData.publishedAt = serverTimestamp();
       }
     }
-    await updateDoc(ref, updateData);
+    await updateDoc(ref, stripUndefinedDeep(updateData));
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

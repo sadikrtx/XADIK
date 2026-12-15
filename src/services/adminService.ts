@@ -28,6 +28,7 @@ import { normalizeOnboardingSteps, type OnboardingStep } from '../types/portal';
 import { normalizeProject, type PortfolioProject } from '../types/project';
 import { normalizeReview, type Review, type ReviewStatus } from '../types/review';
 import { normalizeSiteSettings, type SiteSettings } from '../types/settings';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 import { normalizeProductImageUrlInput } from '../utils/productValidation';
 import { fireAlertWebhook } from './alertsService';
 import { recordAdminAudit } from './brandSeoService';
@@ -191,7 +192,7 @@ export interface SaveProductPayload {
   featuresEn: string[];
   category: string;
   price: number;
-  oldPrice: number;
+  oldPrice: number | null;
   images: string[];
   deliveryType: Product['deliveryType'];
   deliveryFileUrl: string;
@@ -213,50 +214,54 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
   const cleanSlug = payload.slug.trim().toLowerCase();
   const docId = isNew ? cleanSlug : payload.id || cleanSlug;
   const path = `products/${docId}`;
-  const cleanImages = payload.images
+  const cleanImages = (payload.images ?? [])
     .map((url) => normalizeProductImageUrlInput(url).value.trim().slice(0, 1000))
     .filter((url) => url.length > 0)
     .slice(0, 10);
   const cleanDemoPoster = normalizeProductImageUrlInput(payload.demoPosterUrl ?? '')
     .value.trim()
     .slice(0, 1000);
+  const rawPrice = Number(payload.price);
   const cleanPrice = Math.max(
     0,
-    Math.min(10000000, Number.isFinite(payload.price) ? payload.price : 0)
+    Math.min(10000000, Number.isFinite(rawPrice) ? rawPrice : 0)
   );
-  const cleanOldPrice = Math.max(
+  const rawOldPrice = payload.oldPrice === null ? 0 : Number(payload.oldPrice);
+  const cleanOldPriceNum = Math.max(
     0,
-    Math.min(10000000, Number.isFinite(payload.oldPrice) ? payload.oldPrice : 0)
+    Math.min(10000000, Number.isFinite(rawOldPrice) ? rawOldPrice : 0)
   );
+  const cleanOldPrice: number | null = cleanOldPriceNum > 0 ? Number(cleanOldPriceNum) : null;
+  const rawSortOrder = Number(payload.sortOrder);
   const cleanSortOrder = Math.max(
     0,
-    Math.min(10000, Number.isFinite(payload.sortOrder) ? payload.sortOrder : 0)
+    Math.min(10000, Number.isFinite(rawSortOrder) ? rawSortOrder : 0)
   );
 
-  const baseData = {
+  const baseData = stripUndefinedDeep({
     slug: cleanSlug,
     name: payload.name.trim().slice(0, 140),
     taglineBn: payload.taglineBn.trim().slice(0, 300),
     taglineEn: payload.taglineEn.trim().slice(0, 300),
     descriptionBn: payload.descriptionBn.trim().slice(0, 3000),
     descriptionEn: payload.descriptionEn.trim().slice(0, 3000),
-    featuresBn: payload.featuresBn
+    featuresBn: (payload.featuresBn ?? [])
       .map((s) => s.trim().slice(0, 200))
       .filter(Boolean)
       .slice(0, 20),
-    featuresEn: payload.featuresEn
+    featuresEn: (payload.featuresEn ?? [])
       .map((s) => s.trim().slice(0, 200))
       .filter(Boolean)
       .slice(0, 20),
     category: payload.category.trim().slice(0, 40) || 'ai-tools',
-    price: cleanPrice,
+    price: Number(cleanPrice),
     oldPrice: cleanOldPrice,
     imageUrl: cleanImages[0] || '',
     images: cleanImages,
     deliveryType: payload.deliveryType,
-    deliveryFileUrl: payload.deliveryFileUrl.trim().slice(0, 1000),
+    deliveryFileUrl: (payload.deliveryFileUrl ?? '').trim().slice(0, 1000),
     featured: Boolean(payload.featured),
-    sortOrder: cleanSortOrder,
+    sortOrder: Number(cleanSortOrder),
     active: Boolean(payload.active),
     planName: (payload.planName ?? '').trim().slice(0, 160),
     duration: (payload.duration ?? '').trim().slice(0, 160),
@@ -266,7 +271,7 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     demoUrl: (payload.demoUrl ?? '').trim().slice(0, 1000),
     demoPosterUrl: cleanDemoPoster,
     onboardingSteps: normalizeOnboardingSteps(payload.onboardingSteps ?? []),
-  };
+  });
 
   try {
     const ref = doc(db, 'products', docId);
@@ -279,12 +284,15 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
         0,
         Math.min(10000000, Math.floor(Number.isFinite(payload.salesCount) ? payload.salesCount! : 0))
       );
-      await setDoc(ref, {
-        ...baseData,
-        salesCount: cleanSales,
-        ratingAvg: 0,
-        ratingCount: 0,
-      });
+      await setDoc(
+        ref,
+        stripUndefinedDeep({
+          ...baseData,
+          salesCount: Number(cleanSales),
+          ratingAvg: 0,
+          ratingCount: 0,
+        })
+      );
     } else {
       await updateDoc(ref, baseData);
     }
@@ -382,7 +390,7 @@ export function buildDuplicateProductPayload(
     featuresEn: [...product.featuresEn],
     category: product.category,
     price: product.price,
-    oldPrice: product.oldPrice,
+    oldPrice: product.oldPrice > 0 ? product.oldPrice : null,
     images: [...product.images],
     deliveryType: product.deliveryType,
     deliveryFileUrl: product.deliveryFileUrl,
@@ -845,7 +853,7 @@ export async function createManualOrder(input: CreateManualOrderInput): Promise<
   }
   const path = `orders/${orderId}`;
   try {
-    await setDoc(doc(db, 'orders', orderId), payload);
+    await setDoc(doc(db, 'orders', orderId), stripUndefinedDeep(payload));
     if (input.status === 'paid' || input.status === 'delivered') {
       void syncPaymentProofForOrder({
         orderId,
@@ -990,38 +998,41 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
       if (snap.exists()) {
         throw new Error('SLUG_ALREADY_EXISTS');
       }
-      await setDoc(ref, data);
+      await setDoc(ref, stripUndefinedDeep(data));
     } else {
-      await updateDoc(ref, {
-        name: data.name,
-        taglineBn: data.taglineBn,
-        taglineEn: data.taglineEn,
-        descriptionBn: data.descriptionBn,
-        descriptionEn: data.descriptionEn,
-        featuresBn: data.featuresBn,
-        featuresEn: data.featuresEn,
-        tech: data.tech,
-        liveUrl: data.liveUrl,
-        status: data.status,
-        imageUrl: data.imageUrl,
-        galleryImages: cleanGalleryImages,
-        resultsBn: cleanResultsBn,
-        resultsEn: cleanResultsEn,
-        problemBn: cleanProblemBn,
-        problemEn: cleanProblemEn,
-        solutionBn: cleanSolutionBn,
-        solutionEn: cleanSolutionEn,
-        resultBn: cleanResultBn,
-        resultEn: cleanResultEn,
-        client: cleanClient,
-        timeline: cleanTimeline,
-        role: cleanRole,
-        metrics: cleanMetrics,
-        category: cleanCategory,
-        featured: Boolean(project.featured),
-        sortOrder: data.sortOrder,
-        active: data.active,
-      });
+      await updateDoc(
+        ref,
+        stripUndefinedDeep({
+          name: data.name,
+          taglineBn: data.taglineBn,
+          taglineEn: data.taglineEn,
+          descriptionBn: data.descriptionBn,
+          descriptionEn: data.descriptionEn,
+          featuresBn: data.featuresBn,
+          featuresEn: data.featuresEn,
+          tech: data.tech,
+          liveUrl: data.liveUrl,
+          status: data.status,
+          imageUrl: data.imageUrl,
+          galleryImages: cleanGalleryImages,
+          resultsBn: cleanResultsBn,
+          resultsEn: cleanResultsEn,
+          problemBn: cleanProblemBn,
+          problemEn: cleanProblemEn,
+          solutionBn: cleanSolutionBn,
+          solutionEn: cleanSolutionEn,
+          resultBn: cleanResultBn,
+          resultEn: cleanResultEn,
+          client: cleanClient,
+          timeline: cleanTimeline,
+          role: cleanRole,
+          metrics: cleanMetrics,
+          category: cleanCategory,
+          featured: Boolean(project.featured),
+          sortOrder: Number(data.sortOrder),
+          active: Boolean(data.active),
+        })
+      );
     }
     const fresh = await getProjectFreshBySlug(cleanSlug);
     if (!fresh) throw new Error('RELOAD_FAILED');
@@ -1283,9 +1294,7 @@ export async function getSiteSettingsFresh(): Promise<SiteSettings> {
 export async function saveSiteSettings(next: SiteSettings): Promise<SiteSettings> {
   const path = 'settings/site';
   const normalized = normalizeSiteSettings(next);
-  const payload = Object.fromEntries(
-    Object.entries(normalized).filter(([, value]) => value !== undefined)
-  );
+  const payload = stripUndefinedDeep(normalized);
   try {
     await setDoc(doc(db, 'settings', 'site'), payload);
     void recordAdminAudit({
@@ -1313,7 +1322,7 @@ export async function getPayVerifySettingsFresh(): Promise<PayVerifySettings> {
 
 export async function savePayVerifySettings(next: PayVerifySettings): Promise<PayVerifySettings> {
   const path = 'settings/payverify';
-  const payload = normalizePayVerifySettings(next);
+  const payload = stripUndefinedDeep(normalizePayVerifySettings(next));
   try {
     await setDoc(doc(db, 'settings', 'payverify'), payload);
     void recordAdminAudit({

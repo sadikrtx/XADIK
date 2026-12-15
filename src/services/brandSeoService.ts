@@ -26,6 +26,7 @@ import type {
   NewsletterSubscriber,
 } from '../types/brandSeoAnalytics';
 import { isValidEmail } from '../utils/format';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 
 const VARIANT_STORAGE_KEY = 'xadik_hero_variant_v1';
 
@@ -198,12 +199,15 @@ export async function saveLandingPage(
   };
 
   if (existingSnap.exists()) {
-    await updateDoc(ref, payload);
+    await updateDoc(ref, stripUndefinedDeep(payload));
   } else {
-    await setDoc(ref, {
-      ...payload,
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(
+      ref,
+      stripUndefinedDeep({
+        ...payload,
+        createdAt: serverTimestamp(),
+      })
+    );
   }
   void recordAdminAudit({
     action: existingSnap.exists() ? 'landing_page_updated' : 'landing_page_created',

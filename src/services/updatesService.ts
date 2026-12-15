@@ -19,6 +19,7 @@ import {
   type RoadmapColumn,
   type RoadmapItem,
 } from '../types/proofAndUpdates';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 
 const CHANGELOG_COLLECTION = 'changelog';
 const ROADMAP_COLLECTION = 'roadmap';
@@ -124,12 +125,15 @@ export async function saveChangelogEntry(
 
   try {
     if (existingId) {
-      await updateDoc(doc(db, CHANGELOG_COLLECTION, existingId), payload);
+      await updateDoc(doc(db, CHANGELOG_COLLECTION, existingId), stripUndefinedDeep(payload));
     } else {
-      await addDoc(collection(db, CHANGELOG_COLLECTION), {
-        ...payload,
-        createdAt: serverTimestamp(),
-      });
+      await addDoc(
+        collection(db, CHANGELOG_COLLECTION),
+        stripUndefinedDeep({
+          ...payload,
+          createdAt: serverTimestamp(),
+        })
+      );
     }
   } catch (error) {
     handleFirestoreError(
@@ -176,13 +180,16 @@ export async function saveRoadmapItem(
 
   try {
     if (existingId) {
-      await updateDoc(doc(db, ROADMAP_COLLECTION, existingId), payload);
+      await updateDoc(doc(db, ROADMAP_COLLECTION, existingId), stripUndefinedDeep(payload));
     } else {
-      await addDoc(collection(db, ROADMAP_COLLECTION), {
-        ...payload,
-        votes: 0,
-        createdAt: serverTimestamp(),
-      });
+      await addDoc(
+        collection(db, ROADMAP_COLLECTION),
+        stripUndefinedDeep({
+          ...payload,
+          votes: 0,
+          createdAt: serverTimestamp(),
+        })
+      );
     }
   } catch (error) {
     handleFirestoreError(

@@ -18,6 +18,7 @@ import {
   type ServiceStatusRecord,
   type StatusIncident,
 } from '../types/status';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 
 const SERVICE_STATUS_COLLECTION = 'serviceStatus';
 const INCIDENTS_COLLECTION = 'statusIncidents';
@@ -103,7 +104,7 @@ export async function saveServiceMonitorConfigs(items: SaveServiceMonitorInput[]
       const ex = item.existing;
       batch.set(
         ref,
-        {
+        stripUndefinedDeep({
           id: item.id,
           name: item.name.trim().slice(0, 100),
           liveUrl: item.liveUrl.trim().slice(0, 500),
@@ -115,7 +116,7 @@ export async function saveServiceMonitorConfigs(items: SaveServiceMonitorInput[]
           upChecks30d: ex ? ex.upChecks30d : 0,
           uptime30d: ex ? ex.uptime30d : null,
           sortOrder: Math.max(0, Math.floor(item.sortOrder)),
-        },
+        }),
         { merge: true }
       );
     }
@@ -136,18 +137,21 @@ export interface SaveIncidentInput {
 
 export async function createStatusIncident(input: SaveIncidentInput): Promise<void> {
   try {
-    await addDoc(collection(db, INCIDENTS_COLLECTION), {
-      productId: input.productId.trim().slice(0, 80) || 'all',
-      productName: input.productName.trim().slice(0, 100) || 'XADIK',
-      date: /^\d{4}-\d{2}-\d{2}$/.test(input.date.trim())
-        ? input.date.trim()
-        : new Date().toISOString().slice(0, 10),
-      noteBn: input.noteBn.trim().slice(0, 1000),
-      noteEn: (input.noteEn.trim() || input.noteBn.trim()).slice(0, 1000),
-      resolved: Boolean(input.resolved),
-      createdAt: serverTimestamp(),
-      resolvedAt: input.resolved ? serverTimestamp() : null,
-    });
+    await addDoc(
+      collection(db, INCIDENTS_COLLECTION),
+      stripUndefinedDeep({
+        productId: input.productId.trim().slice(0, 80) || 'all',
+        productName: input.productName.trim().slice(0, 100) || 'XADIK',
+        date: /^\d{4}-\d{2}-\d{2}$/.test(input.date.trim())
+          ? input.date.trim()
+          : new Date().toISOString().slice(0, 10),
+        noteBn: input.noteBn.trim().slice(0, 1000),
+        noteEn: (input.noteEn.trim() || input.noteBn.trim()).slice(0, 1000),
+        resolved: Boolean(input.resolved),
+        createdAt: serverTimestamp(),
+        resolvedAt: input.resolved ? serverTimestamp() : null,
+      })
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, INCIDENTS_COLLECTION);
   }
@@ -173,7 +177,7 @@ export async function updateStatusIncident(
     clean.resolvedAt = patch.resolved ? serverTimestamp() : null;
   }
   try {
-    await updateDoc(doc(db, INCIDENTS_COLLECTION, id), clean);
+    await updateDoc(doc(db, INCIDENTS_COLLECTION, id), stripUndefinedDeep(clean));
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -222,7 +226,7 @@ export async function ensureServiceStatusDocExists(service: ServiceStatusRecord)
   const ref = doc(db, SERVICE_STATUS_COLLECTION, service.id);
   await setDoc(
     ref,
-    {
+    stripUndefinedDeep({
       id: service.id,
       name: service.name,
       liveUrl: service.liveUrl,
@@ -234,7 +238,7 @@ export async function ensureServiceStatusDocExists(service: ServiceStatusRecord)
       upChecks30d: service.upChecks30d,
       uptime30d: service.uptime30d,
       sortOrder: service.sortOrder,
-    },
+    }),
     { merge: true }
   );
 }

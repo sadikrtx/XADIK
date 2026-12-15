@@ -17,6 +17,7 @@ import {
   type Coupon,
   type CouponType,
 } from '../types/adminGrowth';
+import { stripUndefinedDeep } from '../utils/firestoreSanitize';
 
 const COUPONS_COLLECTION = 'coupons';
 
@@ -134,7 +135,7 @@ export async function createCoupon(input: CreateCouponInput): Promise<void> {
     if (restrictedCategory) docData.restrictedCategory = restrictedCategory;
     if (perCustomerLimit > 0) docData.perCustomerLimit = perCustomerLimit;
 
-    await setDoc(ref, docData);
+    await setDoc(ref, stripUndefinedDeep(docData));
   } catch (error) {
     if (
       error instanceof Error &&

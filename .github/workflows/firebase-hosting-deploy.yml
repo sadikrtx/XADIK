@@ -1,4 +1,4 @@
-name: Deploy XADIK Portfolio to Firebase Hosting
+name: Deploy XADIK Portfolio & Firestore Rules to Firebase
 
 on:
   push:
@@ -24,10 +24,35 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_XADIK_BD }}
-          channelId: live
-          projectId: xadik-bd
+      - name: Deploy Hosting and Firestore Rules (named database)
+        env:
+          FIREBASE_SA_RAW: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_XADIK_BD }}
+          SA_PATH: ${{ runner.temp }}/firebase-service-account.json
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const raw = (process.env.FIREBASE_SA_RAW || "").trim();
+            if (!raw) {
+              console.error("ERROR: FIREBASE_SERVICE_ACCOUNT_XADIK_BD secret is missing or empty.");
+              process.exit(1);
+            }
+            let jsonText = raw;
+            if (!raw.startsWith("{")) {
+              jsonText = Buffer.from(raw, "base64").toString("utf8").trim();
+            }
+            const parsed = JSON.parse(jsonText);
+            if (!parsed.client_email || !parsed.private_key) {
+              console.error("ERROR: Service account JSON missing client_email or private_key.");
+              process.exit(1);
+            }
+            fs.writeFileSync(process.env.SA_PATH, JSON.stringify(parsed), { mode: 0o600 });
+          '
+          export GOOGLE_APPLICATION_CREDENTIALS="${SA_PATH}"
+          npx --yes firebase-tools@latest deploy --only hosting,firestore:rules --project xadik-bd --non-interactive
+
+      - name: Cleanup Firebase service account credentials
+        if: always()
+        env:
+          SA_PATH: ${{ runner.temp }}/firebase-service-account.json
+        run: rm -f "${SA_PATH}"

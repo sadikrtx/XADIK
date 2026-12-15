@@ -236,14 +236,14 @@ service cloud.firestore {
         && (!('renewalSettings' in data) || isValidRenewalSettings(data.renewalSettings))
         && (!('referralSettings' in data) || isValidReferralSettings(data.referralSettings))
         && (!('firstOrderCouponSettings' in data) || isValidFirstOrderCouponSettings(data.firstOrderCouponSettings))
-        && (!('storyTimeline' in data) || (data.storyTimeline is list && data.storyTimeline.size() <= 20))
-        && (!('storyValues' in data) || (data.storyValues is list && data.storyValues.size() <= 6))
-        && (!('currentFocus' in data) || isValidCurrentFocus(data.currentFocus))
-        && (!('mediaKitBio' in data) || isValidLocalizedText(data.mediaKitBio, 320))
-        && (!('abHeroConfig' in data) || isValidAbHeroConfig(data.abHeroConfig))
-        && (!('pushConfig' in data) || isValidPushConfig(data.pushConfig))
-        && (!('backupReminderDays' in data) || ((data.backupReminderDays is int || data.backupReminderDays is float) && data.backupReminderDays >= 1 && data.backupReminderDays <= 90))
-        && (!('lastBackupAt' in data) || ((data.lastBackupAt is int || data.lastBackupAt is float) && data.lastBackupAt >= 0));
+        && (!('storyTimeline' in data) || data.storyTimeline == null || (data.storyTimeline is list && data.storyTimeline.size() <= 20))
+        && (!('storyValues' in data) || data.storyValues == null || (data.storyValues is list && data.storyValues.size() <= 6))
+        && (!('currentFocus' in data) || data.currentFocus == null || isValidCurrentFocus(data.currentFocus))
+        && (!('mediaKitBio' in data) || data.mediaKitBio == null || isValidLocalizedText(data.mediaKitBio, 320))
+        && (!('abHeroConfig' in data) || data.abHeroConfig == null || isValidAbHeroConfig(data.abHeroConfig))
+        && (!('pushConfig' in data) || data.pushConfig == null || isValidPushConfig(data.pushConfig))
+        && (!('backupReminderDays' in data) || data.backupReminderDays == null || ((data.backupReminderDays is int || data.backupReminderDays is float) && data.backupReminderDays >= 1 && data.backupReminderDays <= 90))
+        && (!('lastBackupAt' in data) || data.lastBackupAt == null || ((data.lastBackupAt is int || data.lastBackupAt is float) && data.lastBackupAt >= 0));
     }
 
     function isValidCurrentFocus(cfg) {
@@ -494,31 +494,31 @@ service cloud.firestore {
         ])
         && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
-        && data.taglineBn is string && data.taglineBn.size() >= 1 && data.taglineBn.size() <= 300
-        && data.taglineEn is string && data.taglineEn.size() >= 1 && data.taglineEn.size() <= 300
-        && data.descriptionBn is string && data.descriptionBn.size() >= 1 && data.descriptionBn.size() <= 1500
-        && data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 1500
+        && data.taglineBn is string && data.taglineBn.size() <= 300
+        && data.taglineEn is string && data.taglineEn.size() <= 300
+        && data.descriptionBn is string && data.descriptionBn.size() <= 1500
+        && data.descriptionEn is string && data.descriptionEn.size() <= 1500
         && isValidStringArray(data.featuresBn, 0, 10, 200)
         && isValidStringArray(data.featuresEn, 0, 10, 200)
         && isValidStringArray(data.tech, 0, 12, 60)
         && data.liveUrl is string && data.liveUrl.size() <= 500
         && data.status is string && (data.status == 'live' || data.status == 'coming-soon' || data.status == 'android')
         && data.imageUrl is string && data.imageUrl.size() <= 1000
-        && (!('galleryImages' in data) || isValidStringArray(data.galleryImages, 0, 8, 1000))
-        && (!('resultsBn' in data) || isValidStringArray(data.resultsBn, 0, 3, 180))
-        && (!('resultsEn' in data) || isValidStringArray(data.resultsEn, 0, 3, 180))
-        && (!('problemBn' in data) || (data.problemBn is string && data.problemBn.size() <= 2000))
-        && (!('problemEn' in data) || (data.problemEn is string && data.problemEn.size() <= 2000))
-        && (!('solutionBn' in data) || (data.solutionBn is string && data.solutionBn.size() <= 2000))
-        && (!('solutionEn' in data) || (data.solutionEn is string && data.solutionEn.size() <= 2000))
-        && (!('resultBn' in data) || (data.resultBn is string && data.resultBn.size() <= 2000))
-        && (!('resultEn' in data) || (data.resultEn is string && data.resultEn.size() <= 2000))
-        && (!('client' in data) || (data.client is string && data.client.size() <= 140))
-        && (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 100))
-        && (!('role' in data) || (data.role is string && data.role.size() <= 120))
-        && (!('metrics' in data) || isValidProjectMetricsList(data.metrics))
-        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
-        && (!('featured' in data) || data.featured is bool)
+        && (!('galleryImages' in data) || data.galleryImages == null || isValidStringArray(data.galleryImages, 0, 8, 1000))
+        && (!('resultsBn' in data) || data.resultsBn == null || isValidStringArray(data.resultsBn, 0, 3, 180))
+        && (!('resultsEn' in data) || data.resultsEn == null || isValidStringArray(data.resultsEn, 0, 3, 180))
+        && (!('problemBn' in data) || data.problemBn == null || (data.problemBn is string && data.problemBn.size() <= 2000))
+        && (!('problemEn' in data) || data.problemEn == null || (data.problemEn is string && data.problemEn.size() <= 2000))
+        && (!('solutionBn' in data) || data.solutionBn == null || (data.solutionBn is string && data.solutionBn.size() <= 2000))
+        && (!('solutionEn' in data) || data.solutionEn == null || (data.solutionEn is string && data.solutionEn.size() <= 2000))
+        && (!('resultBn' in data) || data.resultBn == null || (data.resultBn is string && data.resultBn.size() <= 2000))
+        && (!('resultEn' in data) || data.resultEn == null || (data.resultEn is string && data.resultEn.size() <= 2000))
+        && (!('client' in data) || data.client == null || (data.client is string && data.client.size() <= 140))
+        && (!('timeline' in data) || data.timeline == null || (data.timeline is string && data.timeline.size() <= 100))
+        && (!('role' in data) || data.role == null || (data.role is string && data.role.size() <= 120))
+        && (!('metrics' in data) || data.metrics == null || isValidProjectMetricsList(data.metrics))
+        && (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 40))
+        && (!('featured' in data) || data.featured == null || data.featured is bool)
         && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool;
     }
@@ -587,34 +587,34 @@ service cloud.firestore {
         ])
         && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
-        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 300))
-        && (!('taglineBn' in data) || (data.taglineBn is string && data.taglineBn.size() <= 300))
-        && (!('taglineEn' in data) || (data.taglineEn is string && data.taglineEn.size() <= 300))
-        && (!('descriptionBn' in data) || (data.descriptionBn is string && data.descriptionBn.size() <= 3000))
-        && (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 3000))
-        && (!('featuresBn' in data) || isValidStringArray(data.featuresBn, 0, 20, 200))
-        && (!('featuresEn' in data) || isValidStringArray(data.featuresEn, 0, 20, 200))
-        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (!('tagline' in data) || data.tagline == null || (data.tagline is string && data.tagline.size() <= 300))
+        && (!('taglineBn' in data) || data.taglineBn == null || (data.taglineBn is string && data.taglineBn.size() <= 300))
+        && (!('taglineEn' in data) || data.taglineEn == null || (data.taglineEn is string && data.taglineEn.size() <= 300))
+        && (!('descriptionBn' in data) || data.descriptionBn == null || (data.descriptionBn is string && data.descriptionBn.size() <= 3000))
+        && (!('descriptionEn' in data) || data.descriptionEn == null || (data.descriptionEn is string && data.descriptionEn.size() <= 3000))
+        && (!('featuresBn' in data) || data.featuresBn == null || isValidStringArray(data.featuresBn, 0, 20, 200))
+        && (!('featuresEn' in data) || data.featuresEn == null || isValidStringArray(data.featuresEn, 0, 20, 200))
+        && (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 40))
         && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 10000000
-        && (!('oldPrice' in data) || ((data.oldPrice is int || data.oldPrice is float) && data.oldPrice >= 0 && data.oldPrice <= 10000000))
-        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
-        && (!('images' in data) || isValidStringArray(data.images, 0, 10, 1000))
+        && (!('oldPrice' in data) || data.oldPrice == null || ((data.oldPrice is int || data.oldPrice is float) && data.oldPrice >= 0 && data.oldPrice <= 10000000))
+        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && data.imageUrl.size() <= 1000))
+        && (!('images' in data) || data.images == null || isValidStringArray(data.images, 0, 10, 1000))
         && isValidDeliveryType(data.deliveryType)
-        && (!('deliveryFileUrl' in data) || (data.deliveryFileUrl is string && data.deliveryFileUrl.size() <= 1000))
-        && (!('featured' in data) || data.featured is bool)
-        && (!('salesCount' in data) || (data.salesCount is int && data.salesCount >= 0 && data.salesCount <= 10000000))
-        && (!('ratingAvg' in data) || ((data.ratingAvg is int || data.ratingAvg is float) && data.ratingAvg >= 0 && data.ratingAvg <= 5))
-        && (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0 && data.ratingCount <= 10000000))
-        && (!('sortOrder' in data) || ((data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && (!('deliveryFileUrl' in data) || data.deliveryFileUrl == null || (data.deliveryFileUrl is string && data.deliveryFileUrl.size() <= 1000))
+        && (!('featured' in data) || data.featured == null || data.featured is bool)
+        && (!('salesCount' in data) || data.salesCount == null || ((data.salesCount is int || data.salesCount is float) && data.salesCount >= 0 && data.salesCount <= 10000000))
+        && (!('ratingAvg' in data) || data.ratingAvg == null || ((data.ratingAvg is int || data.ratingAvg is float) && data.ratingAvg >= 0 && data.ratingAvg <= 5))
+        && (!('ratingCount' in data) || data.ratingCount == null || ((data.ratingCount is int || data.ratingCount is float) && data.ratingCount >= 0 && data.ratingCount <= 10000000))
+        && (!('sortOrder' in data) || data.sortOrder == null || ((data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000))
         && data.active is bool
-        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 160))
-        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 160))
-        && (!('accountType' in data) || (data.accountType is string && data.accountType.size() <= 160))
-        && (!('deliveryMethod' in data) || (data.deliveryMethod is string && data.deliveryMethod.size() <= 160))
-        && (!('warranty' in data) || (data.warranty is string && data.warranty.size() <= 160))
-        && (!('demoUrl' in data) || (data.demoUrl is string && data.demoUrl.size() <= 1000))
-        && (!('demoPosterUrl' in data) || (data.demoPosterUrl is string && data.demoPosterUrl.size() <= 1000))
-        && (!('onboardingSteps' in data) || (data.onboardingSteps is list && data.onboardingSteps.size() <= 12));
+        && (!('planName' in data) || data.planName == null || (data.planName is string && data.planName.size() <= 160))
+        && (!('duration' in data) || data.duration == null || (data.duration is string && data.duration.size() <= 160))
+        && (!('accountType' in data) || data.accountType == null || (data.accountType is string && data.accountType.size() <= 160))
+        && (!('deliveryMethod' in data) || data.deliveryMethod == null || (data.deliveryMethod is string && data.deliveryMethod.size() <= 160))
+        && (!('warranty' in data) || data.warranty == null || (data.warranty is string && data.warranty.size() <= 160))
+        && (!('demoUrl' in data) || data.demoUrl == null || (data.demoUrl is string && data.demoUrl.size() <= 1000))
+        && (!('demoPosterUrl' in data) || data.demoPosterUrl == null || (data.demoPosterUrl is string && data.demoPosterUrl.size() <= 1000))
+        && (!('onboardingSteps' in data) || data.onboardingSteps == null || (data.onboardingSteps is list && data.onboardingSteps.size() <= 12));
     }
 
     // Caller must already validate isValidProduct(data) and data.slug == productId.
@@ -836,11 +836,11 @@ service cloud.firestore {
         && data.usedCount is int && data.usedCount >= 0 && data.usedCount <= 1000000
         && data.expiresAt is string && data.expiresAt.size() <= 20
         && data.active is bool
-        && (!('isReferral' in data) || data.isReferral is bool)
-        && (!('ownerOrderId' in data) || (data.ownerOrderId is string && data.ownerOrderId.size() <= 20))
-        && (!('restrictedProductSlug' in data) || (data.restrictedProductSlug is string && data.restrictedProductSlug.size() <= 120))
-        && (!('restrictedCategory' in data) || (data.restrictedCategory is string && data.restrictedCategory.size() <= 40))
-        && (!('perCustomerLimit' in data) || (data.perCustomerLimit is int && data.perCustomerLimit >= 0 && data.perCustomerLimit <= 1000))
+        && (!('isReferral' in data) || data.isReferral == null || data.isReferral is bool)
+        && (!('ownerOrderId' in data) || data.ownerOrderId == null || (data.ownerOrderId is string && data.ownerOrderId.size() <= 20))
+        && (!('restrictedProductSlug' in data) || data.restrictedProductSlug == null || (data.restrictedProductSlug is string && data.restrictedProductSlug.size() <= 120))
+        && (!('restrictedCategory' in data) || data.restrictedCategory == null || (data.restrictedCategory is string && data.restrictedCategory.size() <= 40))
+        && (!('perCustomerLimit' in data) || data.perCustomerLimit == null || (data.perCustomerLimit is int && data.perCustomerLimit >= 0 && data.perCustomerLimit <= 1000))
         && data.createdAt is timestamp;
     }
 
@@ -992,9 +992,9 @@ service cloud.firestore {
       return data is map
         && data.keys().hasAll(['url', 'name', 'createdAt'])
         && data.keys().hasOnly(['url', 'name', 'altText', 'createdAt'])
-        && data.url is string && data.url.size() >= 8 && data.url.size() <= 1000
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1000
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
-        && (!('altText' in data) || (data.altText is string && data.altText.size() <= 240))
+        && (!('altText' in data) || data.altText == null || (data.altText is string && data.altText.size() <= 240))
         && data.createdAt is timestamp;
     }
 
@@ -1090,14 +1090,14 @@ service cloud.firestore {
         && data.productId is string && data.productId.size() <= 128
         && data.productName is string && data.productName.size() <= 140
         && data.rating is int && data.rating >= 1 && data.rating <= 5
-        && data.text is string && data.text.size() >= 10 && data.text.size() <= 1000
+        && data.text is string && data.text.size() <= 1000
         && data.status is string && (data.status == 'pending' || data.status == 'approved')
-        && (!('featured' in data) || data.featured is bool)
-        && (!('reply' in data) || (data.reply is string && data.reply.size() <= 1000))
-        && (!('verifiedPurchase' in data) || data.verifiedPurchase is bool)
-        && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 24))
-        && (!('customerUid' in data) || (data.customerUid is string && data.customerUid.size() <= 128))
-        && (!('source' in data) || (data.source is string && data.source in ['portal', 'public']))
+        && (!('featured' in data) || data.featured == null || data.featured is bool)
+        && (!('reply' in data) || data.reply == null || (data.reply is string && data.reply.size() <= 1000))
+        && (!('verifiedPurchase' in data) || data.verifiedPurchase == null || data.verifiedPurchase is bool)
+        && (!('orderId' in data) || data.orderId == null || (data.orderId is string && data.orderId.size() <= 24))
+        && (!('customerUid' in data) || data.customerUid == null || (data.customerUid is string && data.customerUid.size() <= 128))
+        && (!('source' in data) || data.source == null || (data.source is string && data.source in ['portal', 'public']))
         && data.createdAt is timestamp;
     }
 
@@ -1141,11 +1141,10 @@ service cloud.firestore {
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.phone is string && data.phone.size() >= 11 && data.phone.size() <= 20
-        && (!('type' in data) || (data.type is string && (data.type == 'contact' || data.type == 'demo' || data.type == 'ai-chat' || data.type == 'quote')))
-        && (!('demoProduct' in data) || (data.demoProduct is string && data.demoProduct.size() <= 140))
-        && (!('preferredTime' in data) || (data.preferredTime is string && data.preferredTime.size() <= 40))
+        && (!('type' in data) || data.type == null || (data.type is string && (data.type == 'contact' || data.type == 'demo' || data.type == 'ai-chat' || data.type == 'quote')))
+        && (!('demoProduct' in data) || data.demoProduct == null || (data.demoProduct is string && data.demoProduct.size() <= 140))
+        && (!('preferredTime' in data) || data.preferredTime == null || (data.preferredTime is string && data.preferredTime.size() <= 40))
         && data.message is string && data.message.size() <= 2000
-        && (('type' in data && (data.type == 'demo' || data.type == 'ai-chat' || data.type == 'quote')) || data.message.size() >= 10)
         && data.status is string && (data.status == 'unread' || data.status == 'read')
         && data.createdAt is timestamp;
     }
@@ -1203,8 +1202,8 @@ service cloud.firestore {
         && data.coverImageUrl is string && data.coverImageUrl.size() <= 1000
         && data.category is string && (data.category == 'case-study' || data.category == 'guide' || data.category == 'news')
         && data.relatedProjectSlug is string && data.relatedProjectSlug.size() <= 120
-        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 300))
-        && (!('tags' in data) || isValidStringArray(data.tags, 0, 8, 40))
+        && (!('seoDescription' in data) || data.seoDescription == null || (data.seoDescription is string && data.seoDescription.size() <= 300))
+        && (!('tags' in data) || data.tags == null || isValidStringArray(data.tags, 0, 8, 40))
         && data.published is bool
         && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
         && data.createdAt is timestamp
@@ -1301,7 +1300,15 @@ service cloud.firestore {
               'metricsConfig',
               'renewalSettings',
               'referralSettings',
-              'firstOrderCouponSettings'
+              'firstOrderCouponSettings',
+              'storyTimeline',
+              'storyValues',
+              'currentFocus',
+              'mediaKitBio',
+              'abHeroConfig',
+              'pushConfig',
+              'backupReminderDays',
+              'lastBackupAt'
             ])) ||
             isBackfillMissingSeedFields()
           )
@@ -1359,7 +1366,7 @@ service cloud.firestore {
         && isSignedIn()
         && isValidId(projectId)
         && isAdmin()
-        && incoming().slug == existing().slug
+        && (!('slug' in existing()) || incoming().slug == existing().slug)
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name',
           'taglineBn',
@@ -1404,7 +1411,7 @@ service cloud.firestore {
       allow update: if isValidProduct(incoming())
         && isValidId(productId)
         && (
-          (isSignedIn() && isAdmin() && incoming().slug == existing().slug) ||
+          (isSignedIn() && isAdmin() && (!('slug' in existing()) || incoming().slug == existing().slug)) ||
           (
             // Trade-off: allows client-side delivery transaction to increment salesCount by exactly +1
             incoming().diff(existing()).affectedKeys().hasOnly(['salesCount'])
@@ -1626,7 +1633,7 @@ service cloud.firestore {
         && isSignedIn()
         && isValidId(postId)
         && isAdmin()
-        && incoming().slug == existing().slug
+        && (!('slug' in existing()) || incoming().slug == existing().slug)
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1721,8 +1728,8 @@ service cloud.firestore {
         ])
         && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
-        && (!('liveUrl' in data) || (data.liveUrl is string && data.liveUrl.size() <= 500))
-        && (!('healthUrl' in data) || (data.healthUrl is string && data.healthUrl.size() <= 500))
+        && (!('liveUrl' in data) || data.liveUrl == null || (data.liveUrl is string && data.liveUrl.size() <= 500))
+        && (!('healthUrl' in data) || data.healthUrl == null || (data.healthUrl is string && data.healthUrl.size() <= 500))
         && data.status is string && data.status in ['unchecked', 'up', 'slow', 'down']
         && (!('latencyMs' in data) || data.latencyMs == null || ((data.latencyMs is int || data.latencyMs is float) && data.latencyMs >= 0 && data.latencyMs <= 60000))
         && (!('lastCheckedAt' in data) || data.lastCheckedAt == null || data.lastCheckedAt is timestamp)
@@ -1748,7 +1755,7 @@ service cloud.firestore {
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 100
         && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && data.noteBn is string && data.noteBn.size() >= 1 && data.noteBn.size() <= 1000
-        && (!('noteEn' in data) || (data.noteEn is string && data.noteEn.size() <= 1000))
+        && (!('noteEn' in data) || data.noteEn == null || (data.noteEn is string && data.noteEn.size() <= 1000))
         && data.resolved is bool
         && data.createdAt is timestamp
         && (!('resolvedAt' in data) || data.resolvedAt == null || data.resolvedAt is timestamp);
@@ -1812,9 +1819,9 @@ service cloud.firestore {
         && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && data.type is string && data.type in ['new', 'improvement', 'fix']
         && data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 200
-        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 200))
+        && (!('titleEn' in data) || data.titleEn == null || (data.titleEn is string && data.titleEn.size() <= 200))
         && data.linesBn is list && data.linesBn.size() <= 10
-        && (!('linesEn' in data) || (data.linesEn is list && data.linesEn.size() <= 10))
+        && (!('linesEn' in data) || data.linesEn == null || (data.linesEn is list && data.linesEn.size() <= 10))
         && data.createdAt is timestamp;
     }
 
@@ -1846,12 +1853,12 @@ service cloud.firestore {
         && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 100
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
         && data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 200
-        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 200))
-        && (!('descriptionBn' in data) || (data.descriptionBn is string && data.descriptionBn.size() <= 500))
-        && (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 500))
+        && (!('titleEn' in data) || data.titleEn == null || (data.titleEn is string && data.titleEn.size() <= 200))
+        && (!('descriptionBn' in data) || data.descriptionBn == null || (data.descriptionBn is string && data.descriptionBn.size() <= 500))
+        && (!('descriptionEn' in data) || data.descriptionEn == null || (data.descriptionEn is string && data.descriptionEn.size() <= 500))
         && data.column is string && data.column in ['in-progress', 'soon', 'considering']
         && data.votes is int && data.votes >= 0 && data.votes <= 10000000
-        && (!('lastVoterId' in data) || (data.lastVoterId is string && data.lastVoterId.size() <= 64))
+        && (!('lastVoterId' in data) || data.lastVoterId == null || (data.lastVoterId is string && data.lastVoterId.size() <= 64))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.createdAt is timestamp;
     }
@@ -2007,10 +2014,10 @@ service cloud.firestore {
         && data.customerPhone is string && data.customerPhone.size() <= 30
         && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 100
         && data.productName is string && data.productName.size() <= 140
-        && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 24))
+        && (!('orderId' in data) || data.orderId == null || (data.orderId is string && data.orderId.size() <= 24))
         && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 180
         && data.description is string && data.description.size() <= 3000
-        && (!('screenshotUrl' in data) || (data.screenshotUrl is string && data.screenshotUrl.size() <= 1000))
+        && (!('screenshotUrl' in data) || data.screenshotUrl == null || (data.screenshotUrl is string && data.screenshotUrl.size() <= 1000))
         && data.status is string && data.status in ['open', 'answered', 'closed']
         && data.messages is list && data.messages.size() <= 40
         && data.unreadByAdmin is bool
@@ -2228,16 +2235,16 @@ service cloud.firestore {
         ])
         && data.type is string && data.type in ['flash_sale', 'bundle']
         && data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 140
-        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 140))
+        && (!('titleEn' in data) || data.titleEn == null || (data.titleEn is string && data.titleEn.size() <= 140))
         && data.active is bool
-        && (!('targetScope' in data) || (data.targetScope is string && data.targetScope in ['product', 'category', 'all']))
-        && (!('productSlug' in data) || (data.productSlug is string && data.productSlug.size() <= 100))
-        && (!('productCategory' in data) || (data.productCategory is string && data.productCategory.size() <= 40))
-        && (!('discountPercent' in data) || ((data.discountPercent is int || data.discountPercent is float) && data.discountPercent >= 0 && data.discountPercent <= 90))
+        && (!('targetScope' in data) || data.targetScope == null || (data.targetScope is string && data.targetScope in ['product', 'category', 'all']))
+        && (!('productSlug' in data) || data.productSlug == null || (data.productSlug is string && data.productSlug.size() <= 100))
+        && (!('productCategory' in data) || data.productCategory == null || (data.productCategory is string && data.productCategory.size() <= 40))
+        && (!('discountPercent' in data) || data.discountPercent == null || ((data.discountPercent is int || data.discountPercent is float) && data.discountPercent >= 0 && data.discountPercent <= 90))
         && (!('startAt' in data) || data.startAt == null || data.startAt is timestamp)
         && (!('endAt' in data) || data.endAt == null || data.endAt is timestamp)
-        && (!('bundleProductSlugs' in data) || (data.bundleProductSlugs is list && data.bundleProductSlugs.size() <= 12))
-        && (!('bundlePrice' in data) || ((data.bundlePrice is int || data.bundlePrice is float) && data.bundlePrice >= 0 && data.bundlePrice <= 10000000))
+        && (!('bundleProductSlugs' in data) || data.bundleProductSlugs == null || (data.bundleProductSlugs is list && data.bundleProductSlugs.size() <= 12))
+        && (!('bundlePrice' in data) || data.bundlePrice == null || ((data.bundlePrice is int || data.bundlePrice is float) && data.bundlePrice >= 0 && data.bundlePrice <= 10000000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -2374,12 +2381,12 @@ service cloud.firestore {
         && data.solutionTitleEn is string && data.solutionTitleEn.size() <= 140
         && data.solutionTextBn is string && data.solutionTextBn.size() <= 1500
         && data.solutionTextEn is string && data.solutionTextEn.size() <= 1500
-        && (!('linkedProductSlug' in data) || (data.linkedProductSlug is string && data.linkedProductSlug.size() <= 100))
+        && (!('linkedProductSlug' in data) || data.linkedProductSlug == null || (data.linkedProductSlug is string && data.linkedProductSlug.size() <= 100))
         && data.ctaLabelBn is string && data.ctaLabelBn.size() <= 80
         && data.ctaLabelEn is string && data.ctaLabelEn.size() <= 80
         && data.faqs is list && data.faqs.size() <= 12
-        && (!('seoDescriptionBn' in data) || (data.seoDescriptionBn is string && data.seoDescriptionBn.size() <= 320))
-        && (!('seoDescriptionEn' in data) || (data.seoDescriptionEn is string && data.seoDescriptionEn.size() <= 320))
+        && (!('seoDescriptionBn' in data) || data.seoDescriptionBn == null || (data.seoDescriptionBn is string && data.seoDescriptionBn.size() <= 320))
+        && (!('seoDescriptionEn' in data) || data.seoDescriptionEn == null || (data.seoDescriptionEn is string && data.seoDescriptionEn.size() <= 320))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;

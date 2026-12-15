@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-27a75dd9-a32c-4d2e-9115-6d70c32e7914",
     "rules": "firestore.rules"
   },
   "hosting": {

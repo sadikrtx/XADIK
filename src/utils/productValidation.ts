@@ -108,7 +108,7 @@ export function normalizeProductImageUrlInput(
   raw: string,
   fieldLabel = 'ছবির URL'
 ): { value: string; error?: string } {
-  const trimmed = raw.trim();
+  const trimmed = (raw ?? '').trim();
   if (!trimmed) return { value: '' };
 
   if (trimmed.length > 1000) {
@@ -158,7 +158,7 @@ export function validateExternalOrEmptyUrl(
   fieldLabel: string,
   options?: { allowRelative?: boolean; example?: string }
 ): { value: string; error?: string } {
-  const trimmed = raw.trim();
+  const trimmed = (raw ?? '').trim();
   if (!trimmed) return { value: '' };
 
   if (trimmed.length > 1000) {
@@ -205,7 +205,7 @@ function parseNonNegativeNumberInput(
   fieldLabel: string,
   max: number
 ): { value: number; error?: string } {
-  const trimmed = raw.trim();
+  const trimmed = (raw ?? '').trim();
   if (!trimmed) return { value: 0 };
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed < 0) {
@@ -239,14 +239,14 @@ export function validateAndBuildProductPayload(
     }
   };
 
-  const cleanName = input.name.trim();
+  const cleanName = (input.name ?? '').trim();
   if (!cleanName) {
     setFieldError('name', 'প্রোডাক্টের নাম লিখুন।');
   } else if (cleanName.length > 140) {
     setFieldError('name', `প্রোডাক্টের নাম সর্বোচ্চ ১৪০ অক্ষরের মধ্যে রাখুন (এখন ${cleanName.length})।`);
   }
 
-  const cleanSlug = toProductSlug(input.slug);
+  const cleanSlug = toProductSlug(input.slug ?? '');
   if (!cleanSlug || !SLUG_REGEX.test(cleanSlug)) {
     setFieldError(
       'slug',
@@ -288,31 +288,31 @@ export function validateAndBuildProductPayload(
     ['warranty', 'ওয়ারেন্টি ও সাপোর্ট'],
   ];
   for (const [key, label] of specChecks) {
-    const val = input[key].trim();
+    const val = (input[key] ?? '').trim();
     if (val.length > 160) {
       setFieldError(key, `${label} সর্বোচ্চ ১৬০ অক্ষরের মধ্যে রাখুন (এখন ${val.length})।`);
     }
   }
 
-  const taglineBn = input.taglineBn.trim();
+  const taglineBn = (input.taglineBn ?? '').trim();
   if (taglineBn.length > 300) {
     setFieldError('taglineBn', `বাংলা ট্যাগলাইন সর্বোচ্চ ৩০০ অক্ষরের মধ্যে রাখুন (এখন ${taglineBn.length})।`);
   }
-  const taglineEn = input.taglineEn.trim();
+  const taglineEn = (input.taglineEn ?? '').trim();
   if (taglineEn.length > 300) {
     setFieldError('taglineEn', `ইংরেজি Tagline সর্বোচ্চ ৩০০ অক্ষরের মধ্যে রাখুন (এখন ${taglineEn.length})।`);
   }
 
-  const descriptionBn = input.descriptionBn.trim();
+  const descriptionBn = (input.descriptionBn ?? '').trim();
   if (descriptionBn.length > 3000) {
     setFieldError('descriptionBn', `বাংলা বিবরণ সর্বোচ্চ ৩,০০০ অক্ষরের মধ্যে রাখুন (এখন ${descriptionBn.length})।`);
   }
-  const descriptionEn = input.descriptionEn.trim();
+  const descriptionEn = (input.descriptionEn ?? '').trim();
   if (descriptionEn.length > 3000) {
     setFieldError('descriptionEn', `ইংরেজি Description সর্বোচ্চ ৩,০০০ অক্ষরের মধ্যে রাখুন (এখন ${descriptionEn.length})।`);
   }
 
-  const featuresBn = input.featuresBnText
+  const featuresBn = (input.featuresBnText ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
@@ -328,7 +328,7 @@ export function validateAndBuildProductPayload(
     }
   }
 
-  const featuresEn = input.featuresEnText
+  const featuresEn = (input.featuresEnText ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
@@ -345,8 +345,9 @@ export function validateAndBuildProductPayload(
   }
 
   const normalizedImages: string[] = [];
-  input.images.forEach((rawUrl, idx) => {
-    const trimmed = rawUrl.trim();
+  const rawImages = Array.isArray(input.images) ? input.images : [];
+  rawImages.forEach((rawUrl, idx) => {
+    const trimmed = (rawUrl ?? '').trim();
     if (!trimmed) return;
     const check = normalizeProductImageUrlInput(trimmed, `ছবি #${idx + 1}`);
     if (check.error) {
@@ -356,7 +357,7 @@ export function validateAndBuildProductPayload(
       normalizedImages.push(check.value);
     }
   });
-  if (input.images.filter((u) => u.trim().length > 0).length > 10) {
+  if (rawImages.filter((u) => (u ?? '').trim().length > 0).length > 10) {
     setFieldError('images', 'সর্বোচ্চ ১০টি প্রোডাক্ট ছবি যোগ করা যাবে।');
   }
 
@@ -375,11 +376,12 @@ export function validateAndBuildProductPayload(
     setFieldError('demoPosterUrl', demoPosterCheck.error);
   }
 
-  if (input.onboardingSteps.length > 12) {
+  const rawSteps = Array.isArray(input.onboardingSteps) ? input.onboardingSteps : [];
+  if (rawSteps.length > 12) {
     setFieldError('onboardingSteps', 'অনবোর্ডিং ধাপ সর্বোচ্চ ১২টি হতে পারবে।');
   }
   const cleanedSteps: OnboardingStep[] = [];
-  input.onboardingSteps.slice(0, 12).forEach((step, idx) => {
+  rawSteps.slice(0, 12).forEach((step, idx) => {
     const titleBn = (step.titleBn ?? '').trim();
     const titleEn = (step.titleEn ?? '').trim();
     const linkCheck = validateExternalOrEmptyUrl(
@@ -453,21 +455,21 @@ export function validateAndBuildProductPayload(
       descriptionEn,
       featuresBn,
       featuresEn,
-      category: input.category.trim().slice(0, 40) || 'ai-tools',
-      price: priceCheck.value,
-      oldPrice: oldPriceCheck.value,
+      category: (input.category ?? '').trim().slice(0, 40) || 'ai-tools',
+      price: Number(priceCheck.value),
+      oldPrice: oldPriceCheck.value > 0 ? Number(oldPriceCheck.value) : null,
       images: normalizedImages,
       deliveryType: input.deliveryType,
       deliveryFileUrl: deliveryFileCheck.value,
       featured: Boolean(input.featured),
-      sortOrder: sortOrderCheck.value,
+      sortOrder: Number(sortOrderCheck.value),
       active: Boolean(input.active),
-      salesCount: input.salesCount,
-      planName: input.planName.trim().slice(0, 160),
-      duration: input.duration.trim().slice(0, 160),
-      accountType: input.accountType.trim().slice(0, 160),
-      deliveryMethod: input.deliveryMethod.trim().slice(0, 160),
-      warranty: input.warranty.trim().slice(0, 160),
+      salesCount: Number.isFinite(input.salesCount) ? Math.max(0, Math.floor(input.salesCount)) : 0,
+      planName: (input.planName ?? '').trim().slice(0, 160),
+      duration: (input.duration ?? '').trim().slice(0, 160),
+      accountType: (input.accountType ?? '').trim().slice(0, 160),
+      deliveryMethod: (input.deliveryMethod ?? '').trim().slice(0, 160),
+      warranty: (input.warranty ?? '').trim().slice(0, 160),
       demoUrl: demoUrlCheck.value,
       demoPosterUrl: demoPosterCheck.value,
       onboardingSteps: normalizeOnboardingSteps(cleanedSteps),
