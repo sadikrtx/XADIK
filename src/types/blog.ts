@@ -17,6 +17,7 @@ export interface BlogPost {
   category: PostCategory;
   relatedProjectSlug: string;
   seoDescription?: string;
+  tags?: string[];
   published: boolean;
   publishedAt: Date | null;
   createdAt: Date | null;
@@ -90,6 +91,12 @@ export function normalizePost(id: string, raw: unknown): BlogPost | null {
       typeof data.relatedProjectSlug === 'string' ? data.relatedProjectSlug.trim() : '',
     seoDescription:
       typeof data.seoDescription === 'string' ? data.seoDescription.trim().slice(0, 300) : '',
+    tags: Array.isArray(data.tags)
+      ? data.tags
+          .slice(0, 8)
+          .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+          .map((t) => t.trim().slice(0, 40))
+      : [],
     published: Boolean(data.published),
     publishedAt: toDate(data.publishedAt),
     createdAt: toDate(data.createdAt),

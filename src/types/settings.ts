@@ -60,6 +60,9 @@ export interface SiteSettings {
   refundPolicyBn?: string;
   refundPolicyEn?: string;
   servicePackages?: ServicePackage[];
+  faviconUrl?: string;
+  ogImageUrl?: string;
+  maintenanceMode?: boolean;
 }
 
 export const GA_MEASUREMENT_ID_REGEX = /^G-[A-Z0-9]{4,20}$/;
@@ -332,6 +335,15 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
       : {}),
     ...(Array.isArray(data.servicePackages)
       ? { servicePackages: normalizeServicePackages(data.servicePackages) }
+      : {}),
+    ...(typeof data.faviconUrl === 'string'
+      ? { faviconUrl: data.faviconUrl.trim().slice(0, 1000) }
+      : {}),
+    ...(typeof data.ogImageUrl === 'string'
+      ? { ogImageUrl: data.ogImageUrl.trim().slice(0, 1000) }
+      : {}),
+    ...(typeof data.maintenanceMode === 'boolean'
+      ? { maintenanceMode: data.maintenanceMode }
       : {}),
   };
 }

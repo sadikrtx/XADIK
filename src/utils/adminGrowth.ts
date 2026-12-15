@@ -1,7 +1,7 @@
 import type { Order } from '../types/order';
 import { normalizeOrderPhone } from './format';
 
-export type AdminDateRange = 'today' | '7d' | '30d' | 'all';
+export type AdminDateRange = 'today' | '7d' | '30d' | '90d' | 'all';
 
 export interface CustomerRecord {
   phone: string;
@@ -20,7 +20,7 @@ export interface CustomerRecord {
 export type CustomerSortMode = 'recent' | 'spent' | 'orders';
 
 /**
- * Filters orders by date range (`today` = local start of day, `7d`, `30d`, `all`).
+ * Filters orders by date range (`today` = local start of day, `7d`, `30d`, `90d`, `all`).
  */
 export function filterOrdersByDateRange(
   orders: Order[],
@@ -39,11 +39,50 @@ export function filterOrdersByDateRange(
   } else if (range === '30d') {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29, 0, 0, 0, 0);
     cutoffMs = start.getTime();
+  } else if (range === '90d') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 89, 0, 0, 0, 0);
+    cutoffMs = start.getTime();
   }
 
   return orders.filter((order) => {
     const ms = order.createdAt ? order.createdAt.getTime() : 0;
     return ms >= cutoffMs;
+  });
+}
+
+/**
+ * Filters orders belonging to the immediately preceding window of equal length for period-over-period comparisons.
+ */
+export function filterOrdersPreviousPeriod(
+  orders: Order[],
+  range: AdminDateRange,
+  now: Date = new Date()
+): Order[] {
+  if (range === 'all') return [];
+  const days = range === 'today' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : 90;
+  const currentStart = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - (days - 1),
+    0,
+    0,
+    0,
+    0
+  );
+  const prevStart = new Date(
+    currentStart.getFullYear(),
+    currentStart.getMonth(),
+    currentStart.getDate() - days,
+    0,
+    0,
+    0,
+    0
+  );
+  const minMs = prevStart.getTime();
+  const maxMs = currentStart.getTime();
+  return orders.filter((order) => {
+    const ms = order.createdAt ? order.createdAt.getTime() : 0;
+    return ms >= minMs && ms < maxMs;
   });
 }
 

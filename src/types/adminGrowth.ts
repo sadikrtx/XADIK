@@ -14,6 +14,9 @@ export interface Coupon {
   active: boolean;
   isReferral?: boolean;
   ownerOrderId?: string;
+  restrictedProductSlug?: string;
+  restrictedCategory?: string;
+  perCustomerLimit?: number;
   createdAt: Date | null;
 }
 
@@ -41,6 +44,7 @@ export interface MediaItem {
   id: string;
   url: string;
   name: string;
+  altText?: string;
   createdAt: Date | null;
 }
 
@@ -51,6 +55,9 @@ export interface AlertSettings {
   lowLicenseKeys: boolean;
   lowKeyThreshold: number;
   webhookUrl: string;
+  emailAlertEnabled?: boolean;
+  alertEmail?: string;
+  dailySummaryEnabled?: boolean;
 }
 
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
@@ -60,6 +67,9 @@ export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   lowLicenseKeys: true,
   lowKeyThreshold: 3,
   webhookUrl: '',
+  emailAlertEnabled: false,
+  alertEmail: '',
+  dailySummaryEnabled: false,
 };
 
 export interface AlertWebhookPayload {
@@ -145,6 +155,14 @@ export function normalizeCoupon(docId: string, raw: unknown): Coupon | null {
 
   const isReferral = Boolean(data.isReferral) || isReferralCodeFormat(code);
   const ownerOrderId = typeof data.ownerOrderId === 'string' ? data.ownerOrderId.trim() : '';
+  const restrictedProductSlug =
+    typeof data.restrictedProductSlug === 'string' ? data.restrictedProductSlug.trim().slice(0, 120) : '';
+  const restrictedCategory =
+    typeof data.restrictedCategory === 'string' ? data.restrictedCategory.trim().slice(0, 40) : '';
+  const perCustomerLimit =
+    typeof data.perCustomerLimit === 'number' && Number.isFinite(data.perCustomerLimit) && data.perCustomerLimit > 0
+      ? Math.min(1000, Math.floor(data.perCustomerLimit))
+      : 0;
 
   return {
     code,
@@ -157,6 +175,9 @@ export function normalizeCoupon(docId: string, raw: unknown): Coupon | null {
     active: Boolean(data.active),
     isReferral,
     ownerOrderId,
+    ...(restrictedProductSlug ? { restrictedProductSlug } : {}),
+    ...(restrictedCategory ? { restrictedCategory } : {}),
+    ...(perCustomerLimit > 0 ? { perCustomerLimit } : {}),
     createdAt: toDate(data.createdAt),
   };
 }
@@ -233,10 +254,12 @@ export function normalizeMediaItem(id: string, raw: unknown): MediaItem | null {
   const url = typeof data.url === 'string' ? data.url.trim() : '';
   if (!url) return null;
   const name = typeof data.name === 'string' ? data.name.trim() : '';
+  const altText = typeof data.altText === 'string' ? data.altText.trim().slice(0, 240) : '';
   return {
     id,
     url,
     name: name || 'ছবি',
+    ...(altText ? { altText } : {}),
     createdAt: toDate(data.createdAt),
   };
 }
@@ -270,5 +293,8 @@ export function normalizeAlertSettings(raw: unknown): AlertSettings {
         : DEFAULT_ALERT_SETTINGS.lowLicenseKeys,
     lowKeyThreshold,
     webhookUrl: typeof data.webhookUrl === 'string' ? data.webhookUrl.trim() : '',
+    emailAlertEnabled: Boolean(data.emailAlertEnabled),
+    alertEmail: typeof data.alertEmail === 'string' ? data.alertEmail.trim().slice(0, 160) : '',
+    dailySummaryEnabled: Boolean(data.dailySummaryEnabled),
   };
 }

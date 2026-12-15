@@ -2,29 +2,48 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
+  CheckCircle2,
+  Circle,
   Clock,
-  FolderKanban,
+  CreditCard,
+  FilePlus2,
   KeyRound,
   Mail,
   MessageSquareQuote,
   Package,
-  Settings,
+  Plus,
+  Rocket,
   ShoppingBag,
   Star,
+  Ticket,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { AdminMessage } from '../../services/adminService';
+import type { AlertSettings, Coupon } from '../../types/adminGrowth';
+import type { BlogPost } from '../../types/blog';
 import type { Order } from '../../types/order';
 import type { Product } from '../../types/product';
 import type { PortfolioProject } from '../../types/project';
 import type { Review } from '../../types/review';
+import type { PayVerifySettings } from '../../types/payverify';
+import type { SiteSettings } from '../../types/settings';
 import {
   filterOrdersByDateRange,
   type AdminDateRange,
   type AgingProcessingOrder,
 } from '../../utils/adminGrowth';
 import { formatOrderDate, formatTaka } from '../../utils/format';
-import { OrderStatusPill, type AdminTabId } from './adminUi';
+import {
+  AdminCollapsible,
+  AdminEmptyState,
+  OrderStatusPill,
+  type AdminTabId,
+} from './adminUi';
+
+export interface AdminNavOptions {
+  section?: string;
+  openCreate?: boolean;
+}
 
 interface AdminDashboardProps {
   orders: Order[];
@@ -32,13 +51,18 @@ interface AdminDashboardProps {
   products: Product[];
   projects: PortfolioProject[];
   reviews: Review[];
+  coupons: Coupon[];
+  posts: BlogPost[];
+  settings: SiteSettings;
+  payverify: PayVerifySettings;
+  alertSettings: AlertSettings;
   agingOrders: AgingProcessingOrder[];
   lowStockProducts: Array<{ product: Product; unusedCount: number }>;
   followUpCount: number;
-  onNavigateTab: (tab: AdminTabId) => void;
+  pendingQuestionsCount: number;
+  onNavigate: (tab: AdminTabId, options?: AdminNavOptions) => void;
   onOpenOrder: (orderId: string) => void;
   onOpenFollowUpOrders: () => void;
-  onOpenProduct: (productId: string) => void;
   onOpenMessage: (messageId: string) => void;
 }
 
@@ -49,22 +73,33 @@ const DATE_RANGE_CHIPS: Array<{ id: AdminDateRange; label: string }> = [
   { id: 'all', label: 'সব' },
 ];
 
+function isValidGaId(value?: string): boolean {
+  const clean = (value ?? '').trim();
+  return /^(G-[A-Z0-9]{4,}|GT-[A-Z0-9]{4,}|AW-[0-9]{4,})$/i.test(clean);
+}
+
 export function AdminDashboard({
   orders,
   messages,
   products,
   projects,
   reviews,
+  coupons,
+  posts,
+  settings,
+  payverify,
+  alertSettings,
   agingOrders,
   lowStockProducts,
   followUpCount,
-  onNavigateTab,
+  pendingQuestionsCount,
+  onNavigate,
   onOpenOrder,
   onOpenFollowUpOrders,
-  onOpenProduct,
   onOpenMessage,
 }: AdminDashboardProps) {
   const [dateRange, setDateRange] = useState<AdminDateRange>('all');
+  const [chartDays, setChartDays] = useState<7 | 30>(7);
 
   const rangedOrders = useMemo(
     () => filterOrdersByDateRange(orders, dateRange),
@@ -76,10 +111,16 @@ export function AdminDashboard({
   const processingCount = rangedOrders.filter((o) => o.status === 'paid').length;
   const pendingCount = rangedOrders.filter((o) => o.status === 'pending').length;
   const failedCount = rangedOrders.filter((o) => o.status === 'failed').length;
+  const refundedCount = rangedOrders.filter((o) => o.status === 'refunded').length;
 
   const totalSales = rangedOrders
     .filter((o) => o.status === 'paid' || o.status === 'delivered')
     .reduce((sum, o) => sum + (Number.isFinite(o.amount) ? o.amount : 0), 0);
+
+  const unpricedProductsCount = useMemo(
+    () => products.filter((p) => !Number.isFinite(p.price) || p.price <= 0).length,
+    [products]
+  );
 
   const activeProductsCount = products.filter((p) => p.active).length;
   const activeProjectsCount = projects.filter((p) => p.active).length;
@@ -89,8 +130,182 @@ export function AdminDashboard({
 
   const latestOrders = orders.slice(0, 5);
   const latestMessages = messages.slice(0, 3);
+
+  // Real 12-item Launch Checklist — zero fake flags, computed strictly from live Firestore data
+  const launchChecklist = useMemo(() => {
+    const filledSocials = Object.values(settings.socials ?? {}).filter(
+      (v) => typeof v === 'string' && v.trim().length > 0
+    ).length;
+
+    return [
+      {
+        id: 'product-prices',
+        label: 'সব প্রোডাক্টের দাম সেট করা',
+        done: products.length > 0 && unpricedProductsCount === 0,
+        hint:
+          unpricedProductsCount > 0
+            ? `${unpricedProductsCount}টি বাকি`
+            : products.length === 0
+              ? 'প্রোডাক্ট যোগ করুন'
+              : 'সম্পন্ন',
+        onClick: () => onNavigate('products'),
+      },
+      {
+        id: 'payverify',
+        label: 'PayVerify চালু ও Worker URL যুক্ত',
+        done: payverify.enabled && payverify.deliveryWorkerUrl.trim().length > 0,
+        hint: payverify.enabled ? 'চালু' : 'বন্ধ আছে',
+        onClick: () => onNavigate('payverify-settings'),
+      },
+      {
+        id: 'logo',
+        label: 'সাইট লোগো সেট করা',
+        done: Boolean(settings.siteLogoUrl?.trim()),
+        hint: settings.siteLogoUrl?.trim() ? 'সেট আছে' : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'brand' }),
+      },
+      {
+        id: 'hero-photo',
+        label: 'হিরো সেকশন ছবি সেট করা',
+        done: Boolean(settings.heroPhotoUrl?.trim()),
+        hint: settings.heroPhotoUrl?.trim() ? 'সেট আছে' : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'hero' }),
+      },
+      {
+        id: 'about-photo',
+        label: 'আমার সম্পর্কে ছবি সেট করা',
+        done: Boolean(settings.aboutPhotoUrl?.trim()),
+        hint: settings.aboutPhotoUrl?.trim() ? 'সেট আছে' : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'about' }),
+      },
+      {
+        id: 'contact-socials',
+        label: 'ইমেইল ও কমপক্ষে ২টি সোশ্যাল লিংক',
+        done: Boolean(settings.contactEmail?.trim()) && filledSocials >= 2,
+        hint: `${filledSocials}টি লিংক`,
+        onClick: () => onNavigate('site-settings', { section: 'contact' }),
+      },
+      {
+        id: 'ga4',
+        label: 'Google Analytics (GA4) যুক্ত করা',
+        done: isValidGaId(settings.googleAnalyticsId),
+        hint: isValidGaId(settings.googleAnalyticsId) ? 'যুক্ত' : 'যুক্ত নয়',
+        onClick: () => onNavigate('site-settings', { section: 'analytics' }),
+      },
+      {
+        id: 'refund-policy',
+        label: 'রিফান্ড পলিসি লেখা',
+        done: Boolean(
+          (settings.refundPolicyBn ?? '').trim() || (settings.refundPolicyEn ?? '').trim()
+        ),
+        hint:
+          (settings.refundPolicyBn ?? '').trim() || (settings.refundPolicyEn ?? '').trim()
+            ? 'যুক্ত'
+            : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'refund' }),
+      },
+      {
+        id: 'first-coupon',
+        label: 'প্রথম ডিসকাউন্ট কুপন তৈরি',
+        done: coupons.length > 0,
+        hint: coupons.length > 0 ? `${coupons.length}টি কুপন` : 'বাকি',
+        onClick: () => onNavigate('coupons', { openCreate: true }),
+      },
+      {
+        id: 'first-order',
+        label: 'প্রথম পেইড বা ডেলিভার্ড অর্ডার',
+        done: orders.some((o) => o.status === 'paid' || o.status === 'delivered'),
+        hint: orders.some((o) => o.status === 'paid' || o.status === 'delivered')
+          ? 'সম্পন্ন'
+          : 'অপেক্ষমাণ',
+        onClick: () => onNavigate('orders'),
+      },
+      {
+        id: 'blog-ready',
+        label: 'প্রথম ব্লগ পোস্ট বা নেভ সেটিংস',
+        done: posts.some((p) => p.published) || settings.showBlogInNav === false,
+        hint: posts.some((p) => p.published)
+          ? `${posts.filter((p) => p.published).length}টি প্রকাশিত`
+          : 'সেটিংস দেখুন',
+        onClick: () => onNavigate('blog'),
+      },
+      {
+        id: 'alert-channel',
+        label: 'অ্যালার্ট চ্যানেল (Webhook বা ইমেইল)',
+        done: Boolean(
+          alertSettings.webhookUrl.trim() ||
+            (alertSettings.emailAlertEnabled && (alertSettings.alertEmail ?? '').trim())
+        ),
+        hint:
+          alertSettings.webhookUrl.trim() ||
+          (alertSettings.emailAlertEnabled && (alertSettings.alertEmail ?? '').trim())
+            ? 'সক্রিয়'
+            : 'সেট করা নেই',
+        onClick: () => onNavigate('alerts'),
+      },
+    ];
+  }, [
+    settings,
+    products.length,
+    unpricedProductsCount,
+    payverify.enabled,
+    payverify.deliveryWorkerUrl,
+    coupons.length,
+    orders,
+    posts,
+    alertSettings,
+    onNavigate,
+  ]);
+
+  const checklistDoneCount = launchChecklist.filter((i) => i.done).length;
+  const checklistPct = Math.round((checklistDoneCount / launchChecklist.length) * 100);
+
+  // Real 7/30-day daily revenue mini bar chart
+  const revenueBars = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const buckets: Array<{ key: string; label: string; amount: number; count: number }> = [];
+    const indexByKey = new Map<string, number>();
+
+    for (let i = chartDays - 1; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86_400_000);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      const label = new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit',
+        month: 'short',
+      }).format(d);
+      indexByKey.set(key, buckets.length);
+      buckets.push({ key, label, amount: 0, count: 0 });
+    }
+
+    for (const order of orders) {
+      if (order.status !== 'paid' && order.status !== 'delivered') continue;
+      const ms = order.createdAt ? order.createdAt.getTime() : 0;
+      if (!Number.isFinite(ms) || ms <= 0) continue;
+      const d = new Date(ms);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      const idx = indexByKey.get(key);
+      if (idx !== undefined) {
+        buckets[idx].amount += Number.isFinite(order.amount) ? order.amount : 0;
+        buckets[idx].count += 1;
+      }
+    }
+
+    const maxAmount = buckets.reduce((max, b) => Math.max(max, b.amount), 0);
+    const totalAmount = buckets.reduce((sum, b) => sum + b.amount, 0);
+    return { buckets, maxAmount, totalAmount };
+  }, [orders, chartDays]);
+
   const hasWarnings =
-    agingOrders.length > 0 || lowStockProducts.length > 0 || followUpCount > 0;
+    unpricedProductsCount > 0 ||
+    !payverify.enabled ||
+    agingOrders.length > 0 ||
+    lowStockProducts.length > 0 ||
+    followUpCount > 0;
 
   const todayFormatted = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
@@ -128,25 +343,35 @@ export function AdminDashboard({
     },
     {
       label: 'ইনবক্স ও রিভিউ',
-      value: String(unreadMessages + pendingReviews),
-      meta: `${unreadMessages} অপঠিত মেসেজ · ${pendingReviews} পেন্ডিং রিভিউ`,
+      value: String(unreadMessages + pendingReviews + pendingQuestionsCount),
+      meta: `${unreadMessages} মেসেজ · ${pendingReviews} রিভিউ · ${pendingQuestionsCount} প্রশ্ন`,
       icon: Mail,
-      valueClass: unreadMessages + pendingReviews > 0 ? 'text-[#2DD4BF]' : 'text-[#F4F1EA]',
+      valueClass:
+        unreadMessages + pendingReviews + pendingQuestionsCount > 0
+          ? 'text-[#2DD4BF]'
+          : 'text-[#F4F1EA]',
       iconBg: 'bg-[#2DD4BF]/12 text-[#2DD4BF]',
-      targetTab: (unreadMessages > 0 ? 'messages' : 'reviews') as AdminTabId,
+      targetTab: (unreadMessages > 0
+        ? 'messages'
+        : pendingReviews > 0
+          ? 'reviews'
+          : 'questions') as AdminTabId,
     },
   ];
 
   const statusBreakdown = [
     { label: 'ডেলিভার্ড', count: deliveredCount, barClass: 'bg-[#2DD4BF]', textClass: 'text-[#2DD4BF]' },
-    { label: 'পেইড-প্রসেসিং', count: processingCount, barClass: 'bg-[#22D3EE]', textClass: 'text-[#22D3EE]' },
+    { label: 'প্রসেসিং', count: processingCount, barClass: 'bg-[#22D3EE]', textClass: 'text-[#22D3EE]' },
     { label: 'পেন্ডিং', count: pendingCount, barClass: 'bg-[#E9A426]', textClass: 'text-[#E9A426]' },
     { label: 'ফেইলড', count: failedCount, barClass: 'bg-[#F87171]', textClass: 'text-[#F87171]' },
+    ...(refundedCount > 0
+      ? [{ label: 'রিফান্ডেড', count: refundedCount, barClass: 'bg-white/40', textClass: 'text-[#9AA7B0]' }]
+      : []),
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header + Quick Action Shortcuts */}
+    <div className="space-y-5">
+      {/* Header + Quick Create Actions */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-[12px] font-medium text-[#9AA7B0] tabular-nums">{todayFormatted}</p>
@@ -154,7 +379,7 @@ export function AdminDashboard({
             ড্যাশবোর্ড ওভারভিউ
           </h1>
           <p className="mt-1 text-[14px] text-[#9AA7B0]">
-            স্টোরের অর্ডার, বিক্রি, প্রজেক্ট ও ইনবক্সের রিয়েল-টাইম অবস্থা
+            স্টোরের অর্ডার, বিক্রি, লঞ্চ প্রস্তুতি ও ইনবক্সের রিয়েল-টাইম অবস্থা
           </p>
         </div>
 
@@ -162,32 +387,32 @@ export function AdminDashboard({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onNavigateTab('products')}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
+            onClick={() => onNavigate('products', { openCreate: true })}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] bg-gradient-accent px-3.5 py-2 text-[13px] font-bold text-[#0B0F14] transition-opacity hover:opacity-95"
           >
-            <Package className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
-            <span>প্রোডাক্ট</span>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>নতুন প্রোডাক্ট</span>
           </button>
           <button
             type="button"
-            onClick={() => onNavigateTab('projects')}
+            onClick={() => onNavigate('coupons', { openCreate: true })}
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
           >
-            <FolderKanban className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
-            <span>প্রজেক্ট</span>
+            <Ticket className="h-4 w-4 text-[#E9A426]" aria-hidden="true" />
+            <span>নতুন কুপন</span>
           </button>
           <button
             type="button"
-            onClick={() => onNavigateTab('site-settings')}
+            onClick={() => onNavigate('blog', { openCreate: true })}
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
           >
-            <Settings className="h-4 w-4 text-[#9AA7B0]" aria-hidden="true" />
-            <span>সেটিংস</span>
+            <FilePlus2 className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+            <span>ব্লগ পোস্ট</span>
           </button>
         </div>
       </div>
 
-      {/* Marigold Warnings Strip — ONLY rendered when aging processing orders or low license keys exist */}
+      {/* Warning Strip — Blockers + Operational Alerts */}
       {hasWarnings && (
         <section
           aria-label="জরুরি সতর্কতা"
@@ -199,15 +424,57 @@ export function AdminDashboard({
             </span>
             <div>
               <h2 className="font-display text-[15px] font-bold text-[#F4F1EA]">
-                দৃষ্টি দেওয়া প্রয়োজন
+                দৃষ্টি দেওয়া প্রয়োজন
               </h2>
               <p className="text-[12px] text-[#E9A426]">
-                অ্যালার্ট সেটিংস অনুযায়ী নিচের আইটেমগুলো দ্রুত দেখা দরকার
+                লাইভ স্টোর ও অর্ডার সচল রাখতে নিচের বিষয়গুলো দ্রুত সমাধান করুন
               </p>
             </div>
           </div>
 
           <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {unpricedProductsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('products')}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E9A426]/30 bg-[#0B0F14]/75 px-3.5 py-3 text-left transition-colors hover:border-[#E9A426]/65"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#F4F1EA] tabular-nums">
+                      {unpricedProductsCount}টি প্রোডাক্টের দাম সেট হয়নি
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#E9A426]">
+                      দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+              </button>
+            )}
+
+            {!payverify.enabled && (
+              <button
+                type="button"
+                onClick={() => onNavigate('payverify-settings')}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E9A426]/30 bg-[#0B0F14]/75 px-3.5 py-3 text-left transition-colors hover:border-[#E9A426]/65"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#F4F1EA]">
+                      PayVerify বন্ধ — পেমেন্ট চালু নেই
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#E9A426]">
+                      চেকআউট সচল করতে PayVerify সেটিংস কনফিগার করুন
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+              </button>
+            )}
+
             {agingOrders.map((item) => (
               <button
                 key={`aging-${item.order.orderId}`}
@@ -222,7 +489,7 @@ export function AdminDashboard({
                       {item.order.orderId} · {item.order.productName}
                     </p>
                     <p className="mt-0.5 text-[12px] text-[#E9A426] tabular-nums">
-                      {item.hoursWaiting} ঘণ্টা ধরে প্রসেসিংয়ে অপেক্ষমাণ
+                      {item.hoursWaiting} ঘণ্টা ধরে প্রসেসিংয়ে অপেক্ষমাণ
                     </p>
                   </div>
                 </div>
@@ -234,7 +501,7 @@ export function AdminDashboard({
               <button
                 key={`stock-${item.product.id}`}
                 type="button"
-                onClick={() => onOpenProduct(item.product.id)}
+                onClick={() => onNavigate('licenses')}
                 className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E9A426]/25 bg-[#0B0F14]/70 px-3.5 py-3 text-left transition-colors hover:border-[#E9A426]/60"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
@@ -251,6 +518,7 @@ export function AdminDashboard({
                 <ArrowRight className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
               </button>
             ))}
+
             {followUpCount > 0 && (
               <button
                 type="button"
@@ -275,12 +543,71 @@ export function AdminDashboard({
         </section>
       )}
 
-      {/* Date Range Filter Chips for Dashboard Stats */}
+      {/* Launch Checklist (x/12) — Real Firestore Computation */}
+      <AdminCollapsible
+        storageKey="xadik_admin_launch_checklist"
+        defaultOpen={checklistDoneCount < launchChecklist.length}
+        title="লঞ্চ চেকলিস্ট"
+        subtitle="প্রতিটি ধাপ লাইভ ডাটা থেকে স্বয়ংক্রিয়ভাবে যাচাই করা — ক্লিক করে সরাসরি সেটিংসে যান"
+        badge={`${checklistDoneCount}/${launchChecklist.length} (${checklistPct}%)`}
+      >
+        <div className="mb-4 flex items-center gap-3">
+          <Rocket className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#0B0F14]">
+            <div
+              className="h-full rounded-full bg-gradient-accent transition-all duration-300"
+              style={{ width: `${checklistPct}%` }}
+            />
+          </div>
+          <span className="font-display text-[12px] font-bold text-[#2DD4BF] tabular-nums">
+            {checklistDoneCount}/{launchChecklist.length}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {launchChecklist.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2.5 rounded-[12px] border px-3 py-2.5 text-left transition-colors ${
+                item.done
+                  ? 'border-[#2DD4BF]/20 bg-[#2DD4BF]/[0.05] hover:border-[#2DD4BF]/40'
+                  : 'border-white/[0.06] bg-[#0B0F14]/70 hover:border-[#E9A426]/40'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {item.done ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                ) : (
+                  <Circle className="h-4 w-4 shrink-0 text-[#9AA7B0]/55" aria-hidden="true" />
+                )}
+                <span
+                  className={`truncate text-[12px] font-semibold ${
+                    item.done ? 'text-[#F4F1EA]' : 'text-[#9AA7B0]'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </span>
+              <span
+                className={`shrink-0 text-[11px] font-semibold tabular-nums ${
+                  item.done ? 'text-[#2DD4BF]' : 'text-[#E9A426]'
+                }`}
+              >
+                {item.hint}
+              </span>
+            </button>
+          ))}
+        </div>
+      </AdminCollapsible>
+
+      {/* Date Range Filter Chips */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
           aria-label="ড্যাশবোর্ড সময়সীমা ফিল্টার"
-          className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="admin-no-scrollbar flex items-center gap-2 overflow-x-auto"
         >
           {DATE_RANGE_CHIPS.map((chip) => {
             const active = dateRange === chip.id;
@@ -303,7 +630,7 @@ export function AdminDashboard({
 
         <button
           type="button"
-          onClick={() => onNavigateTab('analytics')}
+          onClick={() => onNavigate('analytics')}
           className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-[13px] font-semibold text-[#2DD4BF] hover:underline"
         >
           <span>বিস্তারিত অ্যানালিটিক্স</span>
@@ -311,7 +638,7 @@ export function AdminDashboard({
         </button>
       </div>
 
-      {/* 4 Interactive KPI Stat Cards */}
+      {/* 4 Clickable KPI Stat Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
@@ -319,7 +646,7 @@ export function AdminDashboard({
             <button
               key={card.label}
               type="button"
-              onClick={() => onNavigateTab(card.targetTab)}
+              onClick={() => onNavigate(card.targetTab)}
               className="group flex cursor-pointer flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#2DD4BF]/30 sm:p-5"
             >
               <div className="flex w-full items-center justify-between gap-2">
@@ -348,52 +675,121 @@ export function AdminDashboard({
         })}
       </div>
 
-      {/* Order Status Breakdown Visual Bar (Real Firestore Counts) */}
-      <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[15px] font-bold text-[#F4F1EA]">
-            অর্ডার স্ট্যাটাস বিশ্লেষণ
-          </h2>
-          <span className="text-[12px] text-[#9AA7B0] tabular-nums">মোট {totalOrders}টি অর্ডার</span>
-        </div>
+      {/* Revenue Mini Bar Chart (7d / 30d) + Order Status Breakdown */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-[15px] font-bold text-[#F4F1EA]">
+                দৈনিক বিক্রির ট্রেন্ড
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#9AA7B0] tabular-nums">
+                গত {chartDays} দিনে মোট {formatTaka(revenueBars.totalAmount)}
+              </p>
+            </div>
+            <div className="inline-flex rounded-[10px] border border-white/[0.08] bg-[#0B0F14] p-0.5">
+              {([7, 30] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => setChartDays(days)}
+                  className={`cursor-pointer rounded-[8px] px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                    chartDays === days
+                      ? 'bg-gradient-accent text-[#0B0F14]'
+                      : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  {days === 7 ? '৭ দিন' : '৩০ দিন'}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {/* Stacked proportional bar */}
-        <div className="mt-3.5 flex h-2.5 w-full overflow-hidden rounded-full bg-[#0B0F14]">
-          {totalOrders > 0 ? (
-            statusBreakdown.map((item) => {
-              if (item.count === 0) return null;
-              const pct = (item.count / totalOrders) * 100;
+          <div className="mt-4 flex h-[112px] items-end gap-1.5 rounded-[14px] border border-white/[0.04] bg-[#0B0F14]/70 px-3 pt-4 pb-2.5">
+            {revenueBars.buckets.map((bucket) => {
+              const heightPct =
+                revenueBars.maxAmount > 0
+                  ? Math.max(bucket.amount > 0 ? 12 : 4, (bucket.amount / revenueBars.maxAmount) * 100)
+                  : 4;
               return (
                 <div
-                  key={item.label}
-                  style={{ width: `${pct}%` }}
-                  className={`h-full ${item.barClass}`}
-                  title={`${item.label}: ${item.count}`}
-                />
+                  key={bucket.key}
+                  className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                  title={`${bucket.label}: ${formatTaka(bucket.amount)} (${bucket.count} অর্ডার)`}
+                >
+                  <div
+                    className={`w-full rounded-t-[5px] transition-all ${
+                      bucket.amount > 0
+                        ? 'bg-gradient-to-t from-[#2DD4BF]/70 to-[#22D3EE] group-hover:opacity-100'
+                        : 'bg-white/[0.06]'
+                    }`}
+                    style={{ height: `${heightPct}%` }}
+                  />
+                </div>
               );
-            })
-          ) : (
-            <div className="h-full w-full bg-white/[0.04]" />
-          )}
-        </div>
+            })}
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-[#9AA7B0] tabular-nums">
+            <span>{revenueBars.buckets[0]?.label}</span>
+            <span>{revenueBars.buckets[revenueBars.buckets.length - 1]?.label}</span>
+          </div>
+        </section>
 
-        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {statusBreakdown.map((item) => (
-            <div key={item.label} className="flex items-center justify-between gap-2 text-[13px]">
-              <span className="flex items-center gap-2 text-[#9AA7B0]">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${item.barClass}`} aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              <span className={`font-display font-bold tabular-nums ${item.textClass}`}>
-                {item.count}
+        <section className="flex flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 lg:col-span-5">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-[15px] font-bold text-[#F4F1EA]">
+                অর্ডার স্ট্যাটাস বিশ্লেষণ
+              </h2>
+              <span className="text-[12px] text-[#9AA7B0] tabular-nums">
+                মোট {totalOrders}টি অর্ডার
               </span>
             </div>
-          ))}
-        </div>
-      </section>
+
+            <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-[#0B0F14]">
+              {totalOrders > 0 ? (
+                statusBreakdown.map((item) => {
+                  if (item.count === 0) return null;
+                  const pct = (item.count / totalOrders) * 100;
+                  return (
+                    <div
+                      key={item.label}
+                      style={{ width: `${pct}%` }}
+                      className={`h-full ${item.barClass}`}
+                      title={`${item.label}: ${item.count}`}
+                    />
+                  );
+                })
+              ) : (
+                <div className="h-full w-full bg-white/[0.04]" />
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            {statusBreakdown.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.05] bg-[#0B0F14]/55 px-3 py-2 text-[12px]"
+              >
+                <span className="flex items-center gap-2 text-[#9AA7B0]">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${item.barClass}`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <span className={`font-display font-bold tabular-nums ${item.textClass}`}>
+                  {item.count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* Main 2-Column Workspace Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Latest 5 Orders (7 cols) */}
         <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6 lg:col-span-7">
           <div className="flex items-center justify-between gap-3">
@@ -402,7 +798,7 @@ export function AdminDashboard({
             </h2>
             <button
               type="button"
-              onClick={() => onNavigateTab('orders')}
+              onClick={() => onNavigate('orders')}
               className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-[13px] font-semibold text-[#2DD4BF] hover:underline"
             >
               <span>সব দেখুন</span>
@@ -411,8 +807,12 @@ export function AdminDashboard({
           </div>
 
           {latestOrders.length === 0 ? (
-            <div className="mt-4 rounded-[14px] border border-dashed border-white/[0.08] bg-[#0B0F14]/50 px-4 py-8 text-center">
-              <p className="text-[14px] text-[#9AA7B0]">এখনো কোনো অর্ডার আসেনি।</p>
+            <div className="mt-4">
+              <AdminEmptyState
+                icon={ShoppingBag}
+                title="এখনো কোনো অর্ডার আসেনি"
+                description="স্টোরে অর্ডার এলে অথবা ম্যানুয়াল অর্ডার যোগ করলে এখানে দেখাবে।"
+              />
             </div>
           ) : (
             <div className="mt-4 divide-y divide-white/[0.06]">
@@ -421,7 +821,7 @@ export function AdminDashboard({
                   key={order.orderId}
                   type="button"
                   onClick={() => onOpenOrder(order.orderId)}
-                  className="-mx-2 flex w-[calc(100%+16px)] cursor-pointer flex-col gap-2 rounded-[12px] px-2 py-3.5 text-left transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between"
+                  className="-mx-2 flex w-[calc(100%+16px)] cursor-pointer flex-col gap-2 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -450,8 +850,7 @@ export function AdminDashboard({
         </section>
 
         {/* Right: Latest Messages + Reviews Queue (5 cols) */}
-        <div className="space-y-6 lg:col-span-5">
-          {/* Reviews Moderation Quick Card */}
+        <div className="space-y-5 lg:col-span-5">
           <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -470,7 +869,7 @@ export function AdminDashboard({
 
               <button
                 type="button"
-                onClick={() => onNavigateTab('reviews')}
+                onClick={() => onNavigate('reviews')}
                 className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-[12px] border border-white/[0.10] bg-[#0B0F14] px-3 py-1.5 text-[12px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
               >
                 <Star className="h-3.5 w-3.5 text-[#E9A426]" aria-hidden="true" />
@@ -479,7 +878,6 @@ export function AdminDashboard({
             </div>
           </section>
 
-          {/* Latest 3 Messages */}
           <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-[17px] font-bold text-[#F4F1EA]">
@@ -487,7 +885,7 @@ export function AdminDashboard({
               </h2>
               <button
                 type="button"
-                onClick={() => onNavigateTab('messages')}
+                onClick={() => onNavigate('messages')}
                 className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-[13px] font-semibold text-[#2DD4BF] hover:underline"
               >
                 <span>সব দেখুন</span>
@@ -496,8 +894,12 @@ export function AdminDashboard({
             </div>
 
             {latestMessages.length === 0 ? (
-              <div className="mt-4 rounded-[14px] border border-dashed border-white/[0.08] bg-[#0B0F14]/50 px-4 py-7 text-center">
-                <p className="text-[14px] text-[#9AA7B0]">এখনো কোনো মেসেজ আসেনি।</p>
+              <div className="mt-4">
+                <AdminEmptyState
+                  icon={Mail}
+                  title="এখনো কোনো মেসেজ আসেনি"
+                  description="যোগাযোগ বা ডেমো বুকিং ফর্ম থেকে মেসেজ এলে এখানে দেখাবে।"
+                />
               </div>
             ) : (
               <div className="mt-4 divide-y divide-white/[0.06]">
@@ -506,7 +908,7 @@ export function AdminDashboard({
                     key={msg.id}
                     type="button"
                     onClick={() => onOpenMessage(msg.id)}
-                    className="-mx-2 block w-[calc(100%+16px)] cursor-pointer rounded-[12px] px-2 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
+                    className="-mx-2 block w-[calc(100%+16px)] cursor-pointer rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-white/[0.03]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">

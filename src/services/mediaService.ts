@@ -5,6 +5,7 @@ import {
   doc,
   onSnapshot,
   serverTimestamp,
+  updateDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
@@ -191,6 +192,27 @@ export async function uploadMediaFile(
 
   await addMediaByUrl(downloadUrl, file.name.slice(0, 120));
   return downloadUrl;
+}
+
+export async function updateMediaItem(
+  id: string,
+  patch: { name?: string; altText?: string }
+): Promise<void> {
+  const path = `${MEDIA_COLLECTION}/${id}`;
+  const updateData: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim().slice(0, 120);
+    if (trimmed) updateData.name = trimmed;
+  }
+  if (patch.altText !== undefined) {
+    updateData.altText = patch.altText.trim().slice(0, 240);
+  }
+  if (Object.keys(updateData).length === 0) return;
+  try {
+    await updateDoc(doc(db, MEDIA_COLLECTION, id), updateData);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
 }
 
 export async function deleteMediaItem(id: string): Promise<void> {

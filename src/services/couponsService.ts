@@ -81,6 +81,9 @@ export interface CreateCouponInput {
   minAmount: number;
   maxUses: number;
   expiresAt: string;
+  restrictedProductSlug?: string;
+  restrictedCategory?: string;
+  perCustomerLimit?: number;
 }
 
 export async function createCoupon(input: CreateCouponInput): Promise<void> {
@@ -96,6 +99,12 @@ export async function createCoupon(input: CreateCouponInput): Promise<void> {
 
   const minAmount = Math.max(0, Math.floor(Number(input.minAmount) || 0));
   const maxUses = Math.max(0, Math.floor(Number(input.maxUses) || 0));
+  const perCustomerLimit = Math.max(
+    0,
+    Math.min(1000, Math.floor(Number(input.perCustomerLimit) || 0))
+  );
+  const restrictedProductSlug = (input.restrictedProductSlug ?? '').trim().slice(0, 120);
+  const restrictedCategory = (input.restrictedCategory ?? '').trim().slice(0, 40);
   const expiresAt = input.expiresAt.trim().slice(0, 20);
   if (expiresAt && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt)) {
     throw new Error('INVALID_EXPIRY');
@@ -110,7 +119,7 @@ export async function createCoupon(input: CreateCouponInput): Promise<void> {
       throw new Error('DUPLICATE_COUPON');
     }
 
-    await setDoc(ref, {
+    const docData: Record<string, unknown> = {
       code,
       type: input.type,
       value,
@@ -120,7 +129,12 @@ export async function createCoupon(input: CreateCouponInput): Promise<void> {
       expiresAt,
       active: true,
       createdAt: serverTimestamp(),
-    });
+    };
+    if (restrictedProductSlug) docData.restrictedProductSlug = restrictedProductSlug;
+    if (restrictedCategory) docData.restrictedCategory = restrictedCategory;
+    if (perCustomerLimit > 0) docData.perCustomerLimit = perCustomerLimit;
+
+    await setDoc(ref, docData);
   } catch (error) {
     if (
       error instanceof Error &&

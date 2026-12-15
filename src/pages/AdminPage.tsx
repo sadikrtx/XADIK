@@ -1,5 +1,5 @@
 import type { AuthCredential, MultiFactorResolver, User } from 'firebase/auth';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { auth } from '../firebase';
@@ -15,6 +15,7 @@ import {
   signInWithGoogleAdminOutcome,
 } from '../services/adminAuthService';
 import {
+  getPayVerifySettingsFresh,
   signOutAdmin,
   subscribeAdminAuth,
   subscribeToAllMessages,
@@ -22,6 +23,7 @@ import {
   subscribeToAllProducts,
   subscribeToAllProjects,
   subscribeToAllReviews,
+  subscribeToCustomerNotes,
   subscribeToLicenseProductsStock,
   verifyAdminAccess,
   type AdminMessage,
@@ -44,6 +46,7 @@ import {
 } from '../types/adminGrowth';
 import type { BlogPost } from '../types/blog';
 import type { Order } from '../types/order';
+import { DEFAULT_PAYVERIFY_SETTINGS, type PayVerifySettings } from '../types/payverify';
 import type { Product } from '../types/product';
 import type { PortfolioProject } from '../types/project';
 import type { ProductQuestion } from '../types/question';
@@ -54,8 +57,9 @@ import { AdminAnalytics } from './admin/AdminAnalytics';
 import { AdminBlog } from './admin/AdminBlog';
 import { AdminCoupons } from './admin/AdminCoupons';
 import { AdminCustomers } from './admin/AdminCustomers';
-import { AdminDashboard } from './admin/AdminDashboard';
+import { AdminDashboard, type AdminNavOptions } from './admin/AdminDashboard';
 import { AdminLayout } from './admin/AdminLayout';
+import { AdminLicensesDelivery } from './admin/AdminLicensesDelivery';
 import { AdminLogin } from './admin/AdminLogin';
 import { AdminMediaLibrary } from './admin/AdminMediaLibrary';
 import { AdminMessages } from './admin/AdminMessages';
@@ -66,7 +70,11 @@ import { AdminProjects } from './admin/AdminProjects';
 import { AdminQuestions } from './admin/AdminQuestions';
 import { AdminReviews } from './admin/AdminReviews';
 import { AdminSiteSettings } from './admin/AdminSiteSettings';
-import { AdminToast, type AdminTabId } from './admin/adminUi';
+import {
+  AdminToast,
+  type AdminTabId,
+  type AdminToastPayload,
+} from './admin/adminUi';
 
 type AccessState = 'checking' | 'signed-out' | 'verify-email' | 'denied' | 'authorized';
 
@@ -105,6 +113,11 @@ export default function AdminPage() {
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [editProductId, setEditProductId] = useState<string | null>(null);
 
+  // Deep-link & unsaved-changes state
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<string | null>(null);
+  const [openCreateTab, setOpenCreateTab] = useState<'products' | 'coupons' | 'blog' | null>(null);
+
   // Live collections — ONLY subscribed when accessState === 'authorized'
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -116,9 +129,17 @@ export default function AdminPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [alertSettings, setAlertSettings] = useState<AlertSettings>(DEFAULT_ALERT_SETTINGS);
+  const [payverifySettings, setPayverifySettings] = useState<PayVerifySettings>(
+    DEFAULT_PAYVERIFY_SETTINGS
+  );
+  const [customerNotes, setCustomerNotes] = useState<Record<string, string>>({});
   const [licenseStockMap, setLicenseStockMap] = useState<Record<string, number>>({});
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    message: string;
+    undoLabel?: string;
+    onUndo?: () => void;
+  } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const adminUnsubsRef = useRef<(() => void)[]>([]);
 
@@ -129,15 +150,19 @@ export default function AdminPage() {
     adminUnsubsRef.current = [];
   };
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = useCallback((payload: AdminToastPayload) => {
+    const normalized = typeof payload === 'string' ? { message: payload } : payload;
+    setToastState(normalized);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-    }, 2800);
-  };
+    toastTimerRef.current = window.setTimeout(
+      () => {
+        setToastState(null);
+      },
+      normalized.onUndo ? 4500 : 2800
+    );
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -196,12 +221,24 @@ export default function AdminPage() {
       setCoupons([]);
       setMediaItems([]);
       setAlertSettings(DEFAULT_ALERT_SETTINGS);
+      setPayverifySettings(DEFAULT_PAYVERIFY_SETTINGS);
+      setCustomerNotes({});
       setLicenseStockMap({});
+      setHasUnsavedChanges(false);
       return;
     }
 
     // Create settings/alerts ONLY if missing (never overwrites saved settings)
     void ensureAlertSettingsSeeded();
+
+    let active = true;
+    void getPayVerifySettingsFresh()
+      .then((pv) => {
+        if (active) setPayverifySettings(pv);
+      })
+      .catch(() => {
+        // Fallback already set
+      });
 
     const unsubs = [
       subscribeToAllProducts(setProducts),
@@ -214,19 +251,21 @@ export default function AdminPage() {
       subscribeToAllCoupons(setCoupons),
       subscribeToMedia(setMediaItems),
       subscribeToAlertSettings(setAlertSettings),
+      subscribeToCustomerNotes(setCustomerNotes),
     ];
     adminUnsubsRef.current = unsubs;
 
     return () => {
+      active = false;
       detachAdminListeners();
     };
   }, [accessState]);
 
-  // Subscribe to unused license key stock ONLY for license-type products when authorized
+  // Subscribe to unused license key stock for ALL license-type products when authorized
   const licenseProductIdsKey = useMemo(
     () =>
       products
-        .filter((p) => p.active && p.deliveryType === 'license')
+        .filter((p) => p.deliveryType === 'license')
         .map((p) => p.id)
         .sort()
         .join(','),
@@ -305,7 +344,7 @@ export default function AdminPage() {
         id: `aging-${item.order.orderId}`,
         kind: 'aging-order',
         title: `অর্ডার ${item.order.orderId} ডেলিভারি বাকি`,
-        subtitle: `${item.order.productName} · ${item.hoursWaiting} ঘণ্টা ধরে প্রসেসিংয়ে`,
+        subtitle: `${item.order.productName} · ${item.hoursWaiting} ঘণ্টা ধরে প্রসেসিংয়ে`,
         targetTab: 'orders',
         orderId: item.order.orderId,
       });
@@ -317,7 +356,7 @@ export default function AdminPage() {
         kind: 'low-license',
         title: `লাইসেন্স কী কম: ${item.product.name}`,
         subtitle: `মাত্র ${item.unusedCount}টি অব্যবহৃত কী বাকি আছে`,
-        targetTab: 'products',
+        targetTab: 'licenses',
         productId: item.product.id,
       });
     }
@@ -416,7 +455,11 @@ export default function AdminPage() {
       return true;
     } catch (error) {
       const code = getFirebaseAuthErrorCode(error);
-      if (code === 'auth/too-many-requests' || code === 'auth/network-request-failed' || code === 'auth/invalid-email') {
+      if (
+        code === 'auth/too-many-requests' ||
+        code === 'auth/network-request-failed' ||
+        code === 'auth/invalid-email'
+      ) {
         setLoginError(mapAdminAuthError(error, authErrCopy));
       } else {
         setLoginError(authErrCopy.genericResetFailed);
@@ -541,6 +584,7 @@ export default function AdminPage() {
     setMfaChallenge(null);
     setPendingGoogleLink(null);
     setLoginError(null);
+    setHasUnsavedChanges(false);
     setAccessState('signed-out');
     try {
       await signOutAdmin();
@@ -553,42 +597,63 @@ export default function AdminPage() {
     }
   };
 
-  const handleOpenOrder = (orderId: string) => {
+  const handleNavigateTab = useCallback((tab: AdminTabId, options?: AdminNavOptions) => {
+    setHasUnsavedChanges(false);
+    setActiveTab(tab);
+    if (tab !== 'orders') setSelectedOrderId(null);
+    if (tab !== 'messages') setSelectedMessageId(null);
+    if (tab !== 'products') setEditProductId(null);
+    if (tab === 'site-settings' && options?.section) {
+      setSettingsFocusSection(options.section);
+    }
+    if (options?.openCreate && (tab === 'products' || tab === 'coupons' || tab === 'blog')) {
+      setOpenCreateTab(tab);
+    }
+  }, []);
+
+  const handleOpenOrder = useCallback((orderId: string) => {
+    setHasUnsavedChanges(false);
     setSelectedOrderId(orderId);
     setActiveTab('orders');
-  };
+  }, []);
 
-  const handleOpenFollowUpOrders = () => {
+  const handleOpenFollowUpOrders = useCallback(() => {
+    setHasUnsavedChanges(false);
     setSelectedOrderId(null);
     setOrdersExternalFilter('follow-up');
     setActiveTab('orders');
-  };
+  }, []);
 
-  const handleOpenProduct = (productId: string) => {
-    setEditProductId(productId);
-    setActiveTab('products');
-  };
-
-  const handleOpenMessage = (messageId: string) => {
+  const handleOpenMessage = useCallback((messageId: string) => {
+    setHasUnsavedChanges(false);
     setSelectedMessageId(messageId);
     setActiveTab('messages');
-  };
+  }, []);
 
   const handleSelectNotification = (item: AdminNotificationItem) => {
     if (item.orderId) {
       handleOpenOrder(item.orderId);
       return;
     }
+    if (item.kind === 'low-license') {
+      handleNavigateTab('licenses');
+      return;
+    }
     if (item.productId) {
-      handleOpenProduct(item.productId);
+      setEditProductId(item.productId);
+      setActiveTab('products');
       return;
     }
     if (item.messageId) {
       handleOpenMessage(item.messageId);
       return;
     }
-    setActiveTab(item.targetTab);
+    handleNavigateTab(item.targetTab);
   };
+
+  const handlePayVerifySaved = useCallback((next: PayVerifySettings) => {
+    setPayverifySettings(next);
+  }, []);
 
   if (accessState === 'checking') {
     return (
@@ -702,18 +767,16 @@ export default function AdminPage() {
     <>
       <AdminLayout
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== 'orders') setSelectedOrderId(null);
-          if (tab !== 'messages') setSelectedMessageId(null);
-          if (tab !== 'products') setEditProductId(null);
-        }}
+        onSelectTab={(tab) => handleNavigateTab(tab)}
         userEmail={user?.email || ''}
         onLogout={() => void handleLogout()}
         pendingOrdersCount={pendingOrdersCount}
         pendingReviewsCount={pendingReviewsCount}
         pendingQuestionsCount={pendingQuestionsCount}
         unreadMessagesCount={unreadMessagesCount}
+        lowLicenseCount={lowStockProducts.length}
+        hasUnsavedChanges={hasUnsavedChanges}
+        onDiscardUnsaved={() => setHasUnsavedChanges(false)}
         notifications={notifications}
         onSelectNotification={handleSelectNotification}
       >
@@ -724,13 +787,18 @@ export default function AdminPage() {
             products={products}
             projects={projects}
             reviews={reviews}
+            coupons={coupons}
+            posts={posts}
+            settings={settings}
+            payverify={payverifySettings}
+            alertSettings={alertSettings}
             agingOrders={agingOrders}
             lowStockProducts={lowStockProducts}
             followUpCount={followUpCount}
-            onNavigateTab={(tab) => setActiveTab(tab)}
+            pendingQuestionsCount={pendingQuestionsCount}
+            onNavigate={handleNavigateTab}
             onOpenOrder={handleOpenOrder}
             onOpenFollowUpOrders={handleOpenFollowUpOrders}
-            onOpenProduct={handleOpenProduct}
             onOpenMessage={handleOpenMessage}
           />
         )}
@@ -738,6 +806,7 @@ export default function AdminPage() {
         {activeTab === 'orders' && (
           <AdminOrders
             orders={orders}
+            products={products}
             selectedOrderId={selectedOrderId}
             alertSettings={alertSettings}
             externalFilter={ordersExternalFilter}
@@ -751,26 +820,65 @@ export default function AdminPage() {
           <AdminProducts
             products={products}
             mediaItems={mediaItems}
+            licenseStockMap={licenseStockMap}
             initialEditProductId={editProductId}
+            initialOpenCreate={openCreateTab === 'products'}
             onConsumeInitialEdit={() => setEditProductId(null)}
+            onConsumeInitialCreate={() => setOpenCreateTab(null)}
+            onOpenLicenses={() => handleNavigateTab('licenses')}
+            onDirtyChange={setHasUnsavedChanges}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'licenses' && (
+          <AdminLicensesDelivery
+            products={products}
+            orders={orders}
+            licenseStockMap={licenseStockMap}
+            alertSettings={alertSettings}
+            onOpenOrder={handleOpenOrder}
             onToast={showToast}
           />
         )}
 
         {activeTab === 'customers' && (
-          <AdminCustomers orders={orders} onOpenOrder={handleOpenOrder} />
+          <AdminCustomers
+            orders={orders}
+            messages={messages}
+            customerNotes={customerNotes}
+            onOpenOrder={handleOpenOrder}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'coupons' && (
-          <AdminCoupons coupons={coupons} onToast={showToast} />
+          <AdminCoupons
+            coupons={coupons}
+            orders={orders}
+            products={products}
+            initialOpenCreate={openCreateTab === 'coupons'}
+            onConsumeInitialCreate={() => setOpenCreateTab(null)}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'analytics' && (
-          <AdminAnalytics orders={orders} googleAnalyticsId={settings.googleAnalyticsId} />
+          <AdminAnalytics
+            orders={orders}
+            googleAnalyticsId={settings.googleAnalyticsId}
+            onOpenGaSettings={() => handleNavigateTab('site-settings', { section: 'analytics' })}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'projects' && (
-          <AdminProjects projects={projects} mediaItems={mediaItems} onToast={showToast} />
+          <AdminProjects
+            projects={projects}
+            mediaItems={mediaItems}
+            onDirtyChange={setHasUnsavedChanges}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'blog' && (
@@ -778,6 +886,13 @@ export default function AdminPage() {
             posts={posts}
             projects={projects}
             mediaItems={mediaItems}
+            showBlogInNav={Boolean(settings.showBlogInNav)}
+            initialOpenCreate={openCreateTab === 'blog'}
+            onConsumeInitialCreate={() => setOpenCreateTab(null)}
+            onOpenBlogNavSetting={() =>
+              handleNavigateTab('site-settings', { section: 'blog-nav' })
+            }
+            onDirtyChange={setHasUnsavedChanges}
             onToast={showToast}
           />
         )}
@@ -787,12 +902,17 @@ export default function AdminPage() {
         )}
 
         {activeTab === 'media' && (
-          <AdminMediaLibrary mediaItems={mediaItems} onToast={showToast} />
+          <AdminMediaLibrary
+            mediaItems={mediaItems}
+            products={products}
+            projects={projects}
+            posts={posts}
+            settings={settings}
+            onToast={showToast}
+          />
         )}
 
-        {activeTab === 'reviews' && (
-          <AdminReviews reviews={reviews} onToast={showToast} />
-        )}
+        {activeTab === 'reviews' && <AdminReviews reviews={reviews} onToast={showToast} />}
 
         {activeTab === 'messages' && (
           <AdminMessages
@@ -804,7 +924,11 @@ export default function AdminPage() {
         )}
 
         {activeTab === 'alerts' && (
-          <AdminAlerts alertSettings={alertSettings} onToast={showToast} />
+          <AdminAlerts
+            alertSettings={alertSettings}
+            onDirtyChange={setHasUnsavedChanges}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'site-settings' && (
@@ -813,14 +937,24 @@ export default function AdminPage() {
             securityRevision={securityRevision}
             onSecurityUpdated={handleSecurityUpdated}
             mediaItems={mediaItems}
+            focusSection={settingsFocusSection}
+            onConsumeFocusSection={() => setSettingsFocusSection(null)}
+            onDirtyChange={setHasUnsavedChanges}
             onToast={showToast}
           />
         )}
 
-        {activeTab === 'payverify-settings' && <AdminPayVerifySettings onToast={showToast} />}
+        {activeTab === 'payverify-settings' && (
+          <AdminPayVerifySettings
+            orders={orders}
+            onPayVerifySaved={handlePayVerifySaved}
+            onDirtyChange={setHasUnsavedChanges}
+            onToast={showToast}
+          />
+        )}
       </AdminLayout>
 
-      <AdminToast message={toastMessage} />
+      <AdminToast toast={toastState} onDismiss={() => setToastState(null)} />
     </>
   );
 }

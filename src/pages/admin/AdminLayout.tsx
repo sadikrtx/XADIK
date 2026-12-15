@@ -27,7 +27,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { Link } from 'react-router-dom';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import type { AdminNotificationItem } from '../../types/adminGrowth';
-import type { AdminTabId } from './adminUi';
+import { ConfirmDialog, type AdminTabId } from './adminUi';
 
 interface AdminNavItem {
   id: AdminTabId;
@@ -47,6 +47,9 @@ interface AdminLayoutProps {
   pendingReviewsCount: number;
   pendingQuestionsCount: number;
   unreadMessagesCount: number;
+  lowLicenseCount?: number;
+  hasUnsavedChanges?: boolean;
+  onDiscardUnsaved?: () => void;
   notifications: AdminNotificationItem[];
   onSelectNotification: (item: AdminNotificationItem) => void;
   children: ReactNode;
@@ -173,7 +176,7 @@ function NotificationBell({
               <p className="text-[13px] text-[#9AA7B0]">এখন কোনো নতুন অ্যালার্ট নেই।</p>
             </div>
           ) : (
-            <div className="max-h-[340px] divide-y divide-white/[0.06] overflow-y-auto">
+            <div className="admin-no-scrollbar max-h-[340px] divide-y divide-white/[0.06] overflow-y-auto">
               {notifications.map((item) => (
                 <button
                   key={item.id}
@@ -212,12 +215,37 @@ export function AdminLayout({
   pendingReviewsCount,
   pendingQuestionsCount,
   unreadMessagesCount,
+  lowLicenseCount = 0,
+  hasUnsavedChanges = false,
+  onDiscardUnsaved,
   notifications,
   onSelectNotification,
   children,
 }: AdminLayoutProps) {
   const prefersReducedMotion = useReducedMotion();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pendingTabSwitch, setPendingTabSwitch] = useState<AdminTabId | null>(null);
+
+  // Activate global scrollbar hiding on html/body while Admin is mounted
+  useEffect(() => {
+    document.documentElement.classList.add('admin-active');
+    document.body.classList.add('admin-active');
+    return () => {
+      document.documentElement.classList.remove('admin-active');
+      document.body.classList.remove('admin-active');
+    };
+  }, []);
+
+  // Warn browser tab unload when unsaved changes exist
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const navItems: AdminNavItem[] = [
     { id: 'dashboard', label: 'ড্যাশবোর্ড', shortLabel: 'হোম', icon: LayoutDashboard, group: 'main' },
@@ -230,6 +258,14 @@ export function AdminLayout({
       group: 'main',
     },
     { id: 'products', label: 'প্রোডাক্ট', shortLabel: 'প্রোডাক্ট', icon: Package, group: 'main' },
+    {
+      id: 'licenses',
+      label: 'লাইসেন্স ও ডেলিভারি',
+      shortLabel: 'লাইসেন্স',
+      icon: KeyRound,
+      badge: lowLicenseCount,
+      group: 'main',
+    },
     { id: 'customers', label: 'কাস্টমার', shortLabel: 'কাস্টমার', icon: Users, group: 'main' },
     { id: 'coupons', label: 'কুপন', shortLabel: 'কুপন', icon: Ticket, group: 'main' },
     {
@@ -299,10 +335,12 @@ export function AdminLayout({
   const emailInitial = (userEmail.trim().charAt(0) || 'A').toUpperCase();
   const groups: Array<'main' | 'content' | 'system'> = ['main', 'content', 'system'];
 
-  // Bottom bar primary 4 tabs + "আরও" trigger
   const mobileQuickTabs: AdminTabId[] = ['dashboard', 'orders', 'products', 'messages'];
   const drawerHasNotification =
-    pendingReviewsCount > 0 || pendingQuestionsCount > 0 || notifications.length > 0;
+    pendingReviewsCount > 0 ||
+    pendingQuestionsCount > 0 ||
+    lowLicenseCount > 0 ||
+    notifications.length > 0;
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -318,15 +356,24 @@ export function AdminLayout({
     };
   }, [drawerOpen]);
 
-  const handleSelect = (tab: AdminTabId) => {
+  const requestTabChange = (tab: AdminTabId) => {
+    if (tab === activeTab) {
+      setDrawerOpen(false);
+      return;
+    }
+    if (hasUnsavedChanges) {
+      setDrawerOpen(false);
+      setPendingTabSwitch(tab);
+      return;
+    }
     onSelectTab(tab);
     setDrawerOpen(false);
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-[#0B0F14] text-[#F4F1EA]">
+    <div className="admin-shell min-h-screen w-full overflow-x-clip bg-[#0B0F14] text-[#F4F1EA]">
       {/* Mobile Compact 56px Top Bar (< 900px) */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0D1218]/92 px-3.5 backdrop-blur-md min-[900px]:hidden">
+      <header className="admin-print-hidden sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0D1218]/92 px-3.5 backdrop-blur-md min-[900px]:hidden">
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -346,12 +393,12 @@ export function AdminLayout({
           <NotificationBell
             notifications={notifications}
             onSelectNotification={onSelectNotification}
-            onOpenAlertSettings={() => handleSelect('alerts')}
+            onOpenAlertSettings={() => requestTabChange('alerts')}
             compact
           />
           <Link
             to="/"
-            aria-label="লাইভ ওয়েবসাইট দেখুন"
+            aria-label="লাইভ ওয়েবসাইট দেখুন"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -360,10 +407,10 @@ export function AdminLayout({
       </header>
 
       {/* Mobile Horizontally Scrollable All-Tabs Strip (< 900px) */}
-      <div className="sticky top-14 z-30 border-b border-white/[0.06] bg-[#0B0F14]/94 px-3 py-2 backdrop-blur-md min-[900px]:hidden">
+      <div className="admin-print-hidden sticky top-14 z-30 border-b border-white/[0.06] bg-[#0B0F14]/94 px-3 py-2 backdrop-blur-md min-[900px]:hidden">
         <nav
           aria-label="অ্যাডমিন ট্যাব সারি"
-          className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="admin-no-scrollbar flex items-center gap-1.5 overflow-x-auto"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -372,8 +419,8 @@ export function AdminLayout({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                onClick={() => requestTabChange(item.id)}
+                className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
                   active
                     ? 'bg-gradient-accent text-[#0B0F14]'
                     : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F4F1EA]'
@@ -401,7 +448,7 @@ export function AdminLayout({
       {/* Mobile Slide-Over Navigation Drawer */}
       <AnimatePresence>
         {drawerOpen && (
-          <div className="fixed inset-0 z-[70] min-[900px]:hidden">
+          <div className="admin-print-hidden fixed inset-0 z-[70] min-[900px]:hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -424,7 +471,7 @@ export function AdminLayout({
               <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-4">
                 <div>
                   <BrandWordmark variant="footer" />
-                  <p className="mt-1 text-[11px] font-medium text-[#2DD4BF]">অ্যাডমিন ওয়ার্কস্পেস</p>
+                  <p className="mt-1 text-[11px] font-medium text-[#2DD4BF]">অ্যাডমিন ওয়ার্কস্পেস</p>
                 </div>
                 <button
                   type="button"
@@ -436,13 +483,16 @@ export function AdminLayout({
                 </button>
               </div>
 
-              <nav aria-label="মোবাইল অ্যাডমিন মেনু" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+              <nav
+                aria-label="মোবাইল অ্যাডমিন মেনু"
+                className="admin-no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-3.5"
+              >
                 {groups.map((group) => (
                   <div key={group}>
                     <p className="px-3 text-[11px] font-semibold tracking-wider text-[#9AA7B0]/70 uppercase">
                       {GROUP_LABELS[group]}
                     </p>
-                    <div className="mt-1.5 space-y-1">
+                    <div className="mt-1 space-y-0.5">
                       {navItems
                         .filter((item) => item.group === group)
                         .map((item) => {
@@ -452,8 +502,8 @@ export function AdminLayout({
                             <button
                               key={item.id}
                               type="button"
-                              onClick={() => handleSelect(item.id)}
-                              className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] px-3 py-2.5 text-left text-[14px] font-semibold transition-colors ${
+                              onClick={() => requestTabChange(item.id)}
+                              className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-[14px] font-semibold transition-colors ${
                                 active
                                   ? 'border border-[#2DD4BF]/25 bg-[#2DD4BF]/12 text-[#2DD4BF]'
                                   : 'border border-transparent text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#F4F1EA]'
@@ -482,8 +532,8 @@ export function AdminLayout({
                 ))}
               </nav>
 
-              <div className="space-y-2.5 border-t border-white/[0.06] p-4">
-                <div className="flex items-center gap-2.5 rounded-[12px] border border-white/[0.06] bg-[#12181F] px-3 py-2.5">
+              <div className="space-y-2.5 border-t border-white/[0.06] p-3.5">
+                <div className="flex items-center gap-2.5 rounded-[12px] border border-white/[0.06] bg-[#12181F] px-3 py-2">
                   <span className="font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/15 text-[13px] font-bold text-[#2DD4BF]">
                     {emailInitial}
                   </span>
@@ -496,7 +546,7 @@ export function AdminLayout({
                   <Link
                     to="/"
                     onClick={() => setDrawerOpen(false)}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>সাইট</span>
@@ -504,7 +554,7 @@ export function AdminLayout({
                   <button
                     type="button"
                     onClick={onLogout}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[#F87171]/25 bg-[#F87171]/10 px-3 text-[13px] font-semibold text-[#F87171] hover:bg-[#F87171]/20"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[#F87171]/25 bg-[#F87171]/10 px-3 text-[13px] font-semibold text-[#F87171] hover:bg-[#F87171]/20"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>লগআউট</span>
@@ -517,20 +567,25 @@ export function AdminLayout({
       </AnimatePresence>
 
       <div className="flex min-h-screen">
-        {/* Desktop 260px Executive Left Sidebar (>= 900px) */}
-        <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 flex-col border-r border-white/[0.06] bg-[#0D1218] min-[900px]:flex">
-          <div className="flex h-[68px] items-center justify-between border-b border-white/[0.06] px-5">
+        {/* Desktop 248px Compact Executive Left Sidebar (>= 900px) — Scrollbar Hidden */}
+        <aside className="admin-print-hidden sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-white/[0.06] bg-[#0D1218] min-[900px]:flex">
+          <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
             <BrandWordmark variant="footer" />
-            <span className="text-[11px] font-semibold text-[#2DD4BF]">Admin</span>
+            <span className="rounded-full border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 px-2 py-0.5 text-[10px] font-bold text-[#2DD4BF]">
+              Admin
+            </span>
           </div>
 
-          <nav aria-label="অ্যাডমিন সাইডবার" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+          <nav
+            aria-label="অ্যাডমিন সাইডবার"
+            className="admin-no-scrollbar flex-1 space-y-3 overflow-y-auto px-2.5 py-3"
+          >
             {groups.map((group) => (
               <div key={group}>
-                <p className="px-3 text-[11px] font-semibold tracking-wider text-[#9AA7B0]/65 uppercase">
+                <p className="px-2.5 text-[10px] font-semibold tracking-wider text-[#9AA7B0]/60 uppercase">
                   {GROUP_LABELS[group]}
                 </p>
-                <div className="mt-1.5 space-y-1">
+                <div className="mt-1 space-y-0.5">
                   {navItems
                     .filter((item) => item.group === group)
                     .map((item) => {
@@ -540,20 +595,20 @@ export function AdminLayout({
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => onSelectTab(item.id)}
-                          className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-[14px] font-semibold transition-colors ${
+                          onClick={() => requestTabChange(item.id)}
+                          className={`flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-[6px] text-left text-[13px] font-semibold transition-colors ${
                             active
                               ? 'border border-[#2DD4BF]/25 bg-[#2DD4BF]/12 text-[#2DD4BF] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
                               : 'border border-transparent text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#F4F1EA]'
                           }`}
                         >
-                          <span className="flex items-center gap-3">
-                            <Icon className="h-[18px] w-[18px] shrink-0" />
-                            <span>{item.label}</span>
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Icon className="h-[15px] w-[15px] shrink-0" />
+                            <span className="truncate">{item.label}</span>
                           </span>
                           {item.badge && item.badge > 0 ? (
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                              className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
                                 active
                                   ? 'bg-[#2DD4BF] text-[#0B0F14]'
                                   : 'bg-[#E9A426]/18 text-[#E9A426]'
@@ -570,66 +625,73 @@ export function AdminLayout({
             ))}
           </nav>
 
-          {/* Sidebar Footer: Account & Logout */}
-          <div className="border-t border-white/[0.06] p-4">
-            <div className="flex items-center gap-2.5 rounded-[12px] border border-white/[0.06] bg-[#12181F] px-3 py-2.5">
-              <span className="font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/15 text-[13px] font-bold text-[#2DD4BF]">
-                {emailInitial}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold text-[#F4F1EA]">ওনার অ্যাকাউন্ট</p>
-                <p className="truncate text-[11px] text-[#9AA7B0]" title={userEmail}>
-                  {userEmail}
-                </p>
+          {/* Compact Pinned Footer: Owner & Logout */}
+          <div className="shrink-0 border-t border-white/[0.06] p-3">
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.06] bg-[#12181F] px-2.5 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-display inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/15 text-[12px] font-bold text-[#2DD4BF]">
+                  {emailInitial}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold leading-tight text-[#F4F1EA]">ওনার</p>
+                  <p className="truncate text-[10px] text-[#9AA7B0]" title={userEmail}>
+                    {userEmail}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                title="লগআউট"
+                aria-label="লগআউট"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[9px] border border-white/[0.08] text-[#9AA7B0] transition-colors hover:border-[#F87171]/40 hover:bg-[#F87171]/10 hover:text-[#F87171]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              className="mt-2.5 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-white/[0.08] bg-transparent px-3 py-2 text-[13px] font-semibold text-[#9AA7B0] transition-colors hover:border-[#F87171]/40 hover:bg-[#F87171]/10 hover:text-[#F87171]"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>লগআউট</span>
-            </button>
           </div>
         </aside>
 
         {/* Right Column: Desktop Top Workspace Bar + Main Viewport */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Desktop Sticky Workspace Bar (>= 900px) */}
-          <header className="sticky top-0 z-30 hidden h-[68px] items-center justify-between gap-4 border-b border-white/[0.06] bg-[#0B0F14]/88 px-8 backdrop-blur-md min-[900px]:flex">
+          <header className="admin-print-hidden sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-white/[0.06] bg-[#0B0F14]/88 px-8 backdrop-blur-md min-[900px]:flex">
             <div className="flex items-center gap-2 text-[13px] text-[#9AA7B0]">
               <button
                 type="button"
-                onClick={() => onSelectTab('dashboard')}
+                onClick={() => requestTabChange('dashboard')}
                 className="cursor-pointer font-medium transition-colors hover:text-[#F4F1EA]"
               >
                 অ্যাডমিন
               </button>
               <ChevronRight className="h-3.5 w-3.5 text-white/25" aria-hidden="true" />
               <span className="font-display font-semibold text-[#F4F1EA]">{activeNav.label}</span>
+              {hasUnsavedChanges && (
+                <span className="ml-2 rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2 py-0.5 text-[11px] font-semibold text-[#E9A426]">
+                  অসংরক্ষিত
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2.5">
               <NotificationBell
                 notifications={notifications}
                 onSelectNotification={onSelectNotification}
-                onOpenAlertSettings={() => onSelectTab('alerts')}
+                onOpenAlertSettings={() => requestTabChange('alerts')}
               />
               <Link
                 to="/"
                 className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3.5 py-1.5 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
               >
-                <span>ওয়েবসাইট দেখুন</span>
+                <span>ওয়েবসাইট দেখুন</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </header>
 
           {/* Main Content Area */}
-          <main className="min-w-0 flex-1 px-4 pt-5 pb-24 min-[900px]:px-8 min-[900px]:py-7">
-            <div className="mx-auto w-full max-w-[1100px]">{children}</div>
+          <main className="min-w-0 flex-1 px-4 pt-5 pb-24 min-[900px]:px-8 min-[900px]:py-6">
+            <div className="mx-auto w-full max-w-[1120px]">{children}</div>
           </main>
         </div>
       </div>
@@ -637,7 +699,7 @@ export function AdminLayout({
       {/* Mobile Thumb-Zone Bottom Tab Bar (< 900px) */}
       <nav
         aria-label="মোবাইল কুইক মেনু"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-[64px] grid-cols-5 items-center border-t border-white/[0.08] bg-[#0D1218]/95 px-1 backdrop-blur-md min-[900px]:hidden"
+        className="admin-print-hidden fixed inset-x-0 bottom-0 z-40 grid h-[64px] grid-cols-5 items-center border-t border-white/[0.08] bg-[#0D1218]/95 px-1 backdrop-blur-md min-[900px]:hidden"
       >
         {mobileQuickTabs.map((tabId) => {
           const item = navItems.find((n) => n.id === tabId)!;
@@ -647,7 +709,7 @@ export function AdminLayout({
             <button
               key={item.id}
               type="button"
-              onClick={() => handleSelect(item.id)}
+              onClick={() => requestTabChange(item.id)}
               className={`relative flex h-full cursor-pointer flex-col items-center justify-center gap-1 transition-colors ${
                 active ? 'text-[#2DD4BF]' : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
               }`}
@@ -675,7 +737,9 @@ export function AdminLayout({
           type="button"
           onClick={() => setDrawerOpen(true)}
           className={`relative flex h-full cursor-pointer flex-col items-center justify-center gap-1 transition-colors ${
-            !mobileQuickTabs.includes(activeTab) ? 'text-[#2DD4BF]' : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
+            !mobileQuickTabs.includes(activeTab)
+              ? 'text-[#2DD4BF]'
+              : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
           }`}
         >
           <span className="relative">
@@ -687,6 +751,23 @@ export function AdminLayout({
           <span className="text-[10px] font-semibold leading-none">আরও</span>
         </button>
       </nav>
+
+      {/* Unsaved-changes guard when switching tabs */}
+      <ConfirmDialog
+        open={pendingTabSwitch !== null}
+        title="অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+        description="এই পেজে কিছু পরিবর্তন এখনো সংরক্ষণ করা হয়নি। অন্য ট্যাবে গেলে সেগুলো হারিয়ে যাবে।"
+        confirmLabel="পরিবর্তন বাদ দিয়ে যান"
+        cancelLabel="থাকুন"
+        danger
+        onCancel={() => setPendingTabSwitch(null)}
+        onConfirm={() => {
+          const target = pendingTabSwitch;
+          setPendingTabSwitch(null);
+          onDiscardUnsaved?.();
+          if (target) onSelectTab(target);
+        }}
+      />
     </div>
   );
 }

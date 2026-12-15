@@ -109,7 +109,7 @@ export function ProjectMedia({
 
   return (
     <div
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#070B0F] ${
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#070B0F] [container-type:inline-size] ${
         zoomOnHover
           ? 'transition-transform duration-350 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105'
           : ''
@@ -147,10 +147,10 @@ export function ProjectMedia({
             'linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, 0.35) 100%)',
         }}
       />
-      {/* Large metallic gradient initials matching the glossy XADIK X style */}
+      {/* Container-responsive metallic initials that never clip at any thumbnail size */}
       <span
         aria-hidden="true"
-        className="font-display brand-x-glossy relative z-10 select-none text-[52px] font-extrabold leading-none tracking-[-0.03em] sm:text-[60px]"
+        className="font-display brand-x-glossy relative z-10 select-none text-[clamp(13px,34cqw,56px)] font-extrabold leading-none tracking-[-0.03em]"
       >
         {monogram}
       </span>

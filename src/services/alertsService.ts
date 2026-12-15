@@ -73,6 +73,9 @@ export async function saveAlertSettings(input: AlertSettings): Promise<AlertSett
     lowLicenseKeys: Boolean(input.lowLicenseKeys),
     lowKeyThreshold: Math.max(0, Math.min(1000, Math.floor(Number(input.lowKeyThreshold) || 3))),
     webhookUrl: (safeWebhook ?? '').slice(0, 500),
+    emailAlertEnabled: Boolean(input.emailAlertEnabled),
+    alertEmail: (input.alertEmail ?? '').trim().slice(0, 160),
+    dailySummaryEnabled: Boolean(input.dailySummaryEnabled),
   };
 
   try {
@@ -105,5 +108,49 @@ export async function fireAlertWebhook(
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export interface WebhookTestResult {
+  ok: boolean;
+  status: number;
+  latencyMs: number;
+  error?: string;
+}
+
+export async function testAlertWebhook(webhookUrl: string): Promise<WebhookTestResult> {
+  const safeUrl = sanitizeExternalUrl(webhookUrl.trim());
+  if (!safeUrl) {
+    return { ok: false, status: 0, latencyMs: 0, error: 'সঠিক https:// URL দিন' };
+  }
+  const started = performance.now();
+  try {
+    const res = await fetch(safeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'test_alert',
+        orderId: 'XD-000000',
+        productName: 'XADIK Admin Test',
+        amount: 0,
+        buyerPhone: '01800000000',
+        timestamp: new Date().toISOString(),
+      }),
+    });
+    const latencyMs = Math.round(performance.now() - started);
+    return {
+      ok: res.ok,
+      status: res.status,
+      latencyMs,
+      ...(res.ok ? {} : { error: `HTTP ${res.status}` }),
+    };
+  } catch (err) {
+    const latencyMs = Math.round(performance.now() - started);
+    return {
+      ok: false,
+      status: 0,
+      latencyMs,
+      error: err instanceof Error ? err.message : 'নেটওয়ার্ক বা CORS ত্রুটি',
+    };
   }
 }

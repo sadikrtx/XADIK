@@ -32,6 +32,7 @@ export interface PortfolioProject {
   role?: string;
   metrics?: ProjectMetric[];
   category?: string;
+  featured?: boolean;
   sortOrder: number;
   active: boolean;
 }
@@ -309,6 +310,7 @@ export function normalizeProject(raw: unknown, fallbackId: string): PortfolioPro
     ...(role ? { role } : {}),
     ...(metrics.length > 0 ? { metrics } : {}),
     ...(category ? { category } : {}),
+    ...(typeof data.featured === 'boolean' ? { featured: data.featured } : {}),
     sortOrder,
     active: typeof data.active === 'boolean' ? data.active : true,
   };
@@ -335,14 +337,50 @@ export function inferProjectCategory(project: PortfolioProject): string {
 }
 
 /**
- * Generates clean 1–2 character monogram from project name (e.g. "PayVerify BD" -> "PB", "Rannaghar" -> "R").
+ * Generates clean, collision-resistant 2-character monograms from a product or project name:
+ * e.g. "PayVerify BD" -> "PV", "KenaX BD Customized..." -> "KX", "ChatGPT Subscription" -> "CG",
+ * "Claude Subscription" -> "CL", "CapCut Subscription" -> "CC", "Gemini Subscription" -> "GE",
+ * "Muse AI Subscription" -> "MA", "Shromik Sathi" -> "SS", "Rannaghar" -> "RA".
  */
+const MONOGRAM_FILLER_WORDS = new Set([
+  'subscription',
+  'plan',
+  'pro',
+  'plus',
+  'bd',
+  'customized',
+  'e-commerce',
+  'ecommerce',
+  'website',
+  'app',
+  'the',
+  'for',
+  'of',
+]);
+
 export function getProjectMonogram(name: string): string {
   const words = name
     .trim()
     .split(/\s+/)
+    .map((w) => w.replace(/[^a-zA-Z0-9\u0980-\u09FF]/g, ''))
     .filter((w) => w.length > 0);
-  if (words.length === 0) return 'P';
-  if (words.length === 1) return words[0].charAt(0).toUpperCase();
-  return `${words[0].charAt(0)}${words[1].charAt(0)}`.toUpperCase();
+  if (words.length === 0) return 'XD';
+
+  const coreWords = words.filter((w) => !MONOGRAM_FILLER_WORDS.has(w.toLowerCase()));
+  const target = coreWords.length > 0 ? coreWords : words;
+
+  if (target.length === 1) {
+    const word = target[0];
+    // Extract internal camelCase/PascalCase uppercase letters (e.g. PayVerify -> PV, KenaX -> KX, ChatGPT -> CG, CapCut -> CC, GarmeX -> GX)
+    const upperMatches = word.match(/[A-Z]/g);
+    if (upperMatches && upperMatches.length >= 2 && word !== word.toUpperCase()) {
+      return `${upperMatches[0]}${upperMatches[1]}`;
+    }
+    if (word.length >= 2) {
+      return word.slice(0, 2).toUpperCase();
+    }
+    return word.toUpperCase();
+  }
+
+  return `${target[0].charAt(0)}${target[1].charAt(0)}`.toUpperCase();
 }

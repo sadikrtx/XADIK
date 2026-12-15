@@ -8,6 +8,8 @@ export interface Review {
   rating: number;
   text: string;
   status: ReviewStatus;
+  featured?: boolean;
+  reply?: string;
   createdAt: Date | null;
 }
 
@@ -52,6 +54,10 @@ export function normalizeReview(id: string, raw: unknown): Review | null {
     rating,
     text: text.slice(0, 1000),
     status,
+    ...(typeof data.featured === 'boolean' ? { featured: data.featured } : {}),
+    ...(typeof data.reply === 'string' && data.reply.trim()
+      ? { reply: data.reply.trim().slice(0, 1000) }
+      : {}),
     createdAt: toDate(data.createdAt),
   };
 }

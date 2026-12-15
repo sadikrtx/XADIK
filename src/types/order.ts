@@ -1,7 +1,7 @@
 import type { DeliveryType } from './product';
 import type { Language } from './settings';
 
-export type OrderStatus = 'pending' | 'paid' | 'delivered' | 'failed';
+export type OrderStatus = 'pending' | 'paid' | 'delivered' | 'failed' | 'refunded';
 export type PaymentMethod = 'bkash' | 'nagad' | 'rocket' | 'upay';
 
 export interface PaymentMethodMeta {
@@ -50,9 +50,11 @@ export interface Order {
   trxId: string;
   sender: string;
   deliveryInfo: string;
+  manualOrder?: boolean;
   createdAt: Date | null;
   paidAt: Date | null;
   deliveredAt: Date | null;
+  refundedAt?: Date | null;
 }
 
 export interface PayVerifySession {
@@ -96,7 +98,8 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
     statusRaw === 'pending' ||
     statusRaw === 'paid' ||
     statusRaw === 'delivered' ||
-    statusRaw === 'failed'
+    statusRaw === 'failed' ||
+    statusRaw === 'refunded'
       ? statusRaw
       : 'pending';
 
@@ -152,8 +155,10 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
     trxId: typeof data.trxId === 'string' ? data.trxId : '',
     sender: typeof data.sender === 'string' ? data.sender : '',
     deliveryInfo: typeof data.deliveryInfo === 'string' ? data.deliveryInfo : '',
+    ...(typeof data.manualOrder === 'boolean' ? { manualOrder: data.manualOrder } : {}),
     createdAt: toDate(data.createdAt),
     paidAt: toDate(data.paidAt),
     deliveredAt: toDate(data.deliveredAt),
+    refundedAt: toDate(data.refundedAt),
   };
 }

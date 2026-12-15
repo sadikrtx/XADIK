@@ -167,7 +167,10 @@ service cloud.firestore {
           'showBlogInNav',
           'refundPolicyBn',
           'refundPolicyEn',
-          'servicePackages'
+          'servicePackages',
+          'faviconUrl',
+          'ogImageUrl',
+          'maintenanceMode'
         ])
         && (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60))
         && (!('siteLogoUrl' in data) || (data.siteLogoUrl is string && data.siteLogoUrl.size() <= 1000))
@@ -188,7 +191,10 @@ service cloud.firestore {
         && (!('showBlogInNav' in data) || data.showBlogInNav is bool)
         && (!('refundPolicyBn' in data) || (data.refundPolicyBn is string && data.refundPolicyBn.size() <= 8000))
         && (!('refundPolicyEn' in data) || (data.refundPolicyEn is string && data.refundPolicyEn.size() <= 8000))
-        && (!('servicePackages' in data) || isValidServicePackagesList(data.servicePackages));
+        && (!('servicePackages' in data) || isValidServicePackagesList(data.servicePackages))
+        && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 1000))
+        && (!('ogImageUrl' in data) || (data.ogImageUrl is string && data.ogImageUrl.size() <= 1000))
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool);
     }
 
     // Caller must already validate isValidSiteSettings(data).
@@ -334,6 +340,7 @@ service cloud.firestore {
           'role',
           'metrics',
           'category',
+          'featured',
           'sortOrder',
           'active'
         ])
@@ -363,6 +370,7 @@ service cloud.firestore {
         && (!('role' in data) || (data.role is string && data.role.size() <= 120))
         && (!('metrics' in data) || isValidProjectMetricsList(data.metrics))
         && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (!('featured' in data) || data.featured is bool)
         && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool;
     }
@@ -527,9 +535,11 @@ service cloud.firestore {
           'trxId',
           'sender',
           'deliveryInfo',
+          'manualOrder',
           'createdAt',
           'paidAt',
-          'deliveredAt'
+          'deliveredAt',
+          'refundedAt'
         ])
         && isValidId(data.productId)
         && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 100
@@ -543,16 +553,18 @@ service cloud.firestore {
         && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 20))
         && isValidDeliveryType(data.deliveryType)
         && data.status is string && data.status.size() <= 20 && (
-          data.status == 'pending' || data.status == 'paid' || data.status == 'delivered' || data.status == 'failed'
+          data.status == 'pending' || data.status == 'paid' || data.status == 'delivered' || data.status == 'failed' || data.status == 'refunded'
         )
         && data.payverifySessionId is string && data.payverifySessionId.size() <= 160
         && isValidPaymentMethod(data.paymentMethod, true)
         && data.trxId is string && data.trxId.size() <= 120
         && (!('sender' in data) || (data.sender is string && data.sender.size() <= 40))
         && data.deliveryInfo is string && data.deliveryInfo.size() <= 2000
+        && (!('manualOrder' in data) || data.manualOrder is bool)
         && data.createdAt is timestamp
-        && (!('paidAt' in data) || data.paidAt is timestamp)
-        && (!('deliveredAt' in data) || data.deliveredAt is timestamp);
+        && (!('paidAt' in data) || data.paidAt == null || data.paidAt is timestamp)
+        && (!('deliveredAt' in data) || data.deliveredAt == null || data.deliveredAt is timestamp)
+        && (!('refundedAt' in data) || data.refundedAt == null || data.refundedAt is timestamp);
     }
 
     function isValidOrderCreate(data) {
@@ -610,6 +622,9 @@ service cloud.firestore {
           'active',
           'isReferral',
           'ownerOrderId',
+          'restrictedProductSlug',
+          'restrictedCategory',
+          'perCustomerLimit',
           'createdAt'
         ])
         && isValidCouponCode(data.code)
@@ -625,6 +640,9 @@ service cloud.firestore {
         && data.active is bool
         && (!('isReferral' in data) || data.isReferral is bool)
         && (!('ownerOrderId' in data) || (data.ownerOrderId is string && data.ownerOrderId.size() <= 20))
+        && (!('restrictedProductSlug' in data) || (data.restrictedProductSlug is string && data.restrictedProductSlug.size() <= 120))
+        && (!('restrictedCategory' in data) || (data.restrictedCategory is string && data.restrictedCategory.size() <= 40))
+        && (!('perCustomerLimit' in data) || (data.perCustomerLimit is int && data.perCustomerLimit >= 0 && data.perCustomerLimit <= 1000))
         && data.createdAt is timestamp;
     }
 
@@ -699,9 +717,10 @@ service cloud.firestore {
     function isValidMediaItem(data) {
       return data is map
         && data.keys().hasAll(['url', 'name', 'createdAt'])
-        && data.keys().hasOnly(['url', 'name', 'createdAt'])
+        && data.keys().hasOnly(['url', 'name', 'altText', 'createdAt'])
         && data.url is string && data.url.size() >= 8 && data.url.size() <= 1000
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('altText' in data) || (data.altText is string && data.altText.size() <= 240))
         && data.createdAt is timestamp;
     }
 
@@ -721,14 +740,20 @@ service cloud.firestore {
           'agingHours',
           'lowLicenseKeys',
           'lowKeyThreshold',
-          'webhookUrl'
+          'webhookUrl',
+          'emailAlertEnabled',
+          'alertEmail',
+          'dailySummaryEnabled'
         ])
         && data.newOrder is bool
         && data.processingAging is bool
         && (data.agingHours is int || data.agingHours is float) && data.agingHours >= 1 && data.agingHours <= 720
         && data.lowLicenseKeys is bool
         && (data.lowKeyThreshold is int || data.lowKeyThreshold is float) && data.lowKeyThreshold >= 0 && data.lowKeyThreshold <= 1000
-        && data.webhookUrl is string && data.webhookUrl.size() <= 500;
+        && data.webhookUrl is string && data.webhookUrl.size() <= 500
+        && (!('emailAlertEnabled' in data) || data.emailAlertEnabled is bool)
+        && (!('alertEmail' in data) || (data.alertEmail is string && data.alertEmail.size() <= 160))
+        && (!('dailySummaryEnabled' in data) || data.dailySummaryEnabled is bool);
     }
 
     function isValidReviewCreate(data) {
@@ -747,13 +772,15 @@ service cloud.firestore {
     function isValidReviewUpdate(data) {
       return data is map
         && data.keys().hasAll(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
-        && data.keys().hasOnly(['name', 'productId', 'productName', 'rating', 'text', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'productId', 'productName', 'rating', 'text', 'status', 'featured', 'reply', 'createdAt'])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.productId is string && data.productId.size() <= 128
         && data.productName is string && data.productName.size() <= 140
         && data.rating is int && data.rating >= 1 && data.rating <= 5
         && data.text is string && data.text.size() >= 10 && data.text.size() <= 1000
         && data.status is string && (data.status == 'pending' || data.status == 'approved')
+        && (!('featured' in data) || data.featured is bool)
+        && (!('reply' in data) || (data.reply is string && data.reply.size() <= 1000))
         && data.createdAt is timestamp;
     }
 
@@ -843,6 +870,7 @@ service cloud.firestore {
           'category',
           'relatedProjectSlug',
           'seoDescription',
+          'tags',
           'published',
           'publishedAt',
           'createdAt',
@@ -859,6 +887,7 @@ service cloud.firestore {
         && data.category is string && (data.category == 'case-study' || data.category == 'guide' || data.category == 'news')
         && data.relatedProjectSlug is string && data.relatedProjectSlug.size() <= 120
         && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 300))
+        && (!('tags' in data) || isValidStringArray(data.tags, 0, 8, 40))
         && data.published is bool
         && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
         && data.createdAt is timestamp
@@ -941,7 +970,10 @@ service cloud.firestore {
               'showBlogInNav',
               'refundPolicyBn',
               'refundPolicyEn',
-              'servicePackages'
+              'servicePackages',
+              'faviconUrl',
+              'ogImageUrl',
+              'maintenanceMode'
             ])) ||
             isBackfillMissingSeedFields()
           )
@@ -977,7 +1009,10 @@ service cloud.firestore {
             'agingHours',
             'lowLicenseKeys',
             'lowKeyThreshold',
-            'webhookUrl'
+            'webhookUrl',
+            'emailAlertEnabled',
+            'alertEmail',
+            'dailySummaryEnabled'
           ])
         )
       );
@@ -1023,6 +1058,7 @@ service cloud.firestore {
           'role',
           'metrics',
           'category',
+          'featured',
           'sortOrder',
           'active'
         ]);
@@ -1094,15 +1130,23 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isValidOrderId(orderId);
       allow list: if isAdmin();
-      allow create: if isValidOrderId(orderId)
-        && isValidOrderCreate(incoming())
-        && exists(/databases/$(database)/documents/products/$(incoming().productId))
-        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.active == true
-        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price > 0
-        && isValidOrderPriceWithCoupon(
-          incoming(),
-          get(/databases/$(database)/documents/products/$(incoming().productId)).data.price
-        );
+      allow create: if isValidOrderId(orderId) && (
+        (
+          isSignedIn()
+          && isAdmin()
+          && isValidOrder(incoming())
+          && incoming().createdAt == request.time
+        ) || (
+          isValidOrderCreate(incoming())
+          && exists(/databases/$(database)/documents/products/$(incoming().productId))
+          && get(/databases/$(database)/documents/products/$(incoming().productId)).data.active == true
+          && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price > 0
+          && isValidOrderPriceWithCoupon(
+            incoming(),
+            get(/databases/$(database)/documents/products/$(incoming().productId)).data.price
+          )
+        )
+      );
       allow update: if isValidOrder(incoming())
         && isValidOrderId(orderId)
         && (
@@ -1151,7 +1195,7 @@ service cloud.firestore {
         && isValidId(reviewId)
         && isAdmin()
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'featured', 'reply']);
       allow delete: if isSignedIn() && isValidId(reviewId) && isAdmin();
     }
 
@@ -1197,7 +1241,10 @@ service cloud.firestore {
               'type',
               'minAmount',
               'maxUses',
-              'expiresAt'
+              'expiresAt',
+              'restrictedProductSlug',
+              'restrictedCategory',
+              'perCustomerLimit'
             ])
           ) ||
           (
@@ -1223,7 +1270,7 @@ service cloud.firestore {
         && isValidId(mediaId)
         && isAdmin()
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url', 'altText']);
       allow delete: if isSignedIn() && isValidId(mediaId) && isAdmin();
     }
 
@@ -1256,6 +1303,7 @@ service cloud.firestore {
           'category',
           'relatedProjectSlug',
           'seoDescription',
+          'tags',
           'published',
           'publishedAt',
           'updatedAt'
@@ -1288,6 +1336,20 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isSignedIn() && isValidId(questionId) && docId == 'contact' && isAdmin();
       }
+    }
+
+    // Admin-only customer notes keyed by normalized phone
+    match /customerNotes/{phone} {
+      allow get, list: if isSignedIn() && isAdmin();
+      allow create, update: if isSignedIn()
+        && isAdmin()
+        && isValidId(phone)
+        && incoming() is map
+        && incoming().keys().hasAll(['note', 'updatedAt'])
+        && incoming().keys().hasOnly(['note', 'updatedAt'])
+        && incoming().note is string && incoming().note.size() <= 2000
+        && incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isAdmin() && isValidId(phone);
     }
 
     // Trusted admin registry

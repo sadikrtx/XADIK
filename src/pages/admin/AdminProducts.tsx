@@ -1,18 +1,23 @@
 import {
   ArrowLeft,
+  Check,
   Copy,
   Eye,
   EyeOff,
+  GripVertical,
   Image as ImageIcon,
   KeyRound,
+  LayoutGrid,
+  List,
   Loader2,
+  Package,
   Pencil,
   Plus,
-  Save,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ProjectMedia } from '../../components/ProjectVisual';
 import { sanitizeExternalUrl } from '../../components/SocialIcons';
 import {
@@ -21,9 +26,11 @@ import {
   deleteProduct,
   duplicateProduct,
   getProductFreshById,
+  reorderProducts,
   saveProduct,
   subscribeToLicenseKeys,
   toggleProductActive,
+  updateProductPrice,
 } from '../../services/adminService';
 import type { MediaItem } from '../../types/adminGrowth';
 import {
@@ -35,20 +42,29 @@ import {
 } from '../../types/product';
 import { formatTaka } from '../../utils/format';
 import {
+  AdminCollapsible,
+  AdminDirtyBar,
+  AdminEmptyState,
   adminInputClass,
   adminLabelClass,
   ConfirmDialog,
   DeliveryTypeLabel,
   ToggleSwitch,
+  type AdminToastPayload,
 } from './adminUi';
 import { MediaPickerModal } from './MediaPickerModal';
 
 interface AdminProductsProps {
   products: Product[];
   mediaItems: MediaItem[];
+  licenseStockMap?: Record<string, number>;
   initialEditProductId?: string | null;
+  initialOpenCreate?: boolean;
   onConsumeInitialEdit?: () => void;
-  onToast: (message: string) => void;
+  onConsumeInitialCreate?: () => void;
+  onOpenLicenses?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onToast: (payload: AdminToastPayload) => void;
 }
 
 interface ProductFormState {
@@ -77,6 +93,10 @@ interface ProductFormState {
   deliveryMethod: string;
   warranty: string;
 }
+
+type ProductStatusFilter = 'all' | 'priced' | 'unpriced' | 'active' | 'inactive';
+
+const PAGE_SIZE = 10;
 
 function toSlug(raw: string): string {
   return raw
@@ -154,12 +174,20 @@ function maskLicenseKey(key: string): string {
 export function AdminProducts({
   products,
   mediaItems,
+  licenseStockMap = {},
   initialEditProductId,
+  initialOpenCreate,
   onConsumeInitialEdit,
+  onConsumeInitialCreate,
+  onOpenLicenses,
+  onDirtyChange,
   onToast,
 }: AdminProductsProps) {
   const [editingMode, setEditingMode] = useState<'list' | 'new' | 'edit'>('list');
   const [form, setForm] = useState<ProductFormState>(emptyProductForm);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify(emptyProductForm())
+  );
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -167,9 +195,23 @@ export function AdminProducts({
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [pickerImageIndex, setPickerImageIndex] = useState<number | null>(null);
 
+  // List controls: view mode, search, filters, pagination, inline price edit, bulk select, drag
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ProductStatusFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [inlinePriceId, setInlinePriceId] = useState<string | null>(null);
+  const [inlinePriceValue, setInlinePriceValue] = useState('');
+  const [savingInlinePrice, setSavingInlinePrice] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
   // Double-confirm delete flow (step 1 -> step 2)
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
   const [deleting, setDeleting] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   // License keys state (only for saved product when deliveryType === 'license')
   const [licenseKeys, setLicenseKeys] = useState<LicenseKeyDoc[]>([]);
@@ -179,6 +221,12 @@ export function AdminProducts({
   const [deleteKeyTarget, setDeleteKeyTarget] = useState<LicenseKeyDoc | null>(null);
 
   const activeProductId = editingMode === 'edit' ? form.id : '';
+  const isDirty = editingMode !== 'list' && JSON.stringify(form) !== savedSnapshot;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (!activeProductId || form.deliveryType !== 'license') {
@@ -192,7 +240,9 @@ export function AdminProducts({
   }, [activeProductId, form.deliveryType]);
 
   const openNewProduct = () => {
-    setForm(emptyProductForm());
+    const fresh = emptyProductForm();
+    setForm(fresh);
+    setSavedSnapshot(JSON.stringify(fresh));
     setErrorMsg(null);
     setDeleteStep(0);
     setBulkKeysInput('');
@@ -205,13 +255,17 @@ export function AdminProducts({
     setDeleteStep(0);
     setBulkKeysInput('');
     setRevealedKeyIds({});
-    setForm(productToForm(product));
+    const initial = productToForm(product);
+    setForm(initial);
+    setSavedSnapshot(JSON.stringify(initial));
     setEditingMode('edit');
     setLoadingFresh(true);
     try {
       const fresh = await getProductFreshById(product.id);
       if (fresh) {
-        setForm(productToForm(fresh));
+        const mapped = productToForm(fresh);
+        setForm(mapped);
+        setSavedSnapshot(JSON.stringify(mapped));
       }
     } catch {
       // Keep snapshot value if fresh read fails transiently
@@ -229,6 +283,17 @@ export function AdminProducts({
     }
   }, [initialEditProductId, products]);
 
+  useEffect(() => {
+    if (!initialOpenCreate) return;
+    openNewProduct();
+    onConsumeInitialCreate?.();
+  }, [initialOpenCreate]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, statusFilter, categoryFilter]);
+
   const handleDuplicate = async (product: Product) => {
     if (duplicatingId) return;
     setDuplicatingId(product.id);
@@ -237,7 +302,7 @@ export function AdminProducts({
         product,
         products.map((p) => p.slug)
       );
-      onToast(`"${created.name}" ডুপ্লিকেট হয়েছে (বন্ধ অবস্থায়)`);
+      onToast(`"${created.name}" ডুপ্লিকেট হয়েছে (খসড়া অবস্থায়)`);
     } catch {
       onToast('প্রোডাক্ট ডুপ্লিকেট করা যায়নি');
     } finally {
@@ -246,14 +311,103 @@ export function AdminProducts({
   };
 
   const handleToggleActive = async (product: Product, nextActive: boolean) => {
+    // Strictly block enabling while price is 0
+    if (nextActive && (!Number.isFinite(product.price) || product.price <= 0)) {
+      onToast('দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না — আগে দাম সেট করুন');
+      return;
+    }
+
     setTogglingId(product.id);
     try {
       await toggleProductActive(product.id, nextActive);
-      onToast(nextActive ? 'প্রোডাক্ট চালু করা হয়েছে' : 'প্রোডাক্ট বন্ধ করা হয়েছে');
+      onToast({
+        message: nextActive ? `"${product.name}" চালু করা হয়েছে` : `"${product.name}" বন্ধ করা হয়েছে`,
+        undoLabel: 'আনডু',
+        onUndo: () => {
+          void toggleProductActive(product.id, !nextActive);
+        },
+      });
     } catch {
       onToast('স্ট্যাটাস আপডেট করা যায়নি');
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleSaveInlinePrice = async (product: Product) => {
+    const parsed = Number(inlinePriceValue);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      onToast('সঠিক দাম লিখুন (0 বা তার বেশি)');
+      return;
+    }
+    setSavingInlinePrice(true);
+    try {
+      await updateProductPrice(product.id, Math.round(parsed));
+      // If price was set to 0 on an active product, automatically set inactive to uphold the rule
+      if (Math.round(parsed) <= 0 && product.active) {
+        await toggleProductActive(product.id, false);
+        onToast('দাম ০ হওয়ায় প্রোডাক্টটি খসড়া (বন্ধ) করা হয়েছে');
+      } else {
+        onToast(`দাম ${formatTaka(Math.round(parsed))} সেভ হয়েছে`);
+      }
+      setInlinePriceId(null);
+    } catch {
+      onToast('দাম আপডেট করা যায়নি');
+    } finally {
+      setSavingInlinePrice(false);
+    }
+  };
+
+  const handleBulkToggle = async (nextActive: boolean) => {
+    if (selectedIds.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    let updated = 0;
+    let skippedZero = 0;
+    try {
+      for (const id of selectedIds) {
+        const prod = products.find((p) => p.id === id);
+        if (!prod) continue;
+        if (nextActive && prod.price <= 0) {
+          skippedZero += 1;
+          continue;
+        }
+        if (prod.active !== nextActive) {
+          await toggleProductActive(prod.id, nextActive);
+          updated += 1;
+        }
+      }
+      setSelectedIds([]);
+      if (skippedZero > 0) {
+        onToast(
+          `${updated}টি আপডেট হয়েছে · ${skippedZero}টি দাম ০ থাকায় চালু করা হয়নি`
+        );
+      } else {
+        onToast(`${updated}টি প্রোডাক্ট ${nextActive ? 'চালু' : 'বন্ধ'} হয়েছে`);
+      }
+    } catch {
+      onToast('বাল্ক আপডেট সম্পন্ন করা যায়নি');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleDropReorder = async (targetId: string) => {
+    if (!draggingId || draggingId === targetId) {
+      setDraggingId(null);
+      return;
+    }
+    const ordered = [...products];
+    const fromIdx = ordered.findIndex((p) => p.id === draggingId);
+    const toIdx = ordered.findIndex((p) => p.id === targetId);
+    setDraggingId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = ordered.splice(fromIdx, 1);
+    ordered.splice(toIdx, 0, moved);
+    try {
+      await reorderProducts(ordered.map((p) => p.id));
+      onToast('প্রোডাক্টের ক্রম আপডেট হয়েছে');
+    } catch {
+      onToast('ক্রম আপডেট করা যায়নি');
     }
   };
 
@@ -277,6 +431,10 @@ export function AdminProducts({
     const sortOrderNum = Number(form.sortOrder || 0);
     if (!Number.isFinite(priceNum) || priceNum < 0) {
       setErrorMsg('সঠিক দাম লিখুন (0 বা তার বেশি)।');
+      return;
+    }
+    if (form.active && priceNum <= 0) {
+      setErrorMsg('দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না — আগে দাম সেট করুন।');
       return;
     }
 
@@ -315,10 +473,11 @@ export function AdminProducts({
         isNew
       );
 
-      // Reload fresh values directly from Firestore into the form
-      setForm(productToForm(freshSaved));
+      const mapped = productToForm(freshSaved);
+      setForm(mapped);
+      setSavedSnapshot(JSON.stringify(mapped));
       setEditingMode('edit');
-      onToast('সেভ হয়েছে');
+      onToast('প্রোডাক্ট সংরক্ষণ হয়েছে');
     } catch (error) {
       if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
         setErrorMsg('এই স্লাগ দিয়ে ইতিমধ্যে একটি প্রোডাক্ট আছে। অন্য স্লাগ দিন।');
@@ -368,6 +527,7 @@ export function AdminProducts({
       await deleteProduct(form.id);
       setDeleteStep(0);
       setEditingMode('list');
+      onDirtyChange?.(false);
       onToast('প্রোডাক্ট মুছে ফেলা হয়েছে');
     } catch {
       onToast('প্রোডাক্ট মুছে ফেলা যায়নি');
@@ -376,44 +536,125 @@ export function AdminProducts({
     }
   };
 
+  // Counts for list filter chips
+  const filterCounts = useMemo(() => {
+    return {
+      all: products.length,
+      priced: products.filter((p) => p.price > 0).length,
+      unpriced: products.filter((p) => p.price <= 0).length,
+      active: products.filter((p) => p.active).length,
+      inactive: products.filter((p) => !p.active).length,
+    };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      if (statusFilter === 'priced' && p.price <= 0) return false;
+      if (statusFilter === 'unpriced' && p.price > 0) return false;
+      if (statusFilter === 'active' && !p.active) return false;
+      if (statusFilter === 'inactive' && p.active) return false;
+      if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        p.taglineBn.toLowerCase().includes(q)
+      );
+    });
+  }, [products, searchQuery, statusFilter, categoryFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const canDragReorder =
+    viewMode === 'table' &&
+    !searchQuery.trim() &&
+    statusFilter === 'all' &&
+    categoryFilter === 'all' &&
+    totalPages === 1;
+
   // Full-Page Create / Edit Product View
   if (editingMode !== 'list') {
     const isNew = editingMode === 'new';
     const previewUrl = sanitizeExternalUrl(form.images.find((u) => u.trim().length > 0) || '');
     const unusedKeysCount = licenseKeys.filter((k) => !k.usedBy).length;
     const usedKeysCount = licenseKeys.filter((k) => Boolean(k.usedBy)).length;
+    const priceNum = Number(form.price);
+    const hasSubSpecs = Boolean(
+      form.planName.trim() ||
+        form.duration.trim() ||
+        form.accountType.trim() ||
+        form.deliveryMethod.trim() ||
+        form.warranty.trim()
+    );
+    const cleanSlug = toSlug(form.slug);
+    const invalidReason = !form.name.trim()
+      ? 'প্রোডাক্টের নাম লিখুন'
+      : !cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)
+        ? 'সঠিক URL স্লাগ দিন'
+        : !Number.isFinite(priceNum) || priceNum < 0
+          ? 'সঠিক দাম দিন'
+          : form.active && priceNum <= 0
+            ? 'দাম ০ হলে চালু করা যাবে না'
+            : null;
 
     return (
-      <div className="space-y-6 pb-28 min-[900px]:pb-6">
+      <div className="space-y-5 pb-20 min-[900px]:pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setEditingMode('list')}
+            onClick={() => {
+              if (isDirty) {
+                setLeaveConfirmOpen(true);
+              } else {
+                setEditingMode('list');
+              }
+            }}
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-[#9AA7B0] hover:text-[#2DD4BF]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>সব প্রোডাক্ট</span>
           </button>
-          {loadingFresh && (
-            <span className="inline-flex items-center gap-1.5 text-[12px] text-[#9AA7B0]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2DD4BF]" aria-hidden="true" />
-              <span>রিফ্রেশ হচ্ছে…</span>
-            </span>
-          )}
+          <div className="flex items-center gap-2.5">
+            {loadingFresh && (
+              <span className="inline-flex items-center gap-1.5 text-[12px] text-[#9AA7B0]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2DD4BF]" aria-hidden="true" />
+                <span>রিফ্রেশ হচ্ছে…</span>
+              </span>
+            )}
+            {!isNew && (
+              <button
+                type="button"
+                onClick={() => setDeleteStep(1)}
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#F87171]/35 bg-[#F87171]/10 px-3 py-1.5 text-[13px] font-semibold text-[#F87171] hover:bg-[#F87171]/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>মুছুন</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div>
-          <h1 className="font-display text-[22px] font-extrabold text-[#F4F1EA]">
-            {isNew ? 'নতুন প্রোডাক্ট' : `প্রোডাক্ট এডিট: ${form.name}`}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-[22px] font-extrabold text-[#F4F1EA]">
+              {isNew ? 'নতুন প্রোডাক্ট' : `প্রোডাক্ট এডিট: ${form.name}`}
+            </h1>
+            {priceNum <= 0 && (
+              <span className="rounded-full border border-[#E9A426]/40 bg-[#E9A426]/14 px-2.5 py-0.5 text-[11px] font-bold text-[#E9A426]">
+                খসড়া · দাম ০
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-[13px] text-[#9AA7B0]">
             {isNew
-              ? 'নতুন প্রোডাক্ট ডিফল্টভাবে বন্ধ (Inactive) অবস্থায় তৈরি হয়।'
-              : 'সেভ করার পর সরাসরি Firestore থেকে নতুন ডেটা রিলোড হবে।'}
+              ? 'নতুন প্রোডাক্ট ডিফল্টভাবে খসড়া (বন্ধ) অবস্থায় তৈরি হয় — দাম সেট করে চালু করুন।'
+              : 'পরিবর্তন করলে নিচে সংরক্ষণ বার দেখাবে।'}
           </p>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-6">
+        <form onSubmit={handleSave} className="space-y-5">
           {/* Basic Info */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">মূল তথ্য</h2>
@@ -498,7 +739,7 @@ export function AdminProducts({
 
               <div>
                 <label htmlFor="prod-price" className={adminLabelClass}>
-                  দাম (৳) — 0 হলে &quot;দাম সেট হয়নি&quot; দেখাবে
+                  দাম (৳) — ০ হলে খসড়া থাকবে
                 </label>
                 <input
                   id="prod-price"
@@ -506,7 +747,15 @@ export function AdminProducts({
                   min={0}
                   step="1"
                   value={form.price}
-                  onChange={(e) => setForm((prev) => ({ ...prev, price: e.target.value }))}
+                  onChange={(e) => {
+                    const nextPrice = e.target.value;
+                    const parsed = Number(nextPrice);
+                    setForm((prev) => ({
+                      ...prev,
+                      price: nextPrice,
+                      active: Number.isFinite(parsed) && parsed <= 0 ? false : prev.active,
+                    }));
+                  }}
                   className={`${adminInputClass} tabular-nums`}
                 />
               </div>
@@ -526,28 +775,26 @@ export function AdminProducts({
                 />
               </div>
 
-              <div>
-                <label htmlFor="prod-sort" className={adminLabelClass}>
-                  সর্ট অর্ডার (Sort Order)
-                </label>
-                <input
-                  id="prod-sort"
-                  type="number"
-                  min={0}
-                  value={form.sortOrder}
-                  onChange={(e) => setForm((prev) => ({ ...prev, sortOrder: e.target.value }))}
-                  className={`${adminInputClass} tabular-nums`}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6 pt-5">
+              <div className="flex flex-wrap items-center gap-6 sm:col-span-2">
                 <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
                   <ToggleSwitch
                     checked={form.active}
-                    onChange={(next) => setForm((prev) => ({ ...prev, active: next }))}
+                    disabled={priceNum <= 0}
+                    onChange={(next) => {
+                      if (next && priceNum <= 0) {
+                        onToast('দাম ০ টাকা থাকলে প্রোডাক্ট চালু করা যাবে না');
+                        return;
+                      }
+                      setForm((prev) => ({ ...prev, active: next }));
+                    }}
                     label="চালু (Active)"
                   />
-                  <span>স্টোরে চালু (Active)</span>
+                  <span>
+                    স্টোরে চালু (Active)
+                    {priceNum <= 0 && (
+                      <span className="ml-2 text-[12px] text-[#E9A426]">(আগে দাম দিন)</span>
+                    )}
+                  </span>
                 </label>
 
                 <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
@@ -580,15 +827,15 @@ export function AdminProducts({
             )}
           </div>
 
-          {/* Optional Subscription / Manual Specs */}
-          <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
-            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
-              সাবস্ক্রিপশন ও ডেলিভারি বিবরণ (ঐচ্ছিক)
-            </h2>
-            <p className="mt-1 text-[12.5px] text-[#9AA7B0]">
-              শুধু যেসব তথ্য প্রযোজ্য সেগুলো দিন — খালি ঘরগুলো পাবলিক পেজে দেখানো হবে না।
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {/* Optional Subscription / Manual Specs — COLLAPSED BY DEFAULT WHEN EMPTY */}
+          <AdminCollapsible
+            storageKey={hasSubSpecs ? undefined : 'xadik_admin_prod_specs'}
+            defaultOpen={hasSubSpecs}
+            title="সাবস্ক্রিপশন ও ডেলিভারি বিবরণ (ঐচ্ছিক)"
+            subtitle="প্ল্যান, মেয়াদ, অ্যাকাউন্ট ধরন ও ওয়ারেন্টি — খালি ঘর পাবলিক পেজে দেখাবে না"
+            badge={hasSubSpecs ? 'পূরণ করা আছে' : 'ঐচ্ছিক'}
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="prod-plan-name" className={adminLabelClass}>
                   প্ল্যানের নাম (Plan Name)
@@ -643,7 +890,9 @@ export function AdminProducts({
                   type="text"
                   maxLength={160}
                   value={form.deliveryMethod}
-                  onChange={(e) => setForm((prev) => ({ ...prev, deliveryMethod: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, deliveryMethod: e.target.value }))
+                  }
                   placeholder="যেমন: WhatsApp / ইমেইল অ্যাক্টিভেশন"
                   className={adminInputClass}
                 />
@@ -664,7 +913,7 @@ export function AdminProducts({
                 />
               </div>
             </div>
-          </div>
+          </AdminCollapsible>
 
           {/* Bilingual Copy */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
@@ -799,7 +1048,7 @@ export function AdminProducts({
                       className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
                     >
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>মিডিয়া থেকে বেছে নিন</span>
+                      <span>মিডিয়া</span>
                     </button>
                     {form.images.length > 1 && (
                       <button
@@ -830,81 +1079,54 @@ export function AdminProducts({
           </div>
 
           {errorMsg && (
-            <p role="alert" className="rounded-[12px] border border-[#F87171]/35 bg-[#F87171]/10 px-4 py-3 text-[14px] text-[#F87171]">
+            <p
+              role="alert"
+              className="rounded-[12px] border border-[#F87171]/35 bg-[#F87171]/10 px-4 py-3 text-[14px] text-[#F87171]"
+            >
               {errorMsg}
             </p>
           )}
 
-          {/* Save & Delete Bar (sticky bottom on mobile) */}
-          <div className="fixed right-0 bottom-[64px] left-0 z-30 flex items-center justify-between gap-3 border-t border-white/[0.08] bg-[#12181F]/95 px-4 py-3 backdrop-blur-md min-[900px]:static min-[900px]:border-0 min-[900px]:bg-transparent min-[900px]:p-0">
-            {!isNew ? (
-              <button
-                type="button"
-                onClick={() => setDeleteStep(1)}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[14px] border border-[#F87171]/35 bg-[#F87171]/10 px-4 py-2 text-[14px] font-semibold text-[#F87171] hover:bg-[#F87171]/20"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>মুছুন</span>
-              </button>
-            ) : (
-              <div />
-            )}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-gradient-accent inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] px-6 py-2.5 text-[15px] font-bold text-[#0B0F14] shadow-[0_8px_24px_rgba(45,212,191,0.28)] disabled:opacity-70 min-[900px]:flex-none"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>সেভ হচ্ছে…</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                  <span>সেভ করুন</span>
-                </>
-              )}
-            </button>
-          </div>
+          {/* Sticky Dirty Save Bar — Appears ONLY when form has unsaved edits */}
+          <AdminDirtyBar
+            dirty={isDirty || isNew}
+            saving={saving}
+            disabled={Boolean(invalidReason)}
+            disabledHint={invalidReason ?? undefined}
+            submitLabel={isNew ? 'প্রোডাক্ট তৈরি করুন' : 'পরিবর্তন সংরক্ষণ করুন'}
+            onReset={
+              isDirty
+                ? () => {
+                    setForm(JSON.parse(savedSnapshot) as ProductFormState);
+                    setErrorMsg(null);
+                  }
+                : undefined
+            }
+          />
         </form>
 
-        {/* License Keys Section (shown when deliveryType === 'license' on saved product) */}
+        {/* License Keys Section (collapsed by default unless user expands) */}
         {form.deliveryType === 'license' && (
-          <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-[#2DD4BF]" aria-hidden="true" />
-                <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
-                  লাইসেন্স কী পুল
-                </h2>
-              </div>
-              {!isNew && (
-                <div className="flex items-center gap-2 text-[12px] font-semibold tabular-nums">
-                  <span className="rounded-full bg-[#2DD4BF]/15 px-2.5 py-1 text-[#2DD4BF]">
-                    অব্যবহৃত: {unusedKeysCount}
-                  </span>
-                  <span className="rounded-full border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1 text-[#9AA7B0]">
-                    ব্যবহৃত: {usedKeysCount}
-                  </span>
-                </div>
-              )}
-            </div>
-
+          <AdminCollapsible
+            storageKey="xadik_admin_prod_keys"
+            defaultOpen={false}
+            title="লাইসেন্স কী পুল"
+            subtitle="অটো-ডেলিভারি কী যোগ ও পরিচালনা করুন"
+            badge={!isNew ? `অব্যবহৃত ${unusedKeysCount} · ব্যবহৃত ${usedKeysCount}` : 'আগে সেভ করুন'}
+          >
             {isNew ? (
-              <p className="mt-3 text-[13px] text-[#9AA7B0]">
+              <p className="text-[13px] text-[#9AA7B0]">
                 লাইসেন্স কী যোগ করতে প্রথমে প্রোডাক্টটি সেভ করুন।
               </p>
             ) : (
               <>
-                <div className="mt-4">
+                <div>
                   <label htmlFor="bulk-license-keys" className={adminLabelClass}>
                     একসাথে কী যোগ করুন (এক লাইনে একটা)
                   </label>
                   <textarea
                     id="bulk-license-keys"
-                    rows={4}
+                    rows={3}
                     value={bulkKeysInput}
                     onChange={(e) => setBulkKeysInput(e.target.value)}
                     placeholder={'XXXX-YYYY-ZZZZ-1111\nXXXX-YYYY-ZZZZ-2222'}
@@ -914,7 +1136,7 @@ export function AdminProducts({
                     type="button"
                     disabled={addingKeys || !bulkKeysInput.trim()}
                     onClick={() => void handleBulkAddKeys()}
-                    className="bg-gradient-accent mt-3 inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[14px] px-5 py-2 text-[14px] font-bold text-[#0B0F14] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="bg-gradient-accent mt-3 inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[14px] px-5 py-2 text-[14px] font-bold text-[#0B0F14] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {addingKeys ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -925,8 +1147,7 @@ export function AdminProducts({
                   </button>
                 </div>
 
-                {/* Masked Key List */}
-                <div className="mt-5 divide-y divide-white/[0.06] rounded-[14px] border border-white/[0.06] bg-[#0B0F14]">
+                <div className="mt-4 divide-y divide-white/[0.06] rounded-[14px] border border-white/[0.06] bg-[#0B0F14]">
                   {licenseKeys.length === 0 ? (
                     <p className="p-4 text-[13px] text-[#9AA7B0]">এখনো কোনো লাইসেন্স কী নেই।</p>
                   ) : (
@@ -988,10 +1209,24 @@ export function AdminProducts({
                 </div>
               </>
             )}
-          </section>
+          </AdminCollapsible>
         )}
 
-        {/* Double-confirm Product Delete Dialogs */}
+        <ConfirmDialog
+          open={leaveConfirmOpen}
+          title="অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+          description="প্রোডাক্টের কিছু পরিবর্তন এখনো সংরক্ষণ করা হয়নি।"
+          confirmLabel="ফিরে যান"
+          cancelLabel="থাকুন"
+          danger
+          onCancel={() => setLeaveConfirmOpen(false)}
+          onConfirm={() => {
+            setLeaveConfirmOpen(false);
+            setEditingMode('list');
+            onDirtyChange?.(false);
+          }}
+        />
+
         <ConfirmDialog
           open={deleteStep === 1}
           title="প্রোডাক্ট মুছে ফেলবেন?"
@@ -1039,101 +1274,490 @@ export function AdminProducts({
     );
   }
 
-  // Products List View
+  // Products List View (Search + Status/Category Filter + Table/Grid + Inline Price + Bulk + Drag-Reorder)
+  const statusChips: Array<{ id: ProductStatusFilter; label: string; count: number }> = [
+    { id: 'all', label: 'সব', count: filterCounts.all },
+    { id: 'priced', label: 'দাম সেট আছে', count: filterCounts.priced },
+    { id: 'unpriced', label: 'দাম বাকি', count: filterCounts.unpriced },
+    { id: 'active', label: 'চালু', count: filterCounts.active },
+    { id: 'inactive', label: 'বন্ধ / খসড়া', count: filterCounts.inactive },
+  ];
+
+  const allOnPageSelected =
+    pagedProducts.length > 0 && pagedProducts.every((p) => selectedIds.includes(p.id));
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">প্রোডাক্ট</h1>
           <p className="mt-1 text-[14px] text-[#9AA7B0]">
-            ডিজিটাল প্রোডাক্ট, দাম, ডেলিভারি ও লাইসেন্স কী পরিচালনা করুন
+            দাম দ্রুত এডিট করুন, ড্র্যাগ করে ক্রম সাজান এবং লাইসেন্স স্টক দেখুন
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openNewProduct}
-          className="bg-gradient-accent inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[14px] px-4 py-2.5 text-[14px] font-bold text-[#0B0F14] shadow-[0_8px_24px_rgba(45,212,191,0.28)]"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>নতুন প্রোডাক্ট</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-[12px] border border-white/[0.08] bg-[#12181F] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-label="তালিকা ভিউ"
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[9px] transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-gradient-accent text-[#0B0F14]'
+                  : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
+              }`}
+            >
+              <List className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="গ্রিড ভিউ"
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[9px] transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-gradient-accent text-[#0B0F14]'
+                  : 'text-[#9AA7B0] hover:text-[#F4F1EA]'
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={openNewProduct}
+            className="bg-gradient-accent inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[14px] px-4 py-2.5 text-[14px] font-bold text-[#0B0F14] shadow-[0_8px_24px_rgba(45,212,191,0.28)]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>নতুন প্রোডাক্ট</span>
+          </button>
+        </div>
       </div>
 
-      {products.length === 0 ? (
-        <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-8 text-center">
-          <p className="text-[14px] text-[#9AA7B0]">এখনো কোনো প্রোডাক্ট যোগ করা হয়নি।</p>
+      {/* Filter Chips + Search + Category */}
+      <div className="space-y-3">
+        <div className="admin-no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
+          {statusChips.map((chip) => {
+            const active = statusFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setStatusFilter(chip.id)}
+                className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-gradient-accent text-[#0B0F14]'
+                    : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F4F1EA]'
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums ${
+                    active
+                      ? 'bg-[#0B0F14]/20 text-[#0B0F14]'
+                      : chip.id === 'unpriced' && chip.count > 0
+                        ? 'bg-[#E9A426]/20 text-[#E9A426]'
+                        : 'bg-white/[0.06] text-[#9AA7B0]'
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {products.map((product) => (
-            <div
-              key={product.id}
-              className="flex flex-col gap-4 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9AA7B0]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="প্রোডাক্টের নাম বা স্লাগ খুঁজুন…"
+              className={`${adminInputClass} pl-10`}
+            />
+          </div>
+          <select
+            aria-label="ক্যাটাগরি ফিল্টার"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className={`${adminInputClass} sm:w-[210px]`}
+          >
+            <option value="all">সব ক্যাটাগরি</option>
+            {PRODUCT_CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.labelBn}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Bulk Toolbar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-4 py-2.5">
+          <span className="text-[13px] font-semibold text-[#F4F1EA] tabular-nums">
+            {selectedIds.length}টি নির্বাচিত
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkToggle(true)}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] bg-gradient-accent px-3 py-1.5 text-[12px] font-bold text-[#0B0F14] disabled:opacity-50"
             >
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
-                  <ProjectMedia name={product.name} imageUrl={product.imageUrl} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+              চালু করুন
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkToggle(false)}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-white/[0.15] bg-[#12181F] px-3 py-1.5 text-[12px] font-semibold text-[#F4F1EA] disabled:opacity-50"
+            >
+              বন্ধ করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] px-2.5 text-[12px] text-[#9AA7B0] hover:text-[#F4F1EA]"
+            >
+              বাতিল
+            </button>
+          </div>
+        </div>
+      )}
+
+      {filteredProducts.length === 0 ? (
+        <AdminEmptyState
+          icon={Package}
+          title={
+            products.length === 0
+              ? 'এখনো কোনো প্রোডাক্ট যোগ করা হয়নি'
+              : 'এই ফিল্টারে কোনো প্রোডাক্ট নেই'
+          }
+          description={
+            products.length === 0
+              ? 'ডিজিটাল প্রোডাক্ট তৈরি করে দাম সেট করুন এবং স্টোরে প্রকাশ করুন।'
+              : 'সার্চ বা ফিল্টার পরিবর্তন করে আবার দেখুন।'
+          }
+          actionLabel={products.length === 0 ? 'নতুন প্রোডাক্ট তৈরি করুন' : undefined}
+          onAction={products.length === 0 ? openNewProduct : undefined}
+        />
+      ) : viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {pagedProducts.map((product) => {
+            const isDraft = product.price <= 0;
+            const licenseCount =
+              product.deliveryType === 'license' ? licenseStockMap[product.id] : undefined;
+            return (
+              <div
+                key={product.id}
+                className="flex flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4"
+              >
+                <div>
+                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] border border-white/[0.06] bg-[#0B0F14]">
+                    <ProjectMedia name={product.name} imageUrl={product.imageUrl} />
+                    {isDraft && (
+                      <span className="absolute top-2.5 left-2.5 rounded-full border border-[#E9A426]/40 bg-[#0B0F14]/85 px-2.5 py-0.5 text-[11px] font-bold text-[#E9A426]">
+                        খসড়া
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-start justify-between gap-2">
+                    <h2 className="font-display line-clamp-1 text-[15px] font-bold text-[#F4F1EA]">
                       {product.name}
                     </h2>
                     <DeliveryTypeLabel type={product.deliveryType} />
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#9AA7B0]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-[#9AA7B0]">
                     <span>{getProductCategoryLabel(product.category, 'bn')}</span>
-                    <span className="tabular-nums">বিক্রি: {product.salesCount}</span>
-                    {product.price > 0 ? (
-                      <span className="font-display font-bold text-[#E9A426] tabular-nums">
-                        {formatTaka(product.price)}
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2 py-0.5 font-semibold text-[#E9A426]">
-                        দাম সেট হয়নি
-                      </span>
+                    <span className="tabular-nums">· বিক্রি {product.salesCount}</span>
+                    {licenseCount !== undefined && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenLicenses?.()}
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                          licenseCount <= 3
+                            ? 'bg-[#E9A426]/15 text-[#E9A426]'
+                            : 'bg-[#2DD4BF]/12 text-[#2DD4BF]'
+                        }`}
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        <span>{licenseCount} কী</span>
+                      </button>
                     )}
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
-                <div className="flex items-center gap-2">
-                  <ToggleSwitch
-                    checked={product.active}
-                    disabled={togglingId === product.id}
-                    onChange={(next) => void handleToggleActive(product, next)}
-                    label={`${product.name} চালু/বন্ধ`}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  {product.price > 0 ? (
+                    <span className="font-display text-[16px] font-extrabold text-[#E9A426] tabular-nums">
+                      {formatTaka(product.price)}
+                    </span>
+                  ) : (
+                    <span className="text-[12px] font-semibold text-[#E9A426]">দাম সেট হয়নি</span>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <ToggleSwitch
+                      checked={product.active}
+                      disabled={togglingId === product.id}
+                      onChange={(next) => void handleToggleActive(product, next)}
+                      label={`${product.name} চালু/বন্ধ`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void openEditProduct(product)}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-white/[0.10] bg-[#0B0F14] text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                      aria-label="এডিট"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {/* Select-all header strip */}
+          <div className="flex items-center justify-between px-2 text-[12px] text-[#9AA7B0]">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={allOnPageSelected}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setSelectedIds((prev) =>
+                      Array.from(new Set([...prev, ...pagedProducts.map((p) => p.id)]))
+                    );
+                  } else {
+                    const pageSet = new Set(pagedProducts.map((p) => p.id));
+                    setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+                  }
+                }}
+                className="h-4 w-4 accent-[#2DD4BF]"
+              />
+              <span>এই পেজের সব নির্বাচন করুন</span>
+            </label>
+            {canDragReorder && (
+              <span className="hidden sm:inline">ড্র্যাগ করে ক্রম সাজাতে পারবেন</span>
+            )}
+          </div>
+
+          {pagedProducts.map((product) => {
+            const isDraft = product.price <= 0;
+            const isSelected = selectedIds.includes(product.id);
+            const isEditingPrice = inlinePriceId === product.id;
+            const licenseCount =
+              product.deliveryType === 'license' ? licenseStockMap[product.id] : undefined;
+
+            return (
+              <div
+                key={product.id}
+                draggable={canDragReorder}
+                onDragStart={() => setDraggingId(product.id)}
+                onDragOver={(e) => {
+                  if (canDragReorder) e.preventDefault();
+                }}
+                onDrop={() => {
+                  if (canDragReorder) void handleDropReorder(product.id);
+                }}
+                className={`flex flex-col gap-3 rounded-[18px] border bg-[#12181F] p-4 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  draggingId === product.id
+                    ? 'border-[#2DD4BF]/60 opacity-70'
+                    : isSelected
+                      ? 'border-[#2DD4BF]/40'
+                      : 'border-white/[0.06]'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`${product.name} নির্বাচন`}
+                    checked={isSelected}
+                    onChange={(e) =>
+                      setSelectedIds((prev) =>
+                        e.target.checked
+                          ? [...prev, product.id]
+                          : prev.filter((id) => id !== product.id)
+                      )
+                    }
+                    className="h-4 w-4 shrink-0 accent-[#2DD4BF]"
                   />
-                  <span className="text-[12px] text-[#9AA7B0]">
-                    {product.active ? 'চালু' : 'বন্ধ'}
-                  </span>
+                  {canDragReorder && (
+                    <span
+                      title="ড্র্যাগ করে সরান"
+                      className="hidden cursor-grab text-[#9AA7B0]/50 hover:text-[#F4F1EA] sm:inline-flex"
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  )}
+                  <div className="h-12 w-14 shrink-0 overflow-hidden rounded-[10px] border border-white/[0.06] bg-[#0B0F14]">
+                    <ProjectMedia name={product.name} imageUrl={product.imageUrl} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                        {product.name}
+                      </h2>
+                      {isDraft && (
+                        <span className="rounded-full border border-[#E9A426]/40 bg-[#E9A426]/14 px-2 py-0.5 text-[10px] font-bold text-[#E9A426]">
+                          খসড়া
+                        </span>
+                      )}
+                      <DeliveryTypeLabel type={product.deliveryType} />
+                      {licenseCount !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenLicenses?.()}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            licenseCount <= 3
+                              ? 'border border-[#E9A426]/35 bg-[#E9A426]/14 text-[#E9A426]'
+                              : 'border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[#2DD4BF]'
+                          }`}
+                        >
+                          <KeyRound className="h-3 w-3" aria-hidden="true" />
+                          <span>{licenseCount} কী</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#9AA7B0]">
+                      <span>{getProductCategoryLabel(product.category, 'bn')}</span>
+                      <span className="tabular-nums">বিক্রি: {product.salesCount}</span>
+
+                      {isEditingPrice ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={inlinePriceValue}
+                            onChange={(e) => setInlinePriceValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleSaveInlinePrice(product);
+                              } else if (e.key === 'Escape') {
+                                setInlinePriceId(null);
+                              }
+                            }}
+                            autoFocus
+                            className="h-7 w-24 rounded-[8px] border border-[#2DD4BF] bg-[#0B0F14] px-2 text-[12px] font-bold text-[#F4F1EA] tabular-nums focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingInlinePrice}
+                            onClick={() => void handleSaveInlinePrice(product)}
+                            aria-label="দাম সংরক্ষণ"
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] bg-[#2DD4BF] text-[#0B0F14]"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInlinePriceId(null)}
+                            aria-label="বাতিল"
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.10] text-[#9AA7B0]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInlinePriceId(product.id);
+                            setInlinePriceValue(String(product.price));
+                          }}
+                          title="দ্রুত দাম এডিট করুন"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-1.5 py-0.5 transition-colors hover:bg-white/[0.06]"
+                        >
+                          {product.price > 0 ? (
+                            <span className="font-display font-bold text-[#E9A426] tabular-nums">
+                              {formatTaka(product.price)}
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-[#E9A426]">দাম বসান (৳০)</span>
+                          )}
+                          <Pencil className="h-3 w-3 text-[#9AA7B0]" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={duplicatingId === product.id}
-                    onClick={() => void handleDuplicate(product)}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.10] bg-[#0B0F14] px-3 py-2 text-[13px] font-semibold text-[#9AA7B0] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>ডুপ্লিকেট</span>
-                  </button>
+                <div className="flex items-center justify-between gap-2.5 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
+                  <div className="flex items-center gap-2">
+                    <ToggleSwitch
+                      checked={product.active}
+                      disabled={togglingId === product.id}
+                      onChange={(next) => void handleToggleActive(product, next)}
+                      label={`${product.name} চালু/বন্ধ`}
+                    />
+                    <span className="text-[12px] text-[#9AA7B0]">
+                      {product.active ? 'চালু' : 'বন্ধ'}
+                    </span>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void openEditProduct(product)}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>এডিট</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={duplicatingId === product.id}
+                      onClick={() => void handleDuplicate(product)}
+                      title="ডুপ্লিকেট"
+                      aria-label="ডুপ্লিকেট"
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF] disabled:opacity-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void openEditProduct(product)}
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/[0.10] bg-[#0B0F14] px-3 py-1.5 text-[12px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>এডিট</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 pt-1 text-[13px] text-[#9AA7B0]">
+          <span className="tabular-nums">
+            পৃষ্ঠা {safePage} / {totalPages} (মোট {filteredProducts.length}টি)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-white/[0.10] bg-[#12181F] px-3 py-1 text-[12px] font-semibold text-[#F4F1EA] disabled:opacity-40"
+            >
+              আগের
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-white/[0.10] bg-[#12181F] px-3 py-1 text-[12px] font-semibold text-[#F4F1EA] disabled:opacity-40"
+            >
+              পরের
+            </button>
+          </div>
         </div>
       )}
     </div>

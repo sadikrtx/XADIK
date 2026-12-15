@@ -271,6 +271,32 @@ export async function toggleProductActive(id: string, active: boolean): Promise<
   }
 }
 
+export async function updateProductPrice(id: string, price: number): Promise<void> {
+  const path = `products/${id}`;
+  const cleanPrice = Math.max(0, Math.min(10000000, Math.round(Number(price) || 0)));
+  try {
+    await updateDoc(doc(db, 'products', id), {
+      price: cleanPrice,
+      ...(cleanPrice === 0 ? { active: false } : {}),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderProducts(orderedIds: string[]): Promise<void> {
+  if (orderedIds.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    orderedIds.forEach((id, idx) => {
+      batch.update(doc(db, 'products', id), { sortOrder: idx + 1 });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'products');
+  }
+}
+
 export function buildDuplicateProductPayload(
   product: Product,
   existingSlugs: string[]
@@ -633,6 +659,74 @@ export async function markOrderFailed(orderId: string): Promise<void> {
   }
 }
 
+export async function refundOrder(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      status: 'refunded',
+      refundedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export interface CreateManualOrderInput {
+  product: Product;
+  buyerName: string;
+  buyerPhone: string;
+  buyerEmail: string;
+  amount: number;
+  paymentMethod: Order['paymentMethod'];
+  trxId: string;
+  status: 'pending' | 'paid' | 'delivered';
+  deliveryInfo: string;
+}
+
+export async function createManualOrder(input: CreateManualOrderInput): Promise<string> {
+  const randNum = Math.floor(100000 + Math.random() * 900000);
+  const orderId = `XD-${randNum}`;
+  const cleanPhone = input.buyerPhone.replace(/\D/g, '').replace(/^88/, '');
+  if (!/^01[3-9][0-9]{8}$/.test(cleanPhone)) {
+    throw new Error('INVALID_PHONE');
+  }
+  const cleanAmount = Math.max(1, Math.min(10000000, Math.round(Number(input.amount) || 0)));
+  const payload: Record<string, unknown> = {
+    productId: input.product.id,
+    productSlug: input.product.slug,
+    productName: input.product.name.slice(0, 140),
+    buyerName: input.buyerName.trim().slice(0, 120),
+    buyerPhone: cleanPhone,
+    buyerEmail: (input.buyerEmail.trim() || 'manual@xadik.local').slice(0, 160),
+    amount: cleanAmount,
+    couponCode: '',
+    discountAmount: 0,
+    referralCode: '',
+    deliveryType: input.product.deliveryType,
+    status: input.status,
+    payverifySessionId: '',
+    paymentMethod: input.paymentMethod || '',
+    trxId: input.trxId.trim().slice(0, 120),
+    sender: '',
+    deliveryInfo: input.deliveryInfo.trim().slice(0, 2000),
+    manualOrder: true,
+    createdAt: serverTimestamp(),
+  };
+  if (input.status === 'paid' || input.status === 'delivered') {
+    payload.paidAt = serverTimestamp();
+  }
+  if (input.status === 'delivered') {
+    payload.deliveredAt = serverTimestamp();
+  }
+  const path = `orders/${orderId}`;
+  try {
+    await setDoc(doc(db, 'orders', orderId), payload);
+    return orderId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Projects
 // ---------------------------------------------------------------------------
@@ -739,6 +833,7 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
     role: cleanRole,
     metrics: cleanMetrics,
     category: cleanCategory,
+    featured: Boolean(project.featured),
     sortOrder: Math.max(0, Number.isFinite(project.sortOrder) ? project.sortOrder : 0),
     active: Boolean(project.active),
   };
@@ -778,6 +873,7 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
         role: cleanRole,
         metrics: cleanMetrics,
         category: cleanCategory,
+        featured: Boolean(project.featured),
         sortOrder: data.sortOrder,
         active: data.active,
       });
@@ -799,6 +895,28 @@ export async function toggleProjectActive(slug: string, active: boolean): Promis
     await updateDoc(doc(db, 'projects', slug), { active });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleProjectFeatured(slug: string, featured: boolean): Promise<void> {
+  const path = `projects/${slug}`;
+  try {
+    await updateDoc(doc(db, 'projects', slug), { featured });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderProjects(orderedSlugs: string[]): Promise<void> {
+  if (orderedSlugs.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    orderedSlugs.forEach((slug, idx) => {
+      batch.update(doc(db, 'projects', slug), { sortOrder: idx + 1 });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'projects');
   }
 }
 
@@ -845,6 +963,22 @@ export async function updateReviewStatus(id: string, status: ReviewStatus): Prom
   const path = `reviews/${id}`;
   try {
     await updateDoc(doc(db, 'reviews', id), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateReviewFields(
+  id: string,
+  patch: { status?: ReviewStatus; featured?: boolean; reply?: string }
+): Promise<void> {
+  const path = `reviews/${id}`;
+  const cleanPatch: Record<string, unknown> = {};
+  if (patch.status !== undefined) cleanPatch.status = patch.status;
+  if (patch.featured !== undefined) cleanPatch.featured = Boolean(patch.featured);
+  if (patch.reply !== undefined) cleanPatch.reply = patch.reply.trim().slice(0, 1000);
+  try {
+    await updateDoc(doc(db, 'reviews', id), cleanPatch);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -913,12 +1047,67 @@ export async function setMessageStatus(id: string, status: 'read' | 'unread'): P
   }
 }
 
+export async function markAllMessagesRead(messageIds: string[]): Promise<void> {
+  if (messageIds.length === 0) return;
+  try {
+    for (let i = 0; i < messageIds.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const id of messageIds.slice(i, i + 400)) {
+        batch.update(doc(db, 'messages', id), { status: 'read' });
+      }
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'messages');
+  }
+}
+
 export async function deleteMessage(id: string): Promise<void> {
   const path = `messages/${id}`;
   try {
     await deleteDoc(doc(db, 'messages', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Customer Notes (Admin-only)
+// ---------------------------------------------------------------------------
+
+export function subscribeToCustomerNotes(
+  onUpdate: (notes: Record<string, string>) => void
+): Unsubscribe {
+  if (!auth.currentUser) return () => {};
+  return onSnapshot(
+    collection(db, 'customerNotes'),
+    (snap) => {
+      const map: Record<string, string> = {};
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Record<string, unknown>;
+        if (typeof d.note === 'string') {
+          map[docSnap.id] = d.note;
+        }
+      });
+      onUpdate(map);
+    },
+    () => {
+      // Ignore transient errors
+    }
+  );
+}
+
+export async function saveCustomerNote(phone: string, note: string): Promise<void> {
+  const cleanKey = phone.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cleanKey) return;
+  const path = `customerNotes/${cleanKey}`;
+  try {
+    await setDoc(doc(db, 'customerNotes', cleanKey), {
+      note: note.trim().slice(0, 2000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

@@ -119,6 +119,7 @@ export interface SavePostInput {
   category: PostCategory;
   relatedProjectSlug: string;
   seoDescription?: string;
+  tags?: string[];
   published: boolean;
 }
 
@@ -170,6 +171,10 @@ export async function savePost(input: SavePostInput, isNew: boolean): Promise<Bl
       category: input.category,
       relatedProjectSlug: input.relatedProjectSlug.trim().toLowerCase().slice(0, 120),
       seoDescription: (input.seoDescription ?? '').trim().slice(0, 300),
+      tags: (input.tags ?? [])
+        .map((t) => t.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 8),
       published: Boolean(input.published),
       updatedAt: serverTimestamp(),
     };

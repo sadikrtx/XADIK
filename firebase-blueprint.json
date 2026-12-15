@@ -190,6 +190,7 @@
         "role": { "type": "string", "maxLength": 120, "description": "Optional role in the project" },
         "metrics": { "type": "array", "description": "Up to 6 optional real metric label/value pairs" },
         "category": { "type": "string", "maxLength": 40, "description": "Optional project category for related project matching" },
+        "featured": { "type": "boolean", "description": "Optional featured flag for admin highlighting" },
         "sortOrder": { "type": "number" },
         "active": { "type": "boolean" }
       },
@@ -370,7 +371,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "paid", "delivered", "failed"],
+          "enum": ["pending", "paid", "delivered", "failed", "refunded"],
           "maxLength": 20
         },
         "payverifySessionId": { "type": "string", "maxLength": 160 },
@@ -382,9 +383,11 @@
         "trxId": { "type": "string", "maxLength": 120 },
         "sender": { "type": "string", "maxLength": 40 },
         "deliveryInfo": { "type": "string", "maxLength": 2000 },
+        "manualOrder": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "paidAt": { "type": "string", "format": "date-time" },
-        "deliveredAt": { "type": "string", "format": "date-time" }
+        "deliveredAt": { "type": "string", "format": "date-time" },
+        "refundedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "productId",
@@ -430,6 +433,8 @@
           "enum": ["pending", "approved"],
           "maxLength": 16
         },
+        "featured": { "type": "boolean" },
+        "reply": { "type": "string", "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "productId", "productName", "rating", "text", "status", "createdAt"]
@@ -449,6 +454,9 @@
         "active": { "type": "boolean" },
         "isReferral": { "type": "boolean" },
         "ownerOrderId": { "type": "string", "maxLength": 20 },
+        "restrictedProductSlug": { "type": "string", "maxLength": 120 },
+        "restrictedCategory": { "type": "string", "maxLength": 40 },
+        "perCustomerLimit": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["code", "type", "value", "minAmount", "maxUses", "usedCount", "expiresAt", "active", "createdAt"]
@@ -460,13 +468,14 @@
       "properties": {
         "url": { "type": "string", "minLength": 8, "maxLength": 1000 },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "altText": { "type": "string", "maxLength": 240 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["url", "name", "createdAt"]
     },
     "AlertSettings": {
       "title": "AlertSettings",
-      "description": "Owner-only notification thresholds and optional alert webhook URL",
+      "description": "Owner-only notification thresholds and optional alert channels",
       "type": "object",
       "properties": {
         "newOrder": { "type": "boolean" },
@@ -474,7 +483,10 @@
         "agingHours": { "type": "number" },
         "lowLicenseKeys": { "type": "boolean" },
         "lowKeyThreshold": { "type": "number" },
-        "webhookUrl": { "type": "string", "maxLength": 500 }
+        "webhookUrl": { "type": "string", "maxLength": 500 },
+        "emailAlertEnabled": { "type": "boolean" },
+        "alertEmail": { "type": "string", "maxLength": 160 },
+        "dailySummaryEnabled": { "type": "boolean" }
       },
       "required": ["newOrder", "processingAging", "agingHours", "lowLicenseKeys", "lowKeyThreshold", "webhookUrl"]
     },
@@ -494,6 +506,7 @@
         "category": { "type": "string", "enum": ["case-study", "guide", "news"], "maxLength": 20 },
         "relatedProjectSlug": { "type": "string", "maxLength": 120 },
         "seoDescription": { "type": "string", "maxLength": 300, "description": "Optional custom SEO/OG meta description" },
+        "tags": { "type": "array", "description": "Optional up to 8 short tag labels" },
         "published": { "type": "boolean" },
         "publishedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -526,6 +539,16 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["phone", "createdAt"]
+    },
+    "CustomerNote": {
+      "title": "CustomerNote",
+      "description": "Admin-only internal note keyed by normalized customer phone",
+      "type": "object",
+      "properties": {
+        "note": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["note", "updatedAt"]
     }
   },
   "firestore": {
@@ -588,6 +611,10 @@
     "/questions/{questionId}/private/{docId}": {
       "schema": { "$ref": "#/entities/QuestionPrivateContact" },
       "description": "Admin-only private optional phone contact for product Q&A submitters"
+    },
+    "/customerNotes/{phone}": {
+      "schema": { "$ref": "#/entities/CustomerNote" },
+      "description": "Admin-only internal customer notes keyed by normalized phone"
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

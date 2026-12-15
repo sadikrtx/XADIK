@@ -2,30 +2,46 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ExternalLink,
+  FolderKanban,
+  GripVertical,
   Image as ImageIcon,
   Loader2,
   Pencil,
   Plus,
-  Save,
+  Search,
+  Star,
   Trash2,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ProjectMedia, ProjectStatusBadge } from '../../components/ProjectVisual';
 import { sanitizeExternalUrl } from '../../components/SocialIcons';
 import {
   getProjectFreshBySlug,
+  reorderProjects,
   saveProject,
   toggleProjectActive,
+  toggleProjectFeatured,
 } from '../../services/adminService';
 import type { MediaItem } from '../../types/adminGrowth';
 import type { PortfolioProject, ProjectMetric, ProjectStatus } from '../../types/project';
-import { adminInputClass, adminLabelClass, ToggleSwitch } from './adminUi';
+import {
+  AdminCollapsible,
+  AdminDirtyBar,
+  AdminEmptyState,
+  adminInputClass,
+  adminLabelClass,
+  ConfirmDialog,
+  ToggleSwitch,
+  type AdminToastPayload,
+} from './adminUi';
 import { MediaPickerModal } from './MediaPickerModal';
 
 interface AdminProjectsProps {
   projects: PortfolioProject[];
   mediaItems: MediaItem[];
-  onToast: (message: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onToast: (payload: AdminToastPayload) => void;
 }
 
 interface ProjectFormState {
@@ -57,7 +73,11 @@ interface ProjectFormState {
   category: string;
   sortOrder: string;
   active: boolean;
+  featured: boolean;
 }
+
+type ProjectFilter = 'all' | ProjectStatus | 'featured';
+const PAGE_SIZE = 10;
 
 function toSlug(raw: string): string {
   return raw
@@ -98,6 +118,7 @@ function emptyProjectForm(): ProjectFormState {
     category: '',
     sortOrder: '10',
     active: true,
+    featured: false,
   };
 }
 
@@ -131,21 +152,50 @@ function projectToForm(p: PortfolioProject): ProjectFormState {
     category: p.category ?? '',
     sortOrder: String(p.sortOrder),
     active: p.active,
+    featured: Boolean(p.featured),
   };
 }
 
-export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsProps) {
+export function AdminProjects({
+  projects,
+  mediaItems,
+  onDirtyChange,
+  onToast,
+}: AdminProjectsProps) {
   const [mode, setMode] = useState<'list' | 'new' | 'edit'>('list');
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify(emptyProjectForm())
+  );
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
   const [mediaTarget, setMediaTarget] = useState<'main' | 'gallery' | null>(null);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+
+  // List search, filter, pagination, drag reorder
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<ProjectFilter>('all');
+  const [page, setPage] = useState(1);
+  const [draggingSlug, setDraggingSlug] = useState<string | null>(null);
+
+  const isDirty = mode !== 'list' && JSON.stringify(form) !== savedSnapshot;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filter]);
 
   const openNew = () => {
-    setForm(emptyProjectForm());
+    const fresh = emptyProjectForm();
+    setForm(fresh);
+    setSavedSnapshot(JSON.stringify(fresh));
     setNewGalleryUrl('');
     setErrorMsg(null);
     setMode('new');
@@ -154,13 +204,17 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
   const openEdit = async (project: PortfolioProject) => {
     setErrorMsg(null);
     setNewGalleryUrl('');
-    setForm(projectToForm(project));
+    const initial = projectToForm(project);
+    setForm(initial);
+    setSavedSnapshot(JSON.stringify(initial));
     setMode('edit');
     setLoadingFresh(true);
     try {
       const fresh = await getProjectFreshBySlug(project.slug);
       if (fresh) {
-        setForm(projectToForm(fresh));
+        const mapped = projectToForm(fresh);
+        setForm(mapped);
+        setSavedSnapshot(JSON.stringify(mapped));
       }
     } catch {
       // Keep snapshot value
@@ -173,11 +227,50 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
     setTogglingSlug(project.slug);
     try {
       await toggleProjectActive(project.slug, nextActive);
-      onToast(nextActive ? 'প্রজেক্ট চালু করা হয়েছে' : 'প্রজেক্ট লুকানো হয়েছে');
+      onToast({
+        message: nextActive ? `"${project.name}" চালু করা হয়েছে` : `"${project.name}" লুকানো হয়েছে`,
+        undoLabel: 'আনডু',
+        onUndo: () => {
+          void toggleProjectActive(project.slug, !nextActive);
+        },
+      });
     } catch {
       onToast('স্ট্যাটাস আপডেট করা যায়নি');
     } finally {
       setTogglingSlug(null);
+    }
+  };
+
+  const handleToggleFeatured = async (project: PortfolioProject) => {
+    const next = !project.featured;
+    setTogglingSlug(project.slug);
+    try {
+      await toggleProjectFeatured(project.slug, next);
+      onToast(next ? `"${project.name}" ফিচার্ড করা হয়েছে` : `"${project.name}" ফিচার্ড থেকে সরানো হয়েছে`);
+    } catch {
+      onToast('ফিচার্ড আপডেট করা যায়নি');
+    } finally {
+      setTogglingSlug(null);
+    }
+  };
+
+  const handleDropReorder = async (targetSlug: string) => {
+    if (!draggingSlug || draggingSlug === targetSlug) {
+      setDraggingSlug(null);
+      return;
+    }
+    const ordered = [...projects];
+    const fromIdx = ordered.findIndex((p) => p.slug === draggingSlug);
+    const toIdx = ordered.findIndex((p) => p.slug === targetSlug);
+    setDraggingSlug(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = ordered.splice(fromIdx, 1);
+    ordered.splice(toIdx, 0, moved);
+    try {
+      await reorderProjects(ordered.map((p) => p.slug));
+      onToast('প্রজেক্টের ক্রম আপডেট হয়েছে');
+    } catch {
+      onToast('ক্রম আপডেট করা যায়নি');
     }
   };
 
@@ -285,12 +378,15 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
           category: form.category,
           sortOrder: Number(form.sortOrder || 0),
           active: form.active,
+          featured: form.featured,
         },
         isNew
       );
-      setForm(projectToForm(freshSaved));
+      const mapped = projectToForm(freshSaved);
+      setForm(mapped);
+      setSavedSnapshot(JSON.stringify(mapped));
       setMode('edit');
-      onToast('সেভ হয়েছে');
+      onToast('প্রজেক্ট সংরক্ষণ হয়েছে');
     } catch (error) {
       if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
         setErrorMsg('এই স্লাগ দিয়ে ইতিমধ্যে একটি প্রজেক্ট আছে।');
@@ -302,17 +398,31 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
     }
   };
 
+  // Editor View
   if (mode !== 'list') {
     const isNew = mode === 'new';
     const safePreview =
       sanitizeExternalUrl(form.imageUrl) || sanitizeExternalUrl(form.galleryImages[0]);
+    const cleanSlug = toSlug(form.slug);
+    const invalidReason = !form.name.trim()
+      ? 'প্রজেক্টের নাম লিখুন'
+      : !cleanSlug
+        ? 'সঠিক URL স্লাগ লিখুন'
+        : !form.taglineBn.trim() || !form.taglineEn.trim()
+          ? 'বাংলা ও ইংরেজি ট্যাগলাইন পূরণ করুন'
+          : !form.descriptionBn.trim() || !form.descriptionEn.trim()
+            ? 'বাংলা ও ইংরেজি বিবরণ পূরণ করুন'
+            : null;
 
     return (
-      <div className="space-y-6 pb-28 min-[900px]:pb-6">
+      <div className="space-y-5 pb-20 min-[900px]:pb-6">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setMode('list')}
+            onClick={() => {
+              if (isDirty) setLeaveConfirmOpen(true);
+              else setMode('list');
+            }}
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-[#9AA7B0] hover:text-[#2DD4BF]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -330,7 +440,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
           {isNew ? 'নতুন প্রজেক্ট' : `প্রজেক্ট এডিট: ${form.name}`}
         </h1>
 
-        <form onSubmit={handleSave} className="space-y-6">
+        <form onSubmit={handleSave} className="space-y-5">
           {/* Core Info */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">মূল তথ্য</h2>
@@ -418,16 +528,16 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               </div>
 
               <div>
-                <label htmlFor="proj-sort" className={adminLabelClass}>
-                  সর্ট অর্ডার
+                <label htmlFor="proj-category" className={adminLabelClass}>
+                  ক্যাটাগরি (ঐচ্ছিক)
                 </label>
                 <input
-                  id="proj-sort"
-                  type="number"
-                  min={0}
-                  value={form.sortOrder}
-                  onChange={(e) => setForm((prev) => ({ ...prev, sortOrder: e.target.value }))}
-                  className={`${adminInputClass} tabular-nums`}
+                  id="proj-category"
+                  type="text"
+                  value={form.category}
+                  onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
+                  placeholder="যেমন: business-automation, mobile-app"
+                  className={adminInputClass}
                 />
               </div>
 
@@ -493,7 +603,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                 </label>
                 <textarea
                   id="proj-feat-bn"
-                  rows={4}
+                  rows={3}
                   value={form.featuresBnText}
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, featuresBnText: e.target.value }))
@@ -508,7 +618,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                 </label>
                 <textarea
                   id="proj-feat-en"
-                  rows={4}
+                  rows={3}
                   value={form.featuresEnText}
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, featuresEnText: e.target.value }))
@@ -517,33 +627,40 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                 />
               </div>
 
-              <div className="sm:col-span-2">
-                <label htmlFor="proj-category" className={adminLabelClass}>
-                  ক্যাটাগরি (ঐচ্ছিক — সম্পর্কিত প্রজেক্ট মেলানোর জন্য)
+              <div className="flex flex-wrap items-center gap-6 sm:col-span-2">
+                <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
+                  <ToggleSwitch
+                    checked={form.active}
+                    onChange={(next) => setForm((prev) => ({ ...prev, active: next }))}
+                    label="পোর্টফোলিওতে দেখান"
+                  />
+                  <span>পোর্টফোলিওতে চালু</span>
                 </label>
-                <input
-                  id="proj-category"
-                  type="text"
-                  value={form.category}
-                  onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
-                  placeholder="যেমন: business-automation, garments, mobile-app"
-                  className={adminInputClass}
-                />
+                <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
+                  <ToggleSwitch
+                    checked={form.featured}
+                    onChange={(next) => setForm((prev) => ({ ...prev, featured: next }))}
+                    label="ফিচার্ড প্রজেক্ট"
+                  />
+                  <span>ফিচার্ড</span>
+                </label>
               </div>
             </div>
           </div>
 
-          {/* Case Study Depth Section (Optional — Empty = Hidden on Public Page) */}
-          <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
-                কেস স্টাডি (ঐচ্ছিক — খালি রাখলে পাবলিক পেজে দেখাবে না)
-              </h2>
-              <span className="text-[12px] text-[#9AA7B0]">সমস্যা → সমাধান → ফলাফল</span>
-            </div>
-
-            {/* Client / Timeline / Role */}
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {/* Case Study — COLLAPSED BY DEFAULT */}
+          <AdminCollapsible
+            storageKey="xadik_admin_project_casestudy"
+            defaultOpen={false}
+            title="কেস স্টাডি (ঐচ্ছিক)"
+            subtitle="সমস্যা → সমাধান → ফলাফল ও মেট্রিক্স — খালি রাখলে পাবলিক পেজে দেখাবে না"
+            badge={
+              form.problemBn.trim() || form.solutionBn.trim() || form.metrics.length > 0
+                ? 'তথ্য যুক্ত আছে'
+                : 'ঐচ্ছিক'
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="proj-client" className={adminLabelClass}>
                   ক্লায়েন্ট / ইন্ডাস্ট্রি
@@ -585,7 +702,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               </div>
             </div>
 
-            {/* Problem -> Solution -> Result (BN + EN) */}
             <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="proj-problem-bn" className={adminLabelClass}>
@@ -596,7 +712,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.problemBn}
                   onChange={(e) => setForm((prev) => ({ ...prev, problemBn: e.target.value }))}
-                  placeholder="আগে কী সমস্যা ছিল..."
                   className={adminInputClass}
                 />
               </div>
@@ -609,7 +724,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.problemEn}
                   onChange={(e) => setForm((prev) => ({ ...prev, problemEn: e.target.value }))}
-                  placeholder="What problem existed before..."
                   className={adminInputClass}
                 />
               </div>
@@ -623,7 +737,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.solutionBn}
                   onChange={(e) => setForm((prev) => ({ ...prev, solutionBn: e.target.value }))}
-                  placeholder="কীভাবে সমাধান বানানো হয়েছে..."
                   className={adminInputClass}
                 />
               </div>
@@ -636,7 +749,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.solutionEn}
                   onChange={(e) => setForm((prev) => ({ ...prev, solutionEn: e.target.value }))}
-                  placeholder="How the solution was built..."
                   className={adminInputClass}
                 />
               </div>
@@ -650,7 +762,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.resultBn}
                   onChange={(e) => setForm((prev) => ({ ...prev, resultBn: e.target.value }))}
-                  placeholder="বাস্তব ফলাফল বা ইমপ্যাক্ট..."
                   className={adminInputClass}
                 />
               </div>
@@ -663,60 +774,53 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   rows={3}
                   value={form.resultEn}
                   onChange={(e) => setForm((prev) => ({ ...prev, resultEn: e.target.value }))}
-                  placeholder="Real outcome or impact..."
                   className={adminInputClass}
                 />
               </div>
             </div>
 
-            {/* Real Metrics Pairs (Value + Label) */}
             <div className="mt-5 border-t border-white/[0.06] pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[13px] font-semibold text-[#F4F1EA]">
-                    বড় মেট্রিক সংখ্যা (ঐচ্ছিক, সর্বোচ্চ ৬টি)
-                  </p>
-                  <p className="text-[12px] text-[#9AA7B0]">
-                    শুধু আসল সংখ্যা দিন — খালি রাখলে কিছুই দেখাবে না
-                  </p>
-                </div>
+                <p className="text-[13px] font-semibold text-[#F4F1EA]">
+                  বড় মেট্রিক সংখ্যা (সর্বোচ্চ ৬টি)
+                </p>
                 <button
                   type="button"
                   disabled={form.metrics.length >= 6}
                   onClick={handleAddMetric}
-                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/10 px-3 py-1.5 text-[12px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[10px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/10 px-3 py-1 text-[12px] font-semibold text-[#2DD4BF] disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>মেট্রিক যোগ করুন</span>
+                  <span>মেট্রিক যোগ</span>
                 </button>
               </div>
 
               {form.metrics.length > 0 && (
-                <div className="mt-3 space-y-2.5">
+                <div className="mt-3 space-y-2">
                   {form.metrics.map((metric, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2.5 rounded-[14px] border border-white/[0.06] bg-[#0B0F14]/70 p-3 sm:grid-cols-[140px_1fr_auto]"
+                      className="grid grid-cols-1 gap-2 rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/70 p-2.5 sm:grid-cols-[130px_1fr_auto]"
                     >
                       <input
                         type="text"
                         value={metric.value}
                         onChange={(e) => handleMetricChange(idx, 'value', e.target.value)}
-                        placeholder="মান (যেমন: 3x)"
+                        placeholder="মান (3x)"
                         className={`${adminInputClass} font-mono`}
                       />
                       <input
                         type="text"
                         value={metric.label}
                         onChange={(e) => handleMetricChange(idx, 'label', e.target.value)}
-                        placeholder="লেবেল (যেমন: দ্রুত অর্ডার কনফার্মেশন)"
+                        placeholder="লেবেল"
                         className={adminInputClass}
                       />
                       <button
                         type="button"
                         onClick={() => handleRemoveMetric(idx)}
                         aria-label="মেট্রিক সরান"
-                        className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#12181F] px-3 text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#12181F] px-3 text-[#9AA7B0] hover:text-[#F87171]"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -726,11 +830,10 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               )}
             </div>
 
-            {/* Backward-compatible quick result highlights */}
             <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="proj-results-bn" className={adminLabelClass}>
-                  সংক্ষিপ্ত ফলাফল লাইন — বাংলা (ঐচ্ছিক, সর্বোচ্চ ৩টি)
+                  সংক্ষিপ্ত ফলাফল — বাংলা (সর্বোচ্চ ৩টি)
                 </label>
                 <textarea
                   id="proj-results-bn"
@@ -739,14 +842,12 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, resultsBnText: e.target.value }))
                   }
-                  placeholder="যেমন: অর্ডার অটো-কনফার্ম চালু আছে"
                   className={adminInputClass}
                 />
               </div>
-
               <div>
                 <label htmlFor="proj-results-en" className={adminLabelClass}>
-                  Short Result Highlights — English (optional, up to 3)
+                  Short Results — English (up to 3)
                 </label>
                 <textarea
                   id="proj-results-en"
@@ -755,14 +856,13 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, resultsEnText: e.target.value }))
                   }
-                  placeholder="e.g. Auto order confirmation live"
                   className={adminInputClass}
                 />
               </div>
             </div>
-          </div>
+          </AdminCollapsible>
 
-          {/* Main Image & Multi-Image Gallery Editor */}
+          {/* Main Image & Gallery */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
             <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
               ছবি ও স্ক্রিনশট গ্যালারি
@@ -772,7 +872,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               <div className="space-y-4">
                 <div>
                   <label htmlFor="proj-img" className={adminLabelClass}>
-                    মূল কভার ছবির URL (খালি থাকলে প্রথম গ্যালারি ছবি, না থাকলে মনোগ্রাম দেখাবে)
+                    মূল কভার ছবির URL
                   </label>
                   <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <input
@@ -786,17 +886,16 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                     <button
                       type="button"
                       onClick={() => setMediaTarget('main')}
-                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF]"
                     >
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>মিডিয়া থেকে বেছে নিন</span>
+                      <span>মিডিয়া</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Gallery List with Reorder + Preview */}
                 <div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-[13px] font-medium text-[#F4F1EA]">
                       গ্যালারি স্ক্রিনশট ({form.galleryImages.length}/8)
                     </p>
@@ -804,14 +903,13 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                       type="button"
                       disabled={form.galleryImages.length >= 8}
                       onClick={() => setMediaTarget('gallery')}
-                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/[0.12] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/60 disabled:opacity-40"
+                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[10px] border border-white/[0.12] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-semibold text-[#2DD4BF] disabled:opacity-40"
                     >
-                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>মিডিয়া থেকে যোগ করুন</span>
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      <span>মিডিয়া থেকে যোগ</span>
                     </button>
                   </div>
 
-                  {/* Add Gallery URL input */}
                   <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <input
                       type="url"
@@ -823,7 +921,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                           handleAddGalleryUrl();
                         }
                       }}
-                      placeholder="https://... (স্ক্রিনশট URL পেস্ট করে যোগ করুন)"
+                      placeholder="https://... স্ক্রিনশট URL"
                       disabled={form.galleryImages.length >= 8}
                       className={`${adminInputClass} min-w-0 flex-1`}
                     />
@@ -831,14 +929,13 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                       type="button"
                       disabled={form.galleryImages.length >= 8 || !newGalleryUrl.trim()}
                       onClick={handleAddGalleryUrl}
-                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-2 text-[12.5px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-2 text-[12px] font-semibold text-[#2DD4BF] disabled:opacity-40"
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>যোগ করুন</span>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>যোগ</span>
                     </button>
                   </div>
 
-                  {/* Gallery Items List */}
                   {form.galleryImages.length > 0 && (
                     <ul className="mt-3 space-y-2">
                       {form.galleryImages.map((url, idx) => {
@@ -846,9 +943,9 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                         return (
                           <li
                             key={`${url}-${idx}`}
-                            className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/80 p-2.5 sm:flex-nowrap"
+                            className="flex flex-wrap items-center gap-2 rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/80 p-2 sm:flex-nowrap"
                           >
-                            <div className="h-12 w-16 shrink-0 overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#12181F]">
+                            <div className="h-11 w-14 shrink-0 overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#12181F]">
                               {safeThumb ? (
                                 <img
                                   src={safeThumb}
@@ -880,27 +977,27 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                                 type="button"
                                 disabled={idx === 0}
                                 onClick={() => moveGalleryImage(idx, -1)}
-                                aria-label="উপরে তুলুন"
-                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                                aria-label="উপরে"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] disabled:opacity-30"
                               >
-                                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ArrowUp className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 disabled={idx === form.galleryImages.length - 1}
                                 onClick={() => moveGalleryImage(idx, 1)}
-                                aria-label="নিচে নামান"
-                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                                aria-label="নিচে"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] disabled:opacity-30"
                               >
-                                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ArrowDown className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => removeGalleryImage(idx)}
-                                aria-label="ছবি সরান"
-                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                                aria-label="সরান"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F87171]"
                               >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
                           </li>
@@ -909,15 +1006,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                     </ul>
                   )}
                 </div>
-
-                <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
-                  <ToggleSwitch
-                    checked={form.active}
-                    onChange={(next) => setForm((prev) => ({ ...prev, active: next }))}
-                    label="পোর্টফোলিওতে দেখান"
-                  />
-                  <span>পোর্টফোলিওতে চালু (Active)</span>
-                </label>
               </div>
 
               <div>
@@ -938,26 +1026,37 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
             </p>
           )}
 
-          <div className="fixed right-0 bottom-[64px] left-0 z-30 border-t border-white/[0.08] bg-[#12181F]/95 px-4 py-3 backdrop-blur-md min-[900px]:static min-[900px]:border-0 min-[900px]:bg-transparent min-[900px]:p-0">
-            <button
-              type="submit"
-              disabled={saving}
-              className="bg-gradient-accent inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] px-6 py-2.5 text-[15px] font-bold text-[#0B0F14] shadow-[0_8px_24px_rgba(45,212,191,0.28)] disabled:opacity-70 min-[900px]:w-auto"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>সেভ হচ্ছে…</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                  <span>সেভ করুন</span>
-                </>
-              )}
-            </button>
-          </div>
+          <AdminDirtyBar
+            dirty={isDirty || isNew}
+            saving={saving}
+            disabled={Boolean(invalidReason)}
+            disabledHint={invalidReason ?? undefined}
+            submitLabel={isNew ? 'প্রজেক্ট তৈরি করুন' : 'পরিবর্তন সংরক্ষণ করুন'}
+            onReset={
+              isDirty
+                ? () => {
+                    setForm(JSON.parse(savedSnapshot) as ProjectFormState);
+                    setErrorMsg(null);
+                  }
+                : undefined
+            }
+          />
         </form>
+
+        <ConfirmDialog
+          open={leaveConfirmOpen}
+          title="অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+          description="প্রজেক্টের কিছু পরিবর্তন এখনো সংরক্ষণ করা হয়নি।"
+          confirmLabel="ফিরে যান"
+          cancelLabel="থাকুন"
+          danger
+          onCancel={() => setLeaveConfirmOpen(false)}
+          onConfirm={() => {
+            setLeaveConfirmOpen(false);
+            setMode('list');
+            onDirtyChange?.(false);
+          }}
+        />
 
         <MediaPickerModal
           open={mediaTarget !== null}
@@ -978,13 +1077,53 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
     );
   }
 
+  // List View
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (filter === 'featured' && !p.featured) return false;
+      if (filter !== 'all' && filter !== 'featured' && p.status !== filter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        p.taglineBn.toLowerCase().includes(q)
+      );
+    });
+  }, [projects, searchQuery, filter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const canDrag = !searchQuery.trim() && filter === 'all' && totalPages === 1;
+
+  const chips: Array<{ id: ProjectFilter; label: string; count: number }> = [
+    { id: 'all', label: 'সব', count: projects.length },
+    { id: 'live', label: 'লাইভ', count: projects.filter((p) => p.status === 'live').length },
+    {
+      id: 'coming-soon',
+      label: 'শীঘ্রই',
+      count: projects.filter((p) => p.status === 'coming-soon').length,
+    },
+    {
+      id: 'android',
+      label: 'অ্যান্ড্রয়েড',
+      count: projects.filter((p) => p.status === 'android').length,
+    },
+    {
+      id: 'featured',
+      label: 'ফিচার্ড',
+      count: projects.filter((p) => Boolean(p.featured)).length,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">প্রজেক্ট</h1>
           <p className="mt-1 text-[14px] text-[#9AA7B0]">
-            পোর্টফোলিও প্রজেক্টের কেস স্টাডি, গ্যালারি ছবি, মেট্রিক্স ও স্ট্যাটাস আপডেট করুন
+            ড্র্যাগ করে ক্রম সাজান, ফিচার্ড পিন করুন ও কেস স্টাডি আপডেট করুন
           </p>
         </div>
         <button
@@ -997,60 +1136,191 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
         </button>
       </div>
 
+      {/* Filter chips + Search */}
       <div className="space-y-3">
-        {projects.map((project) => {
-          const thumbUrl = project.imageUrl?.trim() || project.galleryImages?.[0]?.trim() || '';
-          return (
-            <div
-              key={project.slug}
-              className="flex flex-col gap-4 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-            >
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
-                  <ProjectMedia name={project.name} imageUrl={thumbUrl} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
-                      {project.name}
-                    </h2>
-                    <ProjectStatusBadge status={project.status} />
-                  </div>
-                  <p className="mt-1 truncate text-[12px] text-[#9AA7B0]">
-                    /{project.slug} · অর্ডার #{project.sortOrder}
-                    {project.galleryImages && project.galleryImages.length > 0
-                      ? ` · ${project.galleryImages.length} ছবি`
-                      : ''}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
-                <div className="flex items-center gap-2">
-                  <ToggleSwitch
-                    checked={project.active}
-                    disabled={togglingSlug === project.slug}
-                    onChange={(next) => void handleToggleActive(project, next)}
-                    label={`${project.name} চালু/বন্ধ`}
-                  />
-                  <span className="text-[12px] text-[#9AA7B0]">
-                    {project.active ? 'চালু' : 'বন্ধ'}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => void openEdit(project)}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+        <div className="admin-no-scrollbar flex items-center gap-2 overflow-x-auto">
+          {chips.map((chip) => {
+            const active = filter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilter(chip.id)}
+                className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-gradient-accent text-[#0B0F14]'
+                    : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F4F1EA]'
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums ${
+                    active ? 'bg-[#0B0F14]/20 text-[#0B0F14]' : 'bg-white/[0.06] text-[#9AA7B0]'
+                  }`}
                 >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>এডিট</span>
-                </button>
-              </div>
-            </div>
-          );
-        })}
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#9AA7B0]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="প্রজেক্টের নাম বা স্লাগ খুঁজুন…"
+            className={`${adminInputClass} pl-10`}
+          />
+        </div>
       </div>
+
+      {filtered.length === 0 ? (
+        <AdminEmptyState
+          icon={FolderKanban}
+          title="কোনো প্রজেক্ট পাওয়া যায়নি"
+          description="সার্চ বা ফিল্টার বদলে দেখুন অথবা নতুন প্রজেক্ট যোগ করুন।"
+          actionLabel={projects.length === 0 ? 'নতুন প্রজেক্ট' : undefined}
+          onAction={projects.length === 0 ? openNew : undefined}
+        />
+      ) : (
+        <div className="space-y-2.5">
+          {paged.map((project) => {
+            const thumbUrl =
+              project.imageUrl?.trim() || project.galleryImages?.[0]?.trim() || '';
+            const safeLive = sanitizeExternalUrl(project.liveUrl);
+
+            return (
+              <div
+                key={project.slug}
+                draggable={canDrag}
+                onDragStart={() => setDraggingSlug(project.slug)}
+                onDragOver={(e) => {
+                  if (canDrag) e.preventDefault();
+                }}
+                onDrop={() => {
+                  if (canDrag) void handleDropReorder(project.slug);
+                }}
+                className={`flex flex-col gap-3.5 rounded-[18px] border bg-[#12181F] p-4 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  draggingSlug === project.slug
+                    ? 'border-[#2DD4BF]/60 opacity-70'
+                    : 'border-white/[0.06]'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  {canDrag && (
+                    <span
+                      title="ড্র্যাগ করে ক্রম সাজান"
+                      className="hidden cursor-grab text-[#9AA7B0]/50 hover:text-[#F4F1EA] sm:inline-flex"
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  )}
+                  <div className="h-12 w-16 shrink-0 overflow-hidden rounded-[10px] border border-white/[0.06] bg-[#0B0F14]">
+                    <ProjectMedia name={project.name} imageUrl={thumbUrl} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                        {project.name}
+                      </h2>
+                      <ProjectStatusBadge status={project.status} />
+                    </div>
+                    <p className="mt-0.5 truncate text-[12px] text-[#9AA7B0]">
+                      /{project.slug}
+                      {project.galleryImages && project.galleryImages.length > 0
+                        ? ` · ${project.galleryImages.length} ছবি`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2.5 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={togglingSlug === project.slug}
+                      onClick={() => void handleToggleFeatured(project)}
+                      aria-label={project.featured ? 'ফিচার্ড সরান' : 'ফিচার্ড করুন'}
+                      title={project.featured ? 'ফিচার্ড' : 'ফিচার্ড করুন'}
+                      className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border transition-colors ${
+                        project.featured
+                          ? 'border-[#E9A426]/45 bg-[#E9A426]/15 text-[#E9A426]'
+                          : 'border-white/[0.08] bg-[#0B0F14] text-[#9AA7B0] hover:text-[#E9A426]'
+                      }`}
+                    >
+                      <Star
+                        className="h-4 w-4"
+                        fill={project.featured ? 'currentColor' : 'none'}
+                      />
+                    </button>
+
+                    {safeLive && (
+                      <a
+                        href={safeLive}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="লাইভ প্রিভিউ"
+                        title="লাইভ দেখুন"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#2DD4BF]/45 hover:text-[#2DD4BF]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    )}
+
+                    <ToggleSwitch
+                      checked={project.active}
+                      disabled={togglingSlug === project.slug}
+                      onChange={(next) => void handleToggleActive(project, next)}
+                      label={`${project.name} চালু/বন্ধ`}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void openEdit(project)}
+                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/[0.10] bg-[#0B0F14] px-3 py-1.5 text-[12px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>এডিট</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 pt-1 text-[13px] text-[#9AA7B0]">
+          <span className="tabular-nums">
+            পৃষ্ঠা {safePage} / {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-white/[0.10] bg-[#12181F] px-3 py-1 text-[12px] font-semibold text-[#F4F1EA] disabled:opacity-40"
+            >
+              আগের
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-[10px] border border-white/[0.10] bg-[#12181F] px-3 py-1 text-[12px] font-semibold text-[#F4F1EA] disabled:opacity-40"
+            >
+              পরের
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

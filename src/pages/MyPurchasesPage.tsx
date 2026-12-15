@@ -54,6 +54,7 @@ function StatusBadge({ status, label }: { status: OrderStatus; label: string }) 
     paid: 'border-[#E9A426]/35 bg-[#E9A426]/12 text-[#E9A426]',
     pending: 'border-white/[0.14] bg-white/[0.06] text-[#9AA7B0]',
     failed: 'border-[#F87171]/35 bg-[#F87171]/12 text-[#F87171]',
+    refunded: 'border-[#E9A426]/35 bg-[#E9A426]/12 text-[#E9A426]',
   };
 
   return (
@@ -281,7 +282,13 @@ export function MyPurchasesPage() {
 
                 <StatusBadge
                   status={foundOrder.status}
-                  label={t.myPurchases.statusLabels[foundOrder.status]}
+                  label={
+                    foundOrder.status === 'refunded'
+                      ? lang === 'bn'
+                        ? 'রিফান্ডেড'
+                        : 'Refunded'
+                      : t.myPurchases.statusLabels[foundOrder.status]
+                  }
                 />
               </div>
 

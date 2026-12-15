@@ -208,6 +208,43 @@ button {
   }
 }
 
+/* Admin panel: completely hide OS scrollbars everywhere while keeping full wheel/touch/keyboard scrolling */
+html.admin-active,
+body.admin-active,
+.admin-shell,
+.admin-shell *,
+.admin-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
+html.admin-active::-webkit-scrollbar,
+body.admin-active::-webkit-scrollbar,
+.admin-shell::-webkit-scrollbar,
+.admin-shell *::-webkit-scrollbar,
+.admin-no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 
+/* Clean invoice print view inside Admin */
+@media print {
+  .admin-print-hidden {
+    display: none !important;
+  }
 
+  html.admin-active,
+  body.admin-active {
+    background: #ffffff !important;
+    color: #0b0f14 !important;
+  }
+
+  .admin-invoice-print {
+    display: block !important;
+    background: #ffffff !important;
+    color: #0b0f14 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+  }
+}
