@@ -237,7 +237,7 @@ export function Testimonials() {
           subtitle={t.testimonials.subtitle}
         />
 
-        {/* Mobile: 1-card scroll-snap carousel | Desktop (md+): up to 3-column grid */}
+        {/* Mobile (< md): swipeable scroll-snap carousel */}
         <div
           ref={carouselRef}
           onScroll={handleCarouselScroll}
@@ -245,28 +245,17 @@ export function Testimonials() {
           onMouseLeave={() => setIsPaused(false)}
           onTouchStart={() => setIsPaused(true)}
           onTouchEnd={() => setIsPaused(false)}
-          className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:pb-0 lg:grid-cols-3"
+          className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden"
         >
-          {displayedReviews.map((review, index) => (
-            <motion.article
+          {displayedReviews.map((review) => (
+            <article
               key={review.id}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{
-                duration: 0.5,
-                delay: prefersReducedMotion ? 0 : Math.min(index * 0.06, 0.3),
-                ease: EASE_CURVE,
-              }}
-              className="flex w-full shrink-0 snap-center flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 transition-colors duration-200 hover:border-white/[0.12] md:w-auto"
+              className="flex w-full shrink-0 snap-center flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6"
             >
               <div>
                 <div className="flex items-center justify-between gap-3">
                   <StarRatingDisplay rating={review.rating} />
-                  <Quote
-                    className="h-5 w-5 text-[#2DD4BF]/30"
-                    aria-hidden="true"
-                  />
+                  <Quote className="h-5 w-5 text-[#2DD4BF]/30" aria-hidden="true" />
                 </div>
                 <p className="mt-4 text-[15px] leading-[1.75] text-[#F4F1EA]/90">
                   “{review.text}”
@@ -291,8 +280,136 @@ export function Testimonials() {
                   )}
                 </div>
               </div>
-            </motion.article>
+            </article>
           ))}
+        </div>
+
+        {/* Desktop (md+): One large featured quote card + smaller cards beside it */}
+        <div className="mt-10 hidden md:block">
+          {displayedReviews.length === 1 ? (
+            <motion.article
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.55, ease: EASE_CURVE }}
+              className="mx-auto flex max-w-[760px] flex-col justify-between rounded-[20px] border border-[#2DD4BF]/20 bg-[#12181F] p-8"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <StarRatingDisplay rating={displayedReviews[0].rating} />
+                  <Quote className="h-7 w-7 text-[#2DD4BF]/35" aria-hidden="true" />
+                </div>
+                <p className="font-display mt-5 text-[20px] font-semibold leading-[1.6] text-[#F4F1EA]">
+                  “{displayedReviews[0].text}”
+                </p>
+              </div>
+              <div className="mt-7 flex items-center gap-3.5 border-t border-white/[0.06] pt-5">
+                <div
+                  aria-hidden="true"
+                  className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[14px] font-bold text-[#2DD4BF]"
+                >
+                  {getInitials(displayedReviews[0].name)}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                    {displayedReviews[0].name}
+                  </p>
+                  {displayedReviews[0].productName && (
+                    <p className="mt-0.5 truncate text-[13px] font-medium text-[#2DD4BF]">
+                      {displayedReviews[0].productName}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </motion.article>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Featured Lead Quote Card */}
+              <motion.article
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.55, ease: EASE_CURVE }}
+                className="flex flex-col justify-between rounded-[20px] border border-[#2DD4BF]/25 bg-[#12181F] p-8 lg:col-span-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <StarRatingDisplay rating={displayedReviews[0].rating} />
+                    <Quote className="h-8 w-8 text-[#2DD4BF]/35" aria-hidden="true" />
+                  </div>
+                  <p className="font-display mt-6 text-[20px] font-semibold leading-[1.6] text-[#F4F1EA]">
+                    “{displayedReviews[0].text}”
+                  </p>
+                </div>
+
+                <div className="mt-8 flex items-center gap-3.5 border-t border-white/[0.06] pt-5">
+                  <div
+                    aria-hidden="true"
+                    className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[14px] font-bold text-[#2DD4BF]"
+                  >
+                    {getInitials(displayedReviews[0].name)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                      {displayedReviews[0].name}
+                    </p>
+                    {displayedReviews[0].productName && (
+                      <p className="mt-0.5 truncate text-[13px] font-medium text-[#2DD4BF]">
+                        {displayedReviews[0].productName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </motion.article>
+
+              {/* Smaller Cards Beside It */}
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-7">
+                {displayedReviews.slice(1).map((review, index) => (
+                  <motion.article
+                    key={review.id}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{
+                      duration: 0.5,
+                      delay: prefersReducedMotion ? 0 : Math.min((index + 1) * 0.06, 0.3),
+                      ease: EASE_CURVE,
+                    }}
+                    className="flex flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 transition-colors duration-200 hover:border-white/[0.12]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <StarRatingDisplay rating={review.rating} />
+                        <Quote className="h-4 w-4 text-[#2DD4BF]/25" aria-hidden="true" />
+                      </div>
+                      <p className="mt-3.5 text-[14.5px] leading-[1.7] text-[#F4F1EA]/90">
+                        “{review.text}”
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex items-center gap-3 border-t border-white/[0.06] pt-3.5">
+                      <div
+                        aria-hidden="true"
+                        className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[12px] font-bold text-[#2DD4BF]"
+                      >
+                        {getInitials(review.name)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display truncate text-[13.5px] font-semibold text-[#F4F1EA]">
+                          {review.name}
+                        </p>
+                        {review.productName && (
+                          <p className="mt-0.5 truncate text-[12px] font-medium text-[#2DD4BF]">
+                            {review.productName}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Small pagination dots on mobile only */}

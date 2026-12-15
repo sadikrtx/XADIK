@@ -1,6 +1,7 @@
 import { ArrowUpDown, PackageSearch, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { HowToBuyStrip } from '../components/HowToBuyStrip';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { useLanguage } from '../context/LanguageContext';
@@ -131,6 +132,12 @@ export function StorePage() {
           </Link>
         </header>
 
+        {/* How-to-Buy Strip directly under Store page header */}
+        <HowToBuyStrip
+          hasPricedProducts={products.some((p) => p.price > 0)}
+          className="mb-7"
+        />
+
         {/* Sticky Toolbar */}
         <div className="sticky top-[64px] z-30 -mx-4 border-y border-white/[0.06] bg-[#0B0F14]/92 px-4 py-3.5 backdrop-blur-md sm:-mx-5 sm:px-5 min-[900px]:top-[72px]">
           <div className="flex flex-col gap-3">
@@ -142,7 +149,7 @@ export function StorePage() {
                   aria-hidden="true"
                 />
                 <input
-                  type="search"
+                  type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.store.searchPlaceholder}
@@ -190,7 +197,7 @@ export function StorePage() {
               </div>
             </div>
 
-            {/* Bottom row: Category chips + Result count + My Purchases quick link */}
+            {/* Bottom row: Category chips + Result count */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Categories">
                 {categoryChips.map((chip) => {
@@ -214,19 +221,10 @@ export function StorePage() {
                 })}
               </div>
 
-              <div className="flex items-center gap-3 text-[13px] text-[#9AA7B0]">
+              <div className="flex items-center text-[13px] text-[#9AA7B0]">
                 <span className="tabular-nums">
                   {t.store.resultsCountTemplate.replace('{count}', String(filteredProducts.length))}
                 </span>
-                <span className="text-white/[0.15]" aria-hidden="true">
-                  ·
-                </span>
-                <Link
-                  to="/my-purchases"
-                  className="font-medium text-[#2DD4BF] transition-opacity duration-200 hover:opacity-80"
-                >
-                  {t.store.myPurchasesLink}
-                </Link>
               </div>
             </div>
           </div>

@@ -39,6 +39,7 @@ export interface TranslationDictionary {
     secondaryCta: string;
     chipAiProducts: string;
     chipAutoDelivery: string;
+    chipDirectSupport: string;
     photoAlt: string;
     scrollDown: string;
   };
@@ -47,6 +48,13 @@ export interface TranslationDictionary {
     title: string;
     subtitle: string;
     examplePrefix: string;
+    packagesEyebrow: string;
+    packagesTitle: string;
+    packagesSubtitle: string;
+    popularBadge: string;
+    startingFromTemplate: string;
+    byDiscussion: string;
+    defaultPackageCta: string;
     items: ServiceItemCopy[];
   };
   portfolio: {
@@ -70,6 +78,19 @@ export interface TranslationDictionary {
     relatedTitle: string;
     detailCtaTitle: string;
     detailCtaButton: string;
+    wantSimilarCta: string;
+    clientLabel: string;
+    timelineLabel: string;
+    roleLabel: string;
+    storyEyebrow: string;
+    problemTitle: string;
+    solutionTitle: string;
+    resultTitle: string;
+    metricsTitle: string;
+    tapToEnlarge: string;
+    lightboxClose: string;
+    lightboxPrev: string;
+    lightboxNext: string;
     notFoundTitle: string;
     notFoundSubtitle: string;
     backToPortfolio: string;
@@ -90,6 +111,8 @@ export interface TranslationDictionary {
   faq: {
     eyebrow: string;
     title: string;
+    manualPaymentAnswer: string;
+    manualDeliveryAnswer: string;
     items: FaqItemCopy[];
   };
   workedWith: {
@@ -165,8 +188,10 @@ export interface TranslationDictionary {
     whatsappCta: string;
     allRightsReserved: string;
     payWithPayVerify: string;
+    directWhatsappSupport: string;
     privacy: string;
     terms: string;
+    refundPolicy: string;
     blogLink: string;
     sitemapLink: string;
     closeModal: string;
@@ -204,6 +229,7 @@ export interface TranslationDictionary {
       account: string;
       manual: string;
     };
+    digitalAccessBadge: string;
   };
   productDetail: {
     breadcrumbStore: string;
@@ -218,11 +244,24 @@ export interface TranslationDictionary {
       license: string;
       account: string;
       manual: string;
+      directManual: string;
+      inquiryPending: string;
     };
     buyNowButton: string;
     trustPayVerify: string;
+    trustDirectOrder: string;
+    trustPriceComingSoon: string;
     trustAutoDelivery: string;
+    trustManualDelivery: string;
     trustWhatsappSupport: string;
+    specs: {
+      title: string;
+      planName: string;
+      duration: string;
+      accountType: string;
+      deliveryMethod: string;
+      warranty: string;
+    };
     relatedTitle: string;
   };
   myPurchases: {
@@ -388,9 +427,12 @@ export interface TranslationDictionary {
     relatedProjectTitle: string;
     viewProjectButton: string;
     readMoreTitle: string;
+    readingTimeTemplate: string;
+    shareFacebook: string;
     shareWhatsapp: string;
     copyLink: string;
     linkCopied: string;
+    authorLabel: string;
     emptyTitle: string;
     emptySubtitle: string;
     emptyCategoryNote: string;
@@ -451,6 +493,206 @@ export interface TranslationDictionary {
     blogTitle: string;
     emptyBlog: string;
   };
+  notFound: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    checkoutMissingTitle: string;
+    checkoutMissingSubtitle: string;
+    homeButton: string;
+    storeButton: string;
+  };
+  adminAuth: {
+    loginTitle: string;
+    loginSubtitle: string;
+    checkingAccount: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
+    loginButton: string;
+    loggingInButton: string;
+    dividerOr: string;
+    googleButton: string;
+    googleLoadingButton: string;
+    forgotPasswordLink: string;
+    forgotPasswordTitle: string;
+    forgotPasswordSubtitle: string;
+    sendResetButton: string;
+    sendingResetButton: string;
+    resetNeutralSuccess: string;
+    backToLogin: string;
+    backToSite: string;
+    deniedTitle: string;
+    logoutButton: string;
+    verifyEmailTitle: string;
+    verifyEmailSubtitle: string;
+    sendVerifyEmailButton: string;
+    verifyEmailSent: string;
+    recheckVerifyButton: string;
+    linkGoogleTitle: string;
+    linkGoogleSubtitle: string;
+    linkGoogleSubmit: string;
+    linkGoogleSubmitting: string;
+    mfaTitle: string;
+    mfaSubtitle: string;
+    mfaCodeLabel: string;
+    mfaCodePlaceholder: string;
+    mfaVerifyButton: string;
+    mfaVerifyingButton: string;
+    errors: {
+      emailRequired: string;
+      emailInvalid: string;
+      passwordRequired: string;
+      wrongCredential: string;
+      tooManyRequests: string;
+      networkError: string;
+      emailProviderDisabled: string;
+      popupClosed: string;
+      popupBlocked: string;
+      genericLoginFailed: string;
+      mfaInvalidCode: string;
+      mfaCodeRequired: string;
+      linkFailed: string;
+      genericResetFailed: string;
+      emailNotVerifiedYet: string;
+    };
+    securityCard: {
+      title: string;
+      subtitle: string;
+      accountLabel: string;
+      googleLabel: string;
+      passwordLabel: string;
+      connectedBadge: string;
+      notConnectedBadge: string;
+      passwordSetBadge: string;
+      passwordNotSetBadge: string;
+      setPasswordButton: string;
+      changePasswordButton: string;
+      linkGoogleButton: string;
+      linkingGoogleButton: string;
+      emailProviderDisabledNote: string;
+      sessionReauthNotice: string;
+      tfaTitle: string;
+      tfaSubtitle: string;
+      tfaOnBadge: string;
+      tfaOffBadge: string;
+      tfaEnableButton: string;
+      tfaDisableButton: string;
+      tfaUnavailableNote: string;
+      tfaCheckingNote: string;
+      passwordModalSetTitle: string;
+      passwordModalChangeTitle: string;
+      newPasswordLabel: string;
+      confirmPasswordLabel: string;
+      minLengthHint: string;
+      strengthWeak: string;
+      strengthMedium: string;
+      strengthStrong: string;
+      passwordsMismatch: string;
+      passwordTooShort: string;
+      savePasswordButton: string;
+      savingPasswordButton: string;
+      passwordSavedToast: string;
+      passwordChangedToast: string;
+      googleLinkedToast: string;
+      reauthTitle: string;
+      reauthSubtitle: string;
+      reauthGoogleButton: string;
+      reauthCurrentPasswordLabel: string;
+      reauthCurrentPasswordButton: string;
+      reauthCancelButton: string;
+      tfaSetupTitle: string;
+      tfaSetupSubtitle: string;
+      tfaSecretLabel: string;
+      tfaScanHint: string;
+      tfaConfirmLabel: string;
+      tfaActivateButton: string;
+      tfaActivatingButton: string;
+      tfaActivatedToast: string;
+      tfaDisableTitle: string;
+      tfaDisableSubtitle: string;
+      tfaDisableConfirmButton: string;
+      tfaDisablingButton: string;
+      tfaDisabledToast: string;
+      copySecretButton: string;
+      secretCopiedToast: string;
+    };
+  };
+  whatsappFloat: {
+    tooltip: string;
+    ariaLabel: string;
+    prefillMessage: string;
+  };
+  howToBuy: {
+    eyebrow: string;
+    title: string;
+    step1Title: string;
+    step1Desc: string;
+    step2TitlePayVerify: string;
+    step2DescPayVerify: string;
+    step2TitleWhatsapp: string;
+    step2DescWhatsapp: string;
+    step3Title: string;
+    step3DescPayVerify: string;
+    step3DescManual: string;
+  };
+  demoBooking: {
+    ctaButton: string;
+    productCtaButton: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    closeLabel: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    productLabel: string;
+    customProjectOption: string;
+    timeLabel: string;
+    timeSlots: {
+      morning: string;
+      noon: string;
+      afternoon: string;
+      night: string;
+    };
+    messageLabel: string;
+    messagePlaceholder: string;
+    submitButton: string;
+    submittingButton: string;
+    submitError: string;
+    successTitle: string;
+    successBody: string;
+    whatsappFallbackCta: string;
+    whatsappPrefillTemplate: string;
+    doneButton: string;
+    errors: {
+      nameRequired: string;
+      phoneRequired: string;
+      phoneInvalid: string;
+      productRequired: string;
+      timeRequired: string;
+    };
+  };
+  productReviews: {
+    eyebrow: string;
+    title: string;
+    reviewsCountTemplate: string;
+  };
+  pwaInstall: {
+    title: string;
+    subtitle: string;
+    installButton: string;
+    iosHowToButton: string;
+    dismissAria: string;
+    iosModalTitle: string;
+    iosStep1: string;
+    iosStep2: string;
+    iosDoneButton: string;
+  };
 }
 
 export const translations: Record<Language, TranslationDictionary> = {
@@ -474,6 +716,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       secondaryCta: 'আমার কাজ দেখুন',
       chipAiProducts: 'AI Products',
       chipAutoDelivery: 'অটো ডেলিভারি',
+      chipDirectSupport: 'সরাসরি সাপোর্ট',
       photoAlt: 'Sadik — AI Tools & Web App Builder পোর্ট্রেট',
       scrollDown: 'নিচে স্ক্রল করুন',
     },
@@ -482,6 +725,13 @@ export const translations: Record<Language, TranslationDictionary> = {
       title: 'আমি যা বানিয়ে দিই',
       subtitle: 'আইডিয়া থেকে লাইভ প্রোডাক্ট — ডিজাইন, ডেভেলপমেন্ট আর অটোমেশন একসাথে।',
       examplePrefix: 'উদাহরণ:',
+      packagesEyebrow: 'সার্ভিস প্যাকেজ',
+      packagesTitle: 'স্বচ্ছ প্যাকেজ ও শুরুর মূল্য',
+      packagesSubtitle: 'প্রজেক্টের ধরন অনুযায়ী পরিষ্কার ধারণা — চূড়ান্ত বাজেট আলোচনার মাধ্যমে ঠিক হয়।',
+      popularBadge: 'সবচেয়ে জনপ্রিয়',
+      startingFromTemplate: 'শুরু {price} থেকে',
+      byDiscussion: 'আলোচনা সাপেক্ষে',
+      defaultPackageCta: 'প্যাকেজটি নিয়ে কথা বলুন',
       items: [
         {
           id: 'webApp',
@@ -525,11 +775,24 @@ export const translations: Record<Language, TranslationDictionary> = {
       comingSoonNote: 'এই প্রজেক্টটি শীঘ্রই লাইভ হচ্ছে',
       androidAppNote: 'এটি একটি Android অ্যাপ',
       seeInStore: 'স্টোরে দেখুন',
-      galleryTitle: 'গ্যালারি',
+      galleryTitle: 'স্ক্রিনশট গ্যালারি',
       resultsTitle: 'ফলাফল',
       relatedTitle: 'আরও প্রজেক্ট',
       detailCtaTitle: 'এরকম কিছু বানাতে চান?',
       detailCtaButton: 'WhatsApp-এ কথা বলুন',
+      wantSimilarCta: 'এরকম প্রজেক্ট চাই',
+      clientLabel: 'ক্লায়েন্ট / ইন্ডাস্ট্রি',
+      timelineLabel: 'সময়কাল',
+      roleLabel: 'আমার ভূমিকা',
+      storyEyebrow: 'কেস স্টাডি',
+      problemTitle: 'সমস্যা',
+      solutionTitle: 'সমাধান',
+      resultTitle: 'ফলাফল',
+      metricsTitle: 'মূল ফলাফল ও পরিসংখ্যান',
+      tapToEnlarge: 'বড় করে দেখতে ক্লিক করুন',
+      lightboxClose: 'বন্ধ করুন',
+      lightboxPrev: 'আগের ছবি',
+      lightboxNext: 'পরের ছবি',
       notFoundTitle: 'প্রজেক্টটি পাওয়া যায়নি',
       notFoundSubtitle: 'তুমি যে প্রজেক্টটি খুঁজছো তা এখন উপলব্ধ নয় বা সরিয়ে নেওয়া হয়েছে।',
       backToPortfolio: 'পোর্টফোলিওতে ফিরে যাও',
@@ -575,6 +838,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     faq: {
       eyebrow: 'FAQ',
       title: 'সাধারণ প্রশ্ন',
+      manualPaymentAnswer:
+        'অর্ডার সাবমিট করার পর প্রদর্শিত অর্ডার আইডি নিয়ে সরাসরি WhatsApp-এ যোগাযোগ করলে bKash / Nagad পেমেন্ট সম্পূর্ণ করা হয়।',
+      manualDeliveryAnswer:
+        'অর্ডার ও পেমেন্ট কনফার্ম হওয়ার পর প্রতিটি প্রোডাক্ট ও সাবস্ক্রিপশন সরাসরি ম্যানুয়াল প্রসেসিংয়ের মাধ্যমে দ্রুত ডেলিভারি করা হয় এবং WhatsApp-এ জানিয়ে দেওয়া হয়।',
       items: [
         {
           id: 'timeline',
@@ -686,8 +953,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       whatsappCta: 'WhatsApp-এ কথা বলুন',
       allRightsReserved: 'সর্বস্বত্ব সংরক্ষিত।',
       payWithPayVerify: 'PayVerify অটো-পেমেন্ট সমর্থিত',
+      directWhatsappSupport: 'WhatsApp-এ সরাসরি অর্ডার ও সাপোর্ট',
       privacy: 'প্রাইভেসি পলিসি',
       terms: 'শর্তাবলি (Terms)',
+      refundPolicy: 'রিফান্ড ও রিপ্লেসমেন্ট পলিসি',
       blogLink: 'ব্লগ ও কেস স্টাডি',
       sitemapLink: 'সাইটম্যাপ',
       closeModal: 'বন্ধ করুন',
@@ -726,6 +995,7 @@ export const translations: Record<Language, TranslationDictionary> = {
         account: 'অটো অ্যাকাউন্ট',
         manual: 'ম্যানুয়াল প্রসেসিং',
       },
+      digitalAccessBadge: 'ডিজিটাল অ্যাক্সেস',
     },
     productDetail: {
       breadcrumbStore: 'স্টোর',
@@ -740,11 +1010,24 @@ export const translations: Record<Language, TranslationDictionary> = {
         license: 'তাৎক্ষণিক অটো ডেলিভারি — পেমেন্ট কনফার্ম হলেই ইউনিক লাইসেন্স কী সাথে সাথে পাবে।',
         account: 'তাৎক্ষণিক অটো ডেলিভারি — পেমেন্ট কনফার্ম হলেই অ্যাকাউন্ট অ্যাক্টিভেশন সম্পন্ন হবে।',
         manual: 'পেমেন্ট কনফার্মের পর অর্ডারটি প্রসেসিং অবস্থায় থাকবে এবং দ্রুত ম্যানুয়ালি ডেলিভারি সম্পন্ন করে জানানো হবে।',
+        directManual: 'অর্ডার কনফার্মের পর সরাসরি আপনার ইমেইল বা WhatsApp-এ ডেলিভারি পৌঁছে দেওয়া হবে।',
+        inquiryPending: 'দাম ও বিস্তারিত জানতে WhatsApp-এ মেসেজ করুন — অর্ডার কনফার্মের পর সরাসরি ডেলিভারি ও সেটআপ সাপোর্ট পাবেন।',
       },
       buyNowButton: 'এখনই কিনুন',
       trustPayVerify: 'PayVerify নিরাপদ পেমেন্ট',
+      trustDirectOrder: 'সরাসরি WhatsApp অর্ডার',
+      trustPriceComingSoon: 'দাম জানতে WhatsApp-এ মেসেজ',
       trustAutoDelivery: 'অটো ডেলিভারি সিস্টেম',
+      trustManualDelivery: 'দ্রুত ম্যানুয়াল ডেলিভারি',
       trustWhatsappSupport: 'সরাসরি WhatsApp সাপোর্ট',
+      specs: {
+        title: 'সাবস্ক্রিপশন ও ডেলিভারি বিবরণ',
+        planName: 'প্ল্যান',
+        duration: 'মেয়াদ',
+        accountType: 'অ্যাকাউন্টের ধরন',
+        deliveryMethod: 'ডেলিভারি পদ্ধতি',
+        warranty: 'ওয়ারেন্টি ও সাপোর্ট',
+      },
       relatedTitle: 'একই ক্যাটাগরির আরও প্রোডাক্ট',
     },
     myPurchases: {
@@ -914,9 +1197,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       relatedProjectTitle: 'সম্পর্কিত প্রজেক্ট',
       viewProjectButton: 'প্রজেক্ট দেখুন',
       readMoreTitle: 'আরও পড়ুন',
+      readingTimeTemplate: '~{min} মিনিট পড়া',
+      shareFacebook: 'Facebook-এ শেয়ার',
       shareWhatsapp: 'WhatsApp-এ শেয়ার',
       copyLink: 'লিংক কপি',
       linkCopied: 'লিংক কপি হয়েছে',
+      authorLabel: 'লেখক',
       emptyTitle: 'এখনো কোনো লেখা প্রকাশিত হয়নি',
       emptySubtitle: 'নতুন কেস স্টাডি ও গাইড প্রকাশিত হলে এখানেই দেখতে পাবে।',
       emptyCategoryNote: 'এই ক্যাটাগরিতে এখনো কোনো লেখা নেই।',
@@ -977,6 +1263,215 @@ export const translations: Record<Language, TranslationDictionary> = {
       blogTitle: 'ব্লগ ও কেস স্টাডি',
       emptyBlog: 'এখনো কোনো প্রকাশিত লেখা নেই।',
     },
+    notFound: {
+      eyebrow: 'ত্রুটি ৪০৪',
+      title: 'পেজটা পাওয়া যায়নি',
+      subtitle: 'আপনি যে পেজটি খুঁজছেন তা সরানো হয়েছে বা লিংকটি সঠিক নয়।',
+      checkoutMissingTitle: 'প্রোডাক্টটি নির্বাচন করা হয়নি',
+      checkoutMissingSubtitle: 'চেকআউট করতে অনুগ্রহ করে স্টোর থেকে একটি প্রোডাক্ট বেছে নিন।',
+      homeButton: 'হোমে ফিরে যান',
+      storeButton: 'স্টোর দেখুন',
+    },
+    adminAuth: {
+      loginTitle: 'অ্যাডমিন প্যানেল',
+      loginSubtitle: 'শুধুমাত্র অনুমোদিত ওনার অ্যাকাউন্ট দিয়ে লগইন করুন।',
+      checkingAccount: 'অ্যাকাউন্ট যাচাই করা হচ্ছে…',
+      emailLabel: 'ইমেইল',
+      emailPlaceholder: 'you@example.com',
+      passwordLabel: 'পাসওয়ার্ড',
+      passwordPlaceholder: '••••••••',
+      showPasswordAria: 'পাসওয়ার্ড দেখান',
+      hidePasswordAria: 'পাসওয়ার্ড লুকান',
+      loginButton: 'লগইন করুন',
+      loggingInButton: 'লগইন হচ্ছে…',
+      dividerOr: 'অথবা',
+      googleButton: 'Google দিয়ে লগইন করুন',
+      googleLoadingButton: 'Google-এ যাচাই হচ্ছে…',
+      forgotPasswordLink: 'পাসওয়ার্ড ভুলে গেছেন?',
+      forgotPasswordTitle: 'পাসওয়ার্ড রিসেট',
+      forgotPasswordSubtitle: 'আপনার অ্যাডমিন ইমেইল দিন — অ্যাকাউন্ট থাকলে রিসেট লিংক পাঠানো হবে।',
+      sendResetButton: 'রিসেট লিংক পাঠান',
+      sendingResetButton: 'পাঠানো হচ্ছে…',
+      resetNeutralSuccess: 'ওই email-এ account থাকলে reset link পাঠানো হয়েছে',
+      backToLogin: '← লগইনে ফিরুন',
+      backToSite: '← সাইটে ফিরুন',
+      deniedTitle: 'এই অ্যাকাউন্টের অ্যাক্সেস নেই',
+      logoutButton: 'লগআউট',
+      verifyEmailTitle: 'ইমেইল ভেরিফিকেশন বাকি',
+      verifyEmailSubtitle:
+        'নিরাপত্তার জন্য আপনার ইমেইল ভেরিফাই করা প্রয়োজন। ভেরিফিকেশন লিংক পাঠিয়ে ইনবক্স চেক করুন অথবা Google দিয়ে লগইন করুন।',
+      sendVerifyEmailButton: 'ভেরিফিকেশন ইমেইল পাঠান',
+      verifyEmailSent: 'ভেরিফিকেশন ইমেইল পাঠানো হয়েছে — ইনবক্স ও স্প্যাম ফোল্ডার চেক করুন।',
+      recheckVerifyButton: 'ভেরিফাই হয়েছে — পুনরায় চেক করুন',
+      linkGoogleTitle: 'একই অ্যাকাউন্টে Google যুক্ত করুন',
+      linkGoogleSubtitle:
+        'এই ইমেইলে আগে থেকে পাসওয়ার্ড অ্যাকাউন্ট আছে। পাসওয়ার্ড দিয়ে একবার যাচাই করলে Google ও পাসওয়ার্ড দুটিই একই অ্যাডমিন অ্যাকাউন্টে যুক্ত হবে।',
+      linkGoogleSubmit: 'যাচাই ও Google যুক্ত করুন',
+      linkGoogleSubmitting: 'যুক্ত করা হচ্ছে…',
+      mfaTitle: 'টু-ফ্যাক্টর যাচাইকরণ (2FA)',
+      mfaSubtitle: 'আপনার Authenticator অ্যাপ থেকে ৬ সংখ্যার কোডটি দিন।',
+      mfaCodeLabel: '৬ সংখ্যার 2FA কোড',
+      mfaCodePlaceholder: '000000',
+      mfaVerifyButton: 'যাচাই করুন',
+      mfaVerifyingButton: 'যাচাই হচ্ছে…',
+      errors: {
+        emailRequired: 'ইমেইল ঠিকানা লিখুন।',
+        emailInvalid: 'সঠিক ইমেইল ঠিকানা লিখুন।',
+        passwordRequired: 'পাসওয়ার্ড লিখুন।',
+        wrongCredential: 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।',
+        tooManyRequests: 'অনেকবার ভুল চেষ্টা হয়েছে — কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।',
+        networkError: 'নেটওয়ার্ক সংযোগ সমস্যা — ইন্টারনেট চেক করে আবার চেষ্টা করুন।',
+        emailProviderDisabled: 'Firebase Console-এ Email/Password ON করা বাকি',
+        popupClosed: 'Google পপআপ বন্ধ করা হয়েছে — আবার চেষ্টা করুন।',
+        popupBlocked: 'ব্রাউজার পপআপ ব্লক করেছে — অনুমতি দিয়ে আবার চেষ্টা করুন।',
+        genericLoginFailed: 'লগইন সম্পন্ন হয়নি — একটু পরে আবার চেষ্টা করুন।',
+        mfaInvalidCode: 'কোডটি সঠিক নয় বা মেয়াদ শেষ হয়েছে — Authenticator অ্যাপ থেকে নতুন কোড দিন।',
+        mfaCodeRequired: 'Authenticator অ্যাপ থেকে ৬ সংখ্যার কোড দিন।',
+        linkFailed: 'Google অ্যাকাউন্ট যুক্ত করা যায়নি — পাসওয়ার্ড যাচাই করে আবার চেষ্টা করুন।',
+        genericResetFailed: 'রিসেট অনুরোধ পাঠানো যায়নি — একটু পরে আবার চেষ্টা করুন।',
+        emailNotVerifiedYet: 'ইমেইল এখনো ভেরিফাই হয়নি — ইনবক্সের লিংকে ক্লিক করে আবার চেক করুন।',
+      },
+      securityCard: {
+        title: 'অ্যাকাউন্ট সুরক্ষা',
+        subtitle: 'একই ইমেইলে Google ও পাসওয়ার্ড লগইন এবং Authenticator অ্যাপ 2FA পরিচালনা করুন',
+        accountLabel: 'বর্তমান অ্যাডমিন অ্যাকাউন্ট',
+        googleLabel: 'Google লগইন',
+        passwordLabel: 'পাসওয়ার্ড',
+        connectedBadge: '✓ সংযুক্ত',
+        notConnectedBadge: '— সংযুক্ত নয়',
+        passwordSetBadge: '✓ সেট করা আছে',
+        passwordNotSetBadge: '— সেট করা নেই',
+        setPasswordButton: 'পাসওয়ার্ড সেট করুন',
+        changePasswordButton: 'পাসওয়ার্ড পরিবর্তন',
+        linkGoogleButton: 'Google যুক্ত করুন',
+        linkingGoogleButton: 'যুক্ত হচ্ছে…',
+        emailProviderDisabledNote:
+          'Firebase Console-এ Email/Password ON করা বাকি (Authentication → Sign-in method → Email/Password চালু করুন)।',
+        sessionReauthNotice:
+          'নিরাপত্তার জন্য পাসওয়ার্ড বা 2FA পরিবর্তন করলে অন্যান্য ডিভাইস/সেশনে পুনরায় লগইন প্রয়োজন হতে পারে।',
+        tfaTitle: '2FA (Authenticator App)',
+        tfaSubtitle: 'লগইনের সময় Google Authenticator বা যেকোনো TOTP অ্যাপ থেকে ৬ সংখ্যার কোড চাইবে',
+        tfaOnBadge: 'চালু আছে',
+        tfaOffBadge: 'বন্ধ আছে',
+        tfaEnableButton: '2FA চালু করুন',
+        tfaDisableButton: '2FA বন্ধ করুন',
+        tfaUnavailableNote:
+          '2FA বন্ধ আছে — এটি চালু করতে Firebase Console → Authentication → Settings থেকে Identity Platform-এ upgrade করে Multi-factor authentication (TOTP) ON করুন।',
+        tfaCheckingNote: '2FA সাপোর্ট যাচাই করা হচ্ছে…',
+        passwordModalSetTitle: 'পাসওয়ার্ড সেট করুন',
+        passwordModalChangeTitle: 'পাসওয়ার্ড পরিবর্তন',
+        newPasswordLabel: 'নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)',
+        confirmPasswordLabel: 'পাসওয়ার্ড নিশ্চিত করুন',
+        minLengthHint: 'কমপক্ষে ৮ অক্ষর, বড়-ছোট হাতের অক্ষর ও সংখ্যা ব্যবহার করা ভালো',
+        strengthWeak: 'দুর্বল',
+        strengthMedium: 'মাঝারি',
+        strengthStrong: 'শক্তিশালী',
+        passwordsMismatch: 'দুটি পাসওয়ার্ড একরকম নয়।',
+        passwordTooShort: 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।',
+        savePasswordButton: 'পাসওয়ার্ড সেভ করুন',
+        savingPasswordButton: 'সেভ হচ্ছে…',
+        passwordSavedToast: 'পাসওয়ার্ড সেট হয়েছে — এখন Email ও Password দিয়েও লগইন করতে পারবেন',
+        passwordChangedToast: 'পাসওয়ার্ড পরিবর্তন হয়েছে',
+        googleLinkedToast: 'Google অ্যাকাউন্ট একই প্রোফাইলে যুক্ত হয়েছে',
+        reauthTitle: 'নিরাপত্তা যাচাই প্রয়োজন',
+        reauthSubtitle:
+          'সুরক্ষিত পরিবর্তন সম্পন্ন করতে অনুগ্রহ করে আরেকবার আপনার অ্যাকাউন্ট যাচাই করুন (আপনার টাইপ করা নতুন পাসওয়ার্ড সংরক্ষিত আছে)।',
+        reauthGoogleButton: 'Google দিয়ে যাচাই করুন',
+        reauthCurrentPasswordLabel: 'বর্তমান পাসওয়ার্ড',
+        reauthCurrentPasswordButton: 'পাসওয়ার্ড দিয়ে যাচাই করুন',
+        reauthCancelButton: 'বাতিল',
+        tfaSetupTitle: '2FA (Authenticator App) চালু করুন',
+        tfaSetupSubtitle:
+          'Google Authenticator, 1Password বা Authy দিয়ে নিচের QR কোড স্ক্যান করুন অথবা কী কপি করে যোগ করুন, তারপর ৬ সংখ্যার কোড দিন।',
+        tfaSecretLabel: 'ম্যানুয়াল সিক্রেট কী',
+        tfaScanHint: 'কোড স্ক্যান করার পর অ্যাপে দেখানো ৬ সংখ্যার কোড লিখুন:',
+        tfaConfirmLabel: '৬ সংখ্যার যাচাই কোড',
+        tfaActivateButton: '2FA নিশ্চিত ও চালু করুন',
+        tfaActivatingButton: 'চালু হচ্ছে…',
+        tfaActivatedToast: '2FA (Authenticator App) চালু হয়েছে',
+        tfaDisableTitle: '2FA বন্ধ করবেন?',
+        tfaDisableSubtitle:
+          'নিরাপত্তার জন্য 2FA বন্ধ করতে আগে আপনার অ্যাকাউন্ট পুনরায় যাচাই করতে হবে।',
+        tfaDisableConfirmButton: 'যাচাই করে 2FA বন্ধ করুন',
+        tfaDisablingButton: 'বন্ধ হচ্ছে…',
+        tfaDisabledToast: '2FA বন্ধ করা হয়েছে',
+        copySecretButton: 'কপি',
+        secretCopiedToast: 'কপি হয়েছে',
+      },
+    },
+    whatsappFloat: {
+      tooltip: 'WhatsApp-এ কথা বলুন',
+      ariaLabel: 'WhatsApp-এ সরাসরি কথা বলুন',
+      prefillMessage: 'আসসালামু আলাইকুম, XADIK থেকে যোগাযোগ করছি। আমি একটি প্রজেক্ট/প্রোডাক্ট নিয়ে কথা বলতে চাই।',
+    },
+    howToBuy: {
+      eyebrow: 'কেনার নিয়ম',
+      title: '৩ ধাপে সহজ ডেলিভারি',
+      step1Title: 'প্রোডাক্ট বেছে নিন',
+      step1Desc: 'স্টোর থেকে পছন্দের প্রোডাক্টে কিনুন বাটনে চাপ দিন',
+      step2TitlePayVerify: 'bKash/Nagad-এ পেমেন্ট করুন',
+      step2DescPayVerify: 'PayVerify-এ পেমেন্ট করলেই SMS মিলে অটো ভেরিফাই হয়',
+      step2TitleWhatsapp: 'WhatsApp-এ অর্ডার করুন',
+      step2DescWhatsapp: 'প্রোডাক্ট বেছে WhatsApp-এ মেসেজ দিন — সরাসরি পেমেন্ট ও কনফার্মেশন পাবেন',
+      step3Title: 'ডেলিভারি পান',
+      step3DescPayVerify: 'ডাউনলোড/লাইসেন্স/অ্যাকাউন্ট পাবেন — ম্যানুয়াল আইটেম "আমার ক্রয়" পেজে প্রসেসিং দেখাবে',
+      step3DescManual: 'পেমেন্ট কনফার্ম হলেই ডেলিভারি ও স্ট্যাটাস "আমার ক্রয়" পেজ ও WhatsApp-এ পাবেন',
+    },
+    demoBooking: {
+      ctaButton: 'ফ্রি ডেমো বুক করুন',
+      productCtaButton: 'ফ্রি ডেমো বুক করুন',
+      eyebrow: 'ফ্রি লাইভ ডেমো',
+      title: 'আপনার সুবিধামতো ডেমো বুক করুন',
+      subtitle: '১৫ মিনিটের সরাসরি ডেমো — কীভাবে কাজ করে দেখুন, কোনো অগ্রিম খরচ নেই।',
+      closeLabel: 'ডেমো ফর্ম বন্ধ করুন',
+      nameLabel: 'আপনার নাম',
+      namePlaceholder: 'যেমন: রাকিবুল ইসলাম',
+      phoneLabel: 'মোবাইল / WhatsApp নম্বর',
+      phonePlaceholder: '01XXXXXXXXX',
+      productLabel: 'কোন প্রোডাক্ট বা সার্ভিসের ডেমো চান?',
+      customProjectOption: 'কাস্টম প্রজেক্ট',
+      timeLabel: 'পছন্দের সময়',
+      timeSlots: {
+        morning: 'সকাল',
+        noon: 'দুপুর',
+        afternoon: 'বিকাল',
+        night: 'রাত',
+      },
+      messageLabel: 'সংক্ষিপ্ত নোট (ঐচ্ছিক)',
+      messagePlaceholder: 'আপনার ব্যবসা বা প্রজেক্ট সম্পর্কে এক-দুই লাইন লিখুন…',
+      submitButton: 'ডেমো রিকোয়েস্ট পাঠান',
+      submittingButton: 'পাঠানো হচ্ছে…',
+      submitError: 'রিকোয়েস্ট পাঠানো যায়নি — একটু পরে চেষ্টা করুন বা WhatsApp-এ মেসেজ দিন।',
+      successTitle: 'ডেমো রিকোয়েস্ট পেয়েছি!',
+      successBody: 'আপনার পছন্দের সময়ে WhatsApp বা কলে যোগাযোগ করা হবে। চাইলে এখনই WhatsApp-এও মেসেজ দিতে পারেন।',
+      whatsappFallbackCta: 'এখনই WhatsApp-এ কথা বলুন',
+      whatsappPrefillTemplate:
+        'আসসালামু আলাইকুম! আমি "{product}"-এর ফ্রি ডেমো বুক করেছি। নাম: {name}, পছন্দের সময়: {time}।',
+      doneButton: 'ঠিক আছে',
+      errors: {
+        nameRequired: 'অনুগ্রহ করে আপনার নাম লিখুন।',
+        phoneRequired: 'অনুগ্রহ করে মোবাইল নম্বর দিন।',
+        phoneInvalid: 'সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX বা +8801XXXXXXXXX)।',
+        productRequired: 'একটি প্রোডাক্ট বা সার্ভিস নির্বাচন করুন।',
+        timeRequired: 'পছন্দের একটি সময় বেছে নিন।',
+      },
+    },
+    productReviews: {
+      eyebrow: 'ক্রেতাদের অভিজ্ঞতা',
+      title: 'এই প্রোডাক্টের রিভিউ',
+      reviewsCountTemplate: '{n}টি যাচাইকৃত রিভিউ',
+    },
+    pwaInstall: {
+      title: 'XADIK অ্যাপ হিসেবে রাখুন',
+      subtitle: 'হোম স্ক্রিন থেকে দ্রুত পোর্টফোলিও ও স্টোর খুলুন।',
+      installButton: 'ইনস্টল',
+      iosHowToButton: 'কীভাবে যোগ করবেন',
+      dismissAria: 'ইনস্টল বার্তা বন্ধ করুন',
+      iosModalTitle: 'iPhone / iPad-এ XADIK যোগ করুন',
+      iosStep1: 'Safari-এর নিচের Share আইকনে ট্যাপ করুন',
+      iosStep2: 'তালিকা থেকে "Add to Home Screen" বেছে নিন',
+      iosDoneButton: 'বুঝেছি',
+    },
   },
   en: {
     nav: {
@@ -998,6 +1493,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       secondaryCta: 'See My Work',
       chipAiProducts: 'AI Products',
       chipAutoDelivery: 'Auto Delivery',
+      chipDirectSupport: 'Direct Support',
       photoAlt: 'Sadik — AI Tools & Web App Builder portrait',
       scrollDown: 'Scroll down',
     },
@@ -1006,6 +1502,13 @@ export const translations: Record<Language, TranslationDictionary> = {
       title: 'What I Build for You',
       subtitle: 'From idea to live product — design, development and automation together.',
       examplePrefix: 'Example:',
+      packagesEyebrow: 'Service Packages',
+      packagesTitle: 'Honest Packages & Starting Scope',
+      packagesSubtitle: 'Clear starting points by project type — final scope is always agreed together.',
+      popularBadge: 'Most Popular',
+      startingFromTemplate: 'Starting from {price}',
+      byDiscussion: 'By Discussion',
+      defaultPackageCta: 'Discuss This Package',
       items: [
         {
           id: 'webApp',
@@ -1052,11 +1555,24 @@ export const translations: Record<Language, TranslationDictionary> = {
       comingSoonNote: 'This project launches soon',
       androidAppNote: 'This is an Android app',
       seeInStore: 'See in Store',
-      galleryTitle: 'Gallery',
+      galleryTitle: 'Screenshot Gallery',
       resultsTitle: 'Results',
       relatedTitle: 'More Projects',
       detailCtaTitle: 'Want to build something like this?',
       detailCtaButton: 'Chat on WhatsApp',
+      wantSimilarCta: 'Want a Similar Project',
+      clientLabel: 'Client / Industry',
+      timelineLabel: 'Timeline',
+      roleLabel: 'My Role',
+      storyEyebrow: 'Case Study',
+      problemTitle: 'Problem',
+      solutionTitle: 'Solution',
+      resultTitle: 'Result',
+      metricsTitle: 'Key Outcomes',
+      tapToEnlarge: 'Tap to enlarge',
+      lightboxClose: 'Close',
+      lightboxPrev: 'Previous image',
+      lightboxNext: 'Next image',
       notFoundTitle: 'Project not found',
       notFoundSubtitle: 'The project you are looking for is unavailable or no longer listed.',
       backToPortfolio: 'Back to Portfolio',
@@ -1102,6 +1618,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     faq: {
       eyebrow: 'FAQ',
       title: 'Common Questions',
+      manualPaymentAnswer:
+        'After submitting an order, message directly on WhatsApp with your Order ID to complete bKash / Nagad payment.',
+      manualDeliveryAnswer:
+        'Once your order and payment are confirmed, each product or subscription is processed and delivered manually, with direct updates on WhatsApp.',
       items: [
         {
           id: 'timeline',
@@ -1213,8 +1733,10 @@ export const translations: Record<Language, TranslationDictionary> = {
       whatsappCta: 'Chat on WhatsApp',
       allRightsReserved: 'All rights reserved.',
       payWithPayVerify: 'Auto-Verified by PayVerify',
+      directWhatsappSupport: 'Direct WhatsApp Orders & Support',
       privacy: 'Privacy Policy',
       terms: 'Terms & Conditions',
+      refundPolicy: 'Refund & Replacement Policy',
       blogLink: 'Blog & Case Studies',
       sitemapLink: 'Sitemap',
       closeModal: 'Close',
@@ -1253,6 +1775,7 @@ export const translations: Record<Language, TranslationDictionary> = {
         account: 'Auto Account',
         manual: 'Manual Processing',
       },
+      digitalAccessBadge: 'Digital Access',
     },
     productDetail: {
       breadcrumbStore: 'Store',
@@ -1267,11 +1790,24 @@ export const translations: Record<Language, TranslationDictionary> = {
         license: 'Instant auto-delivery — your unique license key is issued right after payment confirms.',
         account: 'Instant auto-delivery — account activation completes right after payment confirms.',
         manual: 'After payment confirms, your order enters processing and is delivered quickly by hand.',
+        directManual: 'After order confirmation, delivery will be sent directly to your email or WhatsApp.',
+        inquiryPending: 'Message on WhatsApp for pricing and details — after confirmation, you will receive direct delivery and setup support.',
       },
       buyNowButton: 'Buy Now',
       trustPayVerify: 'PayVerify Secure Payment',
+      trustDirectOrder: 'Direct WhatsApp Ordering',
+      trustPriceComingSoon: 'Message on WhatsApp for Price',
       trustAutoDelivery: 'Auto Delivery System',
+      trustManualDelivery: 'Prompt Manual Delivery',
       trustWhatsappSupport: 'Direct WhatsApp Support',
+      specs: {
+        title: 'Plan & Delivery Details',
+        planName: 'Plan',
+        duration: 'Duration',
+        accountType: 'Account Type',
+        deliveryMethod: 'Delivery Method',
+        warranty: 'Warranty & Support',
+      },
       relatedTitle: 'Related Products',
     },
     myPurchases: {
@@ -1441,9 +1977,12 @@ export const translations: Record<Language, TranslationDictionary> = {
       relatedProjectTitle: 'Related Project',
       viewProjectButton: 'View Project',
       readMoreTitle: 'Read More',
+      readingTimeTemplate: '{min} min read',
+      shareFacebook: 'Share on Facebook',
       shareWhatsapp: 'Share on WhatsApp',
       copyLink: 'Copy link',
       linkCopied: 'Link copied',
+      authorLabel: 'Written by',
       emptyTitle: 'No articles published yet',
       emptySubtitle: 'New case studies and practical guides will appear here once published.',
       emptyCategoryNote: 'No articles in this category yet.',
@@ -1504,6 +2043,215 @@ export const translations: Record<Language, TranslationDictionary> = {
       blogTitle: 'Blog & Case Studies',
       emptyBlog: 'No published articles yet.',
     },
+    notFound: {
+      eyebrow: 'Error 404',
+      title: 'Page Not Found',
+      subtitle: 'The page you are looking for may have moved or does not exist.',
+      checkoutMissingTitle: 'No product selected',
+      checkoutMissingSubtitle: 'Please choose a product from the Store before checking out.',
+      homeButton: 'Go Home',
+      storeButton: 'Browse Store',
+    },
+    adminAuth: {
+      loginTitle: 'Admin Panel',
+      loginSubtitle: 'Sign in with an authorized owner account only.',
+      checkingAccount: 'Verifying account…',
+      emailLabel: 'Email',
+      emailPlaceholder: 'you@example.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: '••••••••',
+      showPasswordAria: 'Show password',
+      hidePasswordAria: 'Hide password',
+      loginButton: 'Sign In',
+      loggingInButton: 'Signing in…',
+      dividerOr: 'or',
+      googleButton: 'Sign in with Google',
+      googleLoadingButton: 'Checking Google…',
+      forgotPasswordLink: 'Forgot password?',
+      forgotPasswordTitle: 'Reset Password',
+      forgotPasswordSubtitle: 'Enter your admin email — if an account exists, a reset link will be sent.',
+      sendResetButton: 'Send Reset Link',
+      sendingResetButton: 'Sending…',
+      resetNeutralSuccess: 'If an account exists for that email, a reset link has been sent.',
+      backToLogin: '← Back to sign in',
+      backToSite: '← Back to site',
+      deniedTitle: 'This account does not have access',
+      logoutButton: 'Log out',
+      verifyEmailTitle: 'Email verification required',
+      verifyEmailSubtitle:
+        'Please verify your email address to continue, or sign in with Google using the same email.',
+      sendVerifyEmailButton: 'Send Verification Email',
+      verifyEmailSent: 'Verification email sent — check your inbox and spam folder.',
+      recheckVerifyButton: 'I verified — Check again',
+      linkGoogleTitle: 'Link Google to your account',
+      linkGoogleSubtitle:
+        'This email already uses a password account. Enter your password once to sign in and link Google to the same admin account.',
+      linkGoogleSubmit: 'Verify & Link Google',
+      linkGoogleSubmitting: 'Linking…',
+      mfaTitle: 'Two-Factor Authentication (2FA)',
+      mfaSubtitle: 'Enter the 6-digit code from your authenticator app.',
+      mfaCodeLabel: '6-digit 2FA code',
+      mfaCodePlaceholder: '000000',
+      mfaVerifyButton: 'Verify Code',
+      mfaVerifyingButton: 'Verifying…',
+      errors: {
+        emailRequired: 'Please enter your email address.',
+        emailInvalid: 'Please enter a valid email address.',
+        passwordRequired: 'Please enter your password.',
+        wrongCredential: 'Incorrect email or password.',
+        tooManyRequests: 'Too many attempts — please wait a few minutes and try again.',
+        networkError: 'Network connection error — check your internet and try again.',
+        emailProviderDisabled: 'Email/Password sign-in must be turned ON in Firebase Console.',
+        popupClosed: 'Google sign-in popup was closed — please try again.',
+        popupBlocked: 'Browser blocked the popup — allow popups and try again.',
+        genericLoginFailed: 'Sign-in could not complete — please try again.',
+        mfaInvalidCode: 'Code is invalid or expired — enter a fresh 6-digit code from your app.',
+        mfaCodeRequired: 'Enter the 6-digit code from your authenticator app.',
+        linkFailed: 'Could not link Google account — verify your password and try again.',
+        genericResetFailed: 'Could not send reset email — please try again shortly.',
+        emailNotVerifiedYet: 'Email is not verified yet — click the link in your inbox and retry.',
+      },
+      securityCard: {
+        title: 'Account Security',
+        subtitle: 'Manage Google sign-in, password login, and native authenticator 2FA for one account',
+        accountLabel: 'Signed-in admin account',
+        googleLabel: 'Google Sign-in',
+        passwordLabel: 'Password',
+        connectedBadge: '✓ Connected',
+        notConnectedBadge: '— Not linked',
+        passwordSetBadge: '✓ Set',
+        passwordNotSetBadge: '— Not set',
+        setPasswordButton: 'Set Password',
+        changePasswordButton: 'Change Password',
+        linkGoogleButton: 'Link Google',
+        linkingGoogleButton: 'Linking…',
+        emailProviderDisabledNote:
+          'Email/Password sign-in is not enabled in Firebase Console yet (Authentication → Sign-in method → Enable Email/Password).',
+        sessionReauthNotice:
+          'After changing your password or 2FA settings, other active sessions may need to sign in again.',
+        tfaTitle: '2FA (Authenticator App)',
+        tfaSubtitle: 'Requires a 6-digit TOTP code from your authenticator app on sign-in',
+        tfaOnBadge: 'Enabled',
+        tfaOffBadge: 'Off',
+        tfaEnableButton: 'Enable 2FA',
+        tfaDisableButton: 'Disable 2FA',
+        tfaUnavailableNote:
+          '2FA is disabled because Identity Platform TOTP MFA is not enabled in Firebase Console yet (Authentication → Settings → Upgrade to Identity Platform → Enable TOTP MFA).',
+        tfaCheckingNote: 'Checking 2FA support…',
+        passwordModalSetTitle: 'Set Password',
+        passwordModalChangeTitle: 'Change Password',
+        newPasswordLabel: 'New password (minimum 8 characters)',
+        confirmPasswordLabel: 'Confirm password',
+        minLengthHint: 'Use at least 8 characters with uppercase, lowercase, and numbers',
+        strengthWeak: 'Weak',
+        strengthMedium: 'Medium',
+        strengthStrong: 'Strong',
+        passwordsMismatch: 'Passwords do not match.',
+        passwordTooShort: 'Password must be at least 8 characters.',
+        savePasswordButton: 'Save Password',
+        savingPasswordButton: 'Saving…',
+        passwordSavedToast: 'Password saved — you can now sign in with Email + Password too',
+        passwordChangedToast: 'Password updated',
+        googleLinkedToast: 'Google linked to the same admin account',
+        reauthTitle: 'Recent sign-in required',
+        reauthSubtitle:
+          'Please verify your identity again to complete this security change (your entered new password is preserved).',
+        reauthGoogleButton: 'Verify with Google',
+        reauthCurrentPasswordLabel: 'Current password',
+        reauthCurrentPasswordButton: 'Verify with Password',
+        reauthCancelButton: 'Cancel',
+        tfaSetupTitle: 'Enable 2FA (Authenticator App)',
+        tfaSetupSubtitle:
+          'Scan the QR code below with Google Authenticator, 1Password, or Authy (or copy the secret key), then enter the 6-digit code.',
+        tfaSecretLabel: 'Manual secret key',
+        tfaScanHint: 'Enter the 6-digit code shown in your app:',
+        tfaConfirmLabel: '6-digit verification code',
+        tfaActivateButton: 'Verify & Enable 2FA',
+        tfaActivatingButton: 'Enabling…',
+        tfaActivatedToast: '2FA (Authenticator App) enabled',
+        tfaDisableTitle: 'Disable 2FA?',
+        tfaDisableSubtitle:
+          'To turn off 2FA, you must re-authenticate your account first.',
+        tfaDisableConfirmButton: 'Verify & Disable 2FA',
+        tfaDisablingButton: 'Disabling…',
+        tfaDisabledToast: '2FA disabled',
+        copySecretButton: 'Copy',
+        secretCopiedToast: 'Copied',
+      },
+    },
+    whatsappFloat: {
+      tooltip: 'Chat on WhatsApp',
+      ariaLabel: 'Chat directly on WhatsApp',
+      prefillMessage: 'Assalamu Alaikum, reaching out from XADIK about a project or product.',
+    },
+    howToBuy: {
+      eyebrow: 'How to Buy',
+      title: 'Simple 3-Step Delivery',
+      step1Title: 'Pick a Product',
+      step1Desc: 'Tap Buy Now on the product you want in the Store',
+      step2TitlePayVerify: 'Pay with bKash / Nagad',
+      step2DescPayVerify: 'Pay via PayVerify — SMS matching verifies automatically',
+      step2TitleWhatsapp: 'Order on WhatsApp',
+      step2DescWhatsapp: 'Message directly on WhatsApp for payment & instant confirmation',
+      step3Title: 'Get Delivery',
+      step3DescPayVerify: 'Receive download, license or account — manual items track in My Purchases',
+      step3DescManual: 'Once confirmed, receive delivery and status updates in My Purchases & WhatsApp',
+    },
+    demoBooking: {
+      ctaButton: 'Book a Free Demo',
+      productCtaButton: 'Book a Free Demo',
+      eyebrow: 'Free Live Demo',
+      title: 'Book a Demo at Your Convenience',
+      subtitle: 'A quick 15-minute walkthrough — see how it works before committing.',
+      closeLabel: 'Close demo booking form',
+      nameLabel: 'Your Name',
+      namePlaceholder: 'e.g. Rakibul Islam',
+      phoneLabel: 'Mobile / WhatsApp Number',
+      phonePlaceholder: '01XXXXXXXXX',
+      productLabel: 'Which product or service?',
+      customProjectOption: 'Custom Project',
+      timeLabel: 'Preferred Time',
+      timeSlots: {
+        morning: 'Morning',
+        noon: 'Noon',
+        afternoon: 'Afternoon',
+        night: 'Night',
+      },
+      messageLabel: 'Short Note (optional)',
+      messagePlaceholder: 'Tell me briefly about your business or what you need…',
+      submitButton: 'Request Free Demo',
+      submittingButton: 'Sending…',
+      submitError: 'Could not send request — please retry or message directly on WhatsApp.',
+      successTitle: 'Demo Request Received!',
+      successBody: 'I will reach out via WhatsApp or phone at your preferred time. You can also message right now on WhatsApp.',
+      whatsappFallbackCta: 'Message on WhatsApp Now',
+      whatsappPrefillTemplate:
+        'Assalamu Alaikum! I just booked a free demo for "{product}". Name: {name}, Preferred time: {time}.',
+      doneButton: 'Done',
+      errors: {
+        nameRequired: 'Please enter your name.',
+        phoneRequired: 'Please enter your mobile number.',
+        phoneInvalid: 'Enter a valid Bangladesh mobile number (01XXXXXXXXX or +8801XXXXXXXXX).',
+        productRequired: 'Please choose a product or service.',
+        timeRequired: 'Please select a preferred time.',
+      },
+    },
+    productReviews: {
+      eyebrow: 'Verified Feedback',
+      title: 'Reviews for This Product',
+      reviewsCountTemplate: '{n} approved reviews',
+    },
+    pwaInstall: {
+      title: 'Install XADIK App',
+      subtitle: 'Quickly open the portfolio and store from your home screen.',
+      installButton: 'Install',
+      iosHowToButton: 'How to Add',
+      dismissAria: 'Dismiss install prompt',
+      iosModalTitle: 'Add XADIK on iPhone / iPad',
+      iosStep1: 'Tap the Share button at the bottom of Safari',
+      iosStep2: 'Select "Add to Home Screen" from the menu',
+      iosDoneButton: 'Got it',
+    },
   },
 };
 
@@ -1516,7 +2264,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { id: 'home', href: '#home' },
   { id: 'services', href: '#services' },
   { id: 'portfolio', href: '#portfolio' },
-  { id: 'store', href: '#store' },
+  { id: 'store', href: '/store' },
   { id: 'about', href: '#about' },
   { id: 'contact', href: '#contact' },
 ];

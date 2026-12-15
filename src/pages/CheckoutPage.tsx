@@ -8,6 +8,7 @@ import { ProjectMedia } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
+import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
 import { getCouponByCode } from '../services/couponsService';
@@ -18,7 +19,7 @@ import {
   createPendingOrder,
 } from '../services/ordersService';
 import { createWorkerSession } from '../services/payverifyApi';
-import { getProductBySlugFresh } from '../services/productsService';
+import { getProductBySlugFresh, getSeedProductBySlug } from '../services/productsService';
 import {
   normalizeCouponCode,
   validateCouponForAmount,
@@ -102,11 +103,15 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
+  const { products } = useProducts();
   const { payverify } = usePayVerifySettings();
   const prefersReducedMotion = useReducedMotion();
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialMatch =
+    products.find((p) => p.slug === slug || p.id === slug) ?? getSeedProductBySlug(slug);
+
+  const [product, setProduct] = useState<Product | null>(initialMatch);
+  const [loading, setLoading] = useState(!initialMatch);
   const siteName = settings.siteName?.trim() || 'XADIK';
 
   useSeo({
@@ -169,7 +174,10 @@ export function CheckoutPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const prehydrated =
+      products.find((p) => p.slug === slug || p.id === slug) ?? getSeedProductBySlug(slug);
+    setProduct(prehydrated);
+    setLoading(!prehydrated);
     setStep('form');
     setSavedOrderId('');
     setActiveSession(null);
@@ -180,7 +188,11 @@ export function CheckoutPage() {
 
     void getProductBySlugFresh(slug).then((found) => {
       if (!active) return;
-      setProduct(found);
+      if (found) {
+        setProduct(found);
+      } else if (!prehydrated) {
+        setProduct(null);
+      }
       setLoading(false);
     });
 
@@ -502,11 +514,7 @@ export function CheckoutPage() {
 
   return (
     <section className="mx-auto w-full max-w-[1000px] px-5 pt-[112px] pb-14 md:pb-24">
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: EASE_CURVE }}
-      >
+      <div>
         <Link
           to="/store"
           className="inline-flex min-h-[40px] items-center text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
@@ -662,7 +670,23 @@ export function CheckoutPage() {
             {/* Delivery Info */}
             <div className="mt-5 flex items-start gap-2.5 rounded-[14px] border border-white/[0.06] bg-[#0B0F14]/80 px-3.5 py-3 text-[13px] leading-relaxed text-[#9AA7B0]">
               <DeliveryTypeIcon type={product.deliveryType} />
-              <span>{t.checkout.deliveryDescriptions[product.deliveryType]}</span>
+              <div>
+                <span>
+                  {product.deliveryType === 'manual'
+                    ? t.checkout.deliveryDescriptions.manual
+                    : payverify.enabled
+                      ? t.checkout.deliveryDescriptions[product.deliveryType]
+                      : t.productDetail.deliveryNotes.directManual}
+                </span>
+                <div className="mt-1.5">
+                  <Link
+                    to="/refund-policy"
+                    className="text-[12.5px] font-medium text-[#2DD4BF] underline decoration-[#2DD4BF]/40 underline-offset-4 transition-colors hover:decoration-[#2DD4BF]"
+                  >
+                    {t.footer.refundPolicy} →
+                  </Link>
+                </div>
+              </div>
             </div>
           </aside>
 
@@ -933,7 +957,7 @@ export function CheckoutPage() {
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* Copy Toast */}
       <AnimatePresence>

@@ -1,9 +1,12 @@
 import {
   ArrowLeft,
+  CalendarCheck,
   Check,
   ChevronRight,
   Clock,
   Headphones,
+  MessageCircle,
+  PackageCheck,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -18,13 +21,17 @@ import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildProductJsonLd, StructuredData } from '../components/StructuredData';
 import { WishlistHeartButton } from '../components/WishlistHeartButton';
+import { useDemoBooking } from '../context/DemoBookingContext';
 import { useLanguage } from '../context/LanguageContext';
+import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useWishlist } from '../context/WishlistContext';
 import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
 import { getProductBySlugFresh, getSeedProductBySlug } from '../services/productsService';
+import { subscribeToProductApprovedReviews } from '../services/reviewsService';
 import { getProductCategoryLabel, type Product } from '../types/product';
+import type { Review } from '../types/review';
 import { buildWhatsAppLink, computeDiscountPercent, formatTaka } from '../utils/format';
 
 export function ProductDetailPage() {
@@ -32,7 +39,9 @@ export function ProductDetailPage() {
   const { lang, t } = useLanguage();
   const { products } = useProducts();
   const { settings } = useSettings();
+  const { payverify } = usePayVerifySettings();
   const { recordRecentlyViewed } = useWishlist();
+  const { openDemoModal } = useDemoBooking();
 
   const liveMatch = useMemo(
     () => products.find((p) => p.slug === slug || p.id === slug) ?? null,
@@ -42,6 +51,7 @@ export function ProductDetailPage() {
   const [freshProduct, setFreshProduct] = useState<Product | null>(null);
   const [freshDone, setFreshDone] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [productReviews, setProductReviews] = useState<Review[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -89,6 +99,31 @@ export function ProductDetailPage() {
     }
   }, [product?.slug, product?.active, recordRecentlyViewed]);
 
+  useEffect(() => {
+    if (!product) {
+      setProductReviews([]);
+      return;
+    }
+    const unsub = subscribeToProductApprovedReviews(
+      product.id,
+      product.slug,
+      product.name,
+      setProductReviews
+    );
+    return () => unsub();
+  }, [product?.id, product?.slug, product?.name]);
+
+  const approvedReviewAvg = useMemo(() => {
+    if (productReviews.length === 0) return 0;
+    const sum = productReviews.reduce((acc, r) => acc + r.rating, 0);
+    return sum / productReviews.length;
+  }, [productReviews]);
+
+  const effectiveRatingCount =
+    productReviews.length > 0 ? productReviews.length : product?.ratingCount ?? 0;
+  const effectiveRatingAvg =
+    productReviews.length > 0 ? approvedReviewAvg : product?.ratingAvg ?? 0;
+
   useSeo({
     title: product ? `${product.name} — ${siteName}` : `${t.productDetail.notFoundTitle} — ${siteName}`,
     description: tagline || description || undefined,
@@ -102,8 +137,10 @@ export function ProductDetailPage() {
       url: getCanonicalUrl(),
       siteName,
       description: tagline || description,
+      realRatingAvg: productReviews.length > 0 ? approvedReviewAvg : 0,
+      realRatingCount: productReviews.length,
     });
-  }, [product, siteName, tagline, description]);
+  }, [product, siteName, tagline, description, productReviews.length, approvedReviewAvg]);
 
   const gallery = useMemo(() => {
     if (!product) return [] as string[];
@@ -167,11 +204,35 @@ export function ProductDetailPage() {
   }
 
   const categoryLabel = getProductCategoryLabel(product.category, lang);
-  const deliveryBadge = t.store.deliveryBadges[product.deliveryType];
-  const deliveryNote = t.productDetail.deliveryNotes[product.deliveryType];
-  const isInstant = product.deliveryType !== 'manual';
-
   const hasPrice = Number.isFinite(product.price) && product.price > 0;
+  const isManual = product.deliveryType === 'manual';
+  const canClaimAuto = payverify.enabled && hasPrice && !isManual;
+
+  const deliveryBadge = isManual
+    ? t.store.deliveryBadges.manual
+    : canClaimAuto
+      ? t.store.deliveryBadges[product.deliveryType]
+      : t.store.digitalAccessBadge;
+
+  const deliveryNote = !hasPrice
+    ? t.productDetail.deliveryNotes.inquiryPending
+    : isManual
+      ? t.productDetail.deliveryNotes.manual
+      : payverify.enabled
+        ? t.productDetail.deliveryNotes[product.deliveryType]
+        : t.productDetail.deliveryNotes.directManual;
+
+  const showSpecBlock = product.category === 'subscription' || isManual;
+  const specRows = showSpecBlock
+    ? [
+        { key: 'planName', label: t.productDetail.specs.planName, value: product.planName?.trim() || '' },
+        { key: 'duration', label: t.productDetail.specs.duration, value: product.duration?.trim() || '' },
+        { key: 'accountType', label: t.productDetail.specs.accountType, value: product.accountType?.trim() || '' },
+        { key: 'deliveryMethod', label: t.productDetail.specs.deliveryMethod, value: product.deliveryMethod?.trim() || '' },
+        { key: 'warranty', label: t.productDetail.specs.warranty, value: product.warranty?.trim() || '' },
+      ].filter((row) => row.value.length > 0)
+    : [];
+
   const hasOldPrice = hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price;
   const discountPercent = hasOldPrice ? computeDiscountPercent(product.price, product.oldPrice) : 0;
 
@@ -254,15 +315,17 @@ export function ProductDetailPage() {
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold ${
-                  isInstant
+                  canClaimAuto
                     ? 'border-[#2DD4BF]/30 bg-[#2DD4BF]/10 text-[#2DD4BF]'
                     : 'border-white/[0.1] bg-white/[0.04] text-[#F4F1EA]/90'
                 }`}
               >
-                {isInstant ? (
+                {canClaimAuto ? (
                   <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
+                ) : isManual ? (
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <PackageCheck className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
                 )}
                 <span>{deliveryBadge}</span>
               </span>
@@ -276,14 +339,14 @@ export function ProductDetailPage() {
               <WishlistHeartButton slug={product.slug} size="md" />
             </div>
 
-            {/* Rating & Sales (show-only-if rules) */}
-            {(product.ratingCount > 0 || product.salesCount > 0) && (
+            {/* Rating & Sales (real approved reviews / sales only) */}
+            {(effectiveRatingCount > 0 || product.salesCount > 0) && (
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14px] text-[#9AA7B0]">
-                {product.ratingCount > 0 && (
+                {effectiveRatingCount > 0 && (
                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#F4F1EA]">
                     <Star className="h-4 w-4 fill-[#E9A426] text-[#E9A426]" aria-hidden="true" />
-                    <span className="tabular-nums">{product.ratingAvg.toFixed(1)}</span>
-                    <span className="font-normal text-[#9AA7B0]">({product.ratingCount})</span>
+                    <span className="tabular-nums">{effectiveRatingAvg.toFixed(1)}</span>
+                    <span className="font-normal text-[#9AA7B0]">({effectiveRatingCount})</span>
                   </span>
                 )}
                 {product.salesCount > 0 && (
@@ -326,8 +389,8 @@ export function ProductDetailPage() {
                 </span>
               )}
 
-              {/* Primary CTA */}
-              <div className="mt-4">
+              {/* Primary CTA + Optional Free Demo CTA for own-built products */}
+              <div className="mt-4 flex flex-col gap-2.5">
                 {hasPrice ? (
                   <Link
                     to={`/checkout/${product.slug}`}
@@ -347,17 +410,51 @@ export function ProductDetailPage() {
                     <span>{t.store.messageForPrice}</span>
                   </a>
                 ) : null}
+
+                {product.category === 'own' && (
+                  <button
+                    type="button"
+                    onClick={() => openDemoModal(product.name)}
+                    className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#2DD4BF]/40 bg-[#0B0F14]/80 px-5 py-2.5 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:bg-[#2DD4BF]/10 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                  >
+                    <CalendarCheck className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+                    <span>{t.demoBooking.productCtaButton}</span>
+                  </button>
+                )}
               </div>
 
               {/* Trust Row */}
               <div className="mt-4 grid grid-cols-1 gap-2 border-t border-white/[0.06] pt-4 text-[12.5px] text-[#9AA7B0] sm:grid-cols-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
-                  <span>{t.productDetail.trustPayVerify}</span>
+                  {payverify.enabled && hasPrice ? (
+                    <>
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{t.productDetail.trustPayVerify}</span>
+                    </>
+                  ) : hasPrice ? (
+                    <>
+                      <MessageCircle className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{t.productDetail.trustDirectOrder}</span>
+                    </>
+                  ) : (
+                    <>
+                      <MessageCircle className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{t.productDetail.trustPriceComingSoon}</span>
+                    </>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
-                  <span>{t.productDetail.trustAutoDelivery}</span>
+                  {canClaimAuto ? (
+                    <>
+                      <Zap className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{t.productDetail.trustAutoDelivery}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                      <span>{t.productDetail.trustManualDelivery}</span>
+                    </>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <Headphones className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
@@ -366,9 +463,29 @@ export function ProductDetailPage() {
               </div>
             </div>
 
+            {/* Optional Subscription / Manual Specs Block (only when at least 1 field has owner-entered text) */}
+            {specRows.length > 0 && (
+              <div className="mt-4 rounded-[16px] border border-white/[0.06] bg-[#12181F] p-4 sm:p-5">
+                <h2 className="font-display text-[14px] font-bold text-[#F4F1EA]">
+                  {t.productDetail.specs.title}
+                </h2>
+                <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {specRows.map((row) => (
+                    <div
+                      key={row.key}
+                      className="rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/75 px-3.5 py-2.5"
+                    >
+                      <dt className="text-[11.5px] font-medium text-[#9AA7B0]">{row.label}</dt>
+                      <dd className="mt-0.5 text-[13.5px] font-semibold text-[#F4F1EA]">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
             {/* Delivery Info Box */}
             <div className="mt-4 flex items-start gap-3 rounded-[16px] border border-[#2DD4BF]/20 bg-[#2DD4BF]/[0.05] p-4">
-              {isInstant ? (
+              {canClaimAuto ? (
                 <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
               ) : (
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
@@ -378,6 +495,12 @@ export function ProductDetailPage() {
                   {t.productDetail.deliveryBoxTitle}
                 </p>
                 <p className="mt-1 text-[13.5px] leading-relaxed text-[#9AA7B0]">{deliveryNote}</p>
+                <Link
+                  to="/refund-policy"
+                  className="mt-2 inline-block text-[12.5px] font-medium text-[#2DD4BF] underline decoration-[#2DD4BF]/40 underline-offset-4 transition-colors hover:decoration-[#2DD4BF]"
+                >
+                  {t.footer.refundPolicy} →
+                </Link>
               </div>
             </div>
 
@@ -416,6 +539,65 @@ export function ProductDetailPage() {
             <p className="mt-3 max-w-[78ch] whitespace-pre-line text-[15.5px] leading-[1.78] text-[#9AA7B0]">
               {description}
             </p>
+          </section>
+        )}
+
+        {/* Real Approved Product Reviews (strictly hidden when 0 approved reviews exist) */}
+        {productReviews.length > 0 && (
+          <section className="mt-10 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+                  {t.productReviews.eyebrow}
+                </p>
+                <h2 className="font-display mt-1.5 text-[20px] font-bold text-[#F4F1EA]">
+                  {t.productReviews.title}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2.5 rounded-[14px] border border-[#E9A426]/25 bg-[#E9A426]/10 px-4 py-2">
+                <Star className="h-5 w-5 fill-[#E9A426] text-[#E9A426]" aria-hidden="true" />
+                <span className="font-display text-[18px] font-extrabold text-[#E9A426] tabular-nums">
+                  {approvedReviewAvg.toFixed(1)}
+                </span>
+                <span className="text-[13px] text-[#9AA7B0]">
+                  {t.productReviews.reviewsCountTemplate.replace(
+                    '{n}',
+                    String(productReviews.length)
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {productReviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="flex flex-col justify-between rounded-[16px] border border-white/[0.06] bg-[#0B0F14]/80 p-5"
+                >
+                  <div>
+                    <div className="flex items-center gap-1" aria-label={`${rev.rating} / 5`}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-4 w-4 ${
+                            star <= rev.rating
+                              ? 'fill-[#E9A426] text-[#E9A426]'
+                              : 'fill-transparent text-white/[0.16]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-3 text-[14.5px] leading-[1.7] text-[#F4F1EA]/90">
+                      “{rev.text}”
+                    </p>
+                  </div>
+                  <p className="font-display mt-4 border-t border-white/[0.06] pt-3 text-[13.5px] font-semibold text-[#F4F1EA]">
+                    {rev.name}
+                  </p>
+                </article>
+              ))}
+            </div>
           </section>
         )}
 

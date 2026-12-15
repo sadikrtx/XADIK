@@ -1,9 +1,20 @@
-import type { User } from 'firebase/auth';
+import type { AuthCredential, MultiFactorResolver, User } from 'firebase/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
+import { auth } from '../firebase';
 import { useSeo } from '../hooks/useSeo';
 import {
-  signInWithGoogleAdmin,
+  completeGoogleLinkWithPassword,
+  getFirebaseAuthErrorCode,
+  mapAdminAuthError,
+  resolveAdminMfaSignIn,
+  sendAdminPasswordReset,
+  sendAdminVerificationEmail,
+  signInWithEmailAdmin,
+  signInWithGoogleAdminOutcome,
+} from '../services/adminAuthService';
+import {
   signOutAdmin,
   subscribeAdminAuth,
   subscribeToAllMessages,
@@ -57,10 +68,12 @@ import { AdminReviews } from './admin/AdminReviews';
 import { AdminSiteSettings } from './admin/AdminSiteSettings';
 import { AdminToast, type AdminTabId } from './admin/adminUi';
 
-type AccessState = 'checking' | 'signed-out' | 'denied' | 'authorized';
+type AccessState = 'checking' | 'signed-out' | 'verify-email' | 'denied' | 'authorized';
 
 export default function AdminPage() {
   const { settings } = useSettings();
+  const { t } = useLanguage();
+  const authErrCopy = t.adminAuth.errors;
   const siteName = settings.siteName?.trim() || 'XADIK';
 
   // Strictly noindex, nofollow on /admin
@@ -71,9 +84,20 @@ export default function AdminPage() {
   });
 
   const [user, setUser] = useState<User | null>(null);
+  const [securityRevision, setSecurityRevision] = useState(0);
   const [accessState, setAccessState] = useState<AccessState>('checking');
-  const [signingIn, setSigningIn] = useState(false);
+  const [activeAuthMethod, setActiveAuthMethod] = useState<
+    'email' | 'google' | 'mfa' | 'link' | 'reset' | 'verify' | null
+  >(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [mfaChallenge, setMfaChallenge] = useState<{
+    resolver: MultiFactorResolver;
+    pendingCredential?: AuthCredential;
+  } | null>(null);
+  const [pendingGoogleLink, setPendingGoogleLink] = useState<{
+    email: string;
+    credential: AuthCredential;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<AdminTabId>('dashboard');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -123,6 +147,17 @@ export default function AdminPage() {
     };
   }, []);
 
+  const checkAndSetOwnerAccess = async (nextUser: User, stillActive: () => boolean) => {
+    if (!nextUser.emailVerified) {
+      if (stillActive()) setAccessState('verify-email');
+      return;
+    }
+    setAccessState('checking');
+    const res = await verifyAdminAccess(nextUser.email);
+    if (!stillActive()) return;
+    setAccessState(res.allowed ? 'authorized' : 'denied');
+  };
+
   // Auth listener + strict settings/admin owner verification
   useEffect(() => {
     let active = true;
@@ -134,11 +169,10 @@ export default function AdminPage() {
         return;
       }
 
-      setAccessState('checking');
-      void verifyAdminAccess(nextUser.email).then((res) => {
-        if (!active) return;
-        setAccessState(res.allowed ? 'authorized' : 'denied');
-      });
+      setMfaChallenge(null);
+      setPendingGoogleLink(null);
+      setLoginError(null);
+      void checkAndSetOwnerAccess(nextUser, () => active);
     });
 
     return () => {
@@ -313,21 +347,200 @@ export default function AdminPage() {
     return list;
   }, [agingOrders, lowStockProducts, messages, pendingReviewsCount]);
 
-  const handleGoogleLogin = async () => {
-    if (signingIn) return;
-    setSigningIn(true);
+  const handleEmailLogin = async (email: string, password: string) => {
+    if (activeAuthMethod !== null) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setLoginError(authErrCopy.emailRequired);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLoginError(authErrCopy.emailInvalid);
+      return;
+    }
+    if (!password) {
+      setLoginError(authErrCopy.passwordRequired);
+      return;
+    }
+
+    setActiveAuthMethod('email');
     setLoginError(null);
     try {
-      await signInWithGoogleAdmin();
-    } catch {
-      setLoginError('লগইন সম্পন্ন হয়নি — পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।');
+      const outcome = await signInWithEmailAdmin(cleanEmail, password);
+      if (outcome.status === 'mfa-required') {
+        setMfaChallenge({ resolver: outcome.resolver });
+      }
+    } catch (error) {
+      setLoginError(mapAdminAuthError(error, authErrCopy));
     } finally {
-      setSigningIn(false);
+      setActiveAuthMethod(null);
     }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (activeAuthMethod !== null) return;
+    setActiveAuthMethod('google');
+    setLoginError(null);
+    try {
+      const outcome = await signInWithGoogleAdminOutcome();
+      if (outcome.status === 'mfa-required') {
+        setMfaChallenge({ resolver: outcome.resolver });
+      } else if (outcome.status === 'link-required') {
+        setPendingGoogleLink({
+          email: outcome.email,
+          credential: outcome.pendingCredential,
+        });
+      }
+    } catch (error) {
+      setLoginError(mapAdminAuthError(error, authErrCopy));
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleForgotPassword = async (email: string): Promise<boolean> => {
+    if (activeAuthMethod !== null) return false;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setLoginError(authErrCopy.emailRequired);
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLoginError(authErrCopy.emailInvalid);
+      return false;
+    }
+    setActiveAuthMethod('reset');
+    setLoginError(null);
+    try {
+      await sendAdminPasswordReset(cleanEmail);
+      return true;
+    } catch (error) {
+      const code = getFirebaseAuthErrorCode(error);
+      if (code === 'auth/too-many-requests' || code === 'auth/network-request-failed' || code === 'auth/invalid-email') {
+        setLoginError(mapAdminAuthError(error, authErrCopy));
+      } else {
+        setLoginError(authErrCopy.genericResetFailed);
+      }
+      return false;
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleCompleteGoogleLink = async (password: string) => {
+    if (!pendingGoogleLink || activeAuthMethod !== null) return;
+    if (!password) {
+      setLoginError(authErrCopy.passwordRequired);
+      return;
+    }
+    setActiveAuthMethod('link');
+    setLoginError(null);
+    try {
+      const outcome = await completeGoogleLinkWithPassword(
+        pendingGoogleLink.email,
+        password,
+        pendingGoogleLink.credential
+      );
+      if (outcome.status === 'mfa-required') {
+        setMfaChallenge({
+          resolver: outcome.resolver,
+          pendingCredential: outcome.pendingCredential,
+        });
+        setPendingGoogleLink(null);
+      } else {
+        setPendingGoogleLink(null);
+        setSecurityRevision((n) => n + 1);
+      }
+    } catch (error) {
+      const code = getFirebaseAuthErrorCode(error);
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setLoginError(authErrCopy.wrongCredential);
+      } else {
+        setLoginError(mapAdminAuthError(error, authErrCopy));
+      }
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleVerifyMfa = async (code: string) => {
+    if (!mfaChallenge || activeAuthMethod !== null) return;
+    if (code.trim().length !== 6) {
+      setLoginError(authErrCopy.mfaCodeRequired);
+      return;
+    }
+    setActiveAuthMethod('mfa');
+    setLoginError(null);
+    try {
+      const verifiedUser = await resolveAdminMfaSignIn(
+        mfaChallenge.resolver,
+        code,
+        mfaChallenge.pendingCredential
+      );
+      setMfaChallenge(null);
+      setPendingGoogleLink(null);
+      setUser(verifiedUser);
+      setSecurityRevision((n) => n + 1);
+      await checkAndSetOwnerAccess(verifiedUser, () => true);
+    } catch (error) {
+      setLoginError(mapAdminAuthError(error, authErrCopy));
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleSendVerifyEmail = async (): Promise<boolean> => {
+    const activeUser = auth.currentUser ?? user;
+    if (!activeUser || activeAuthMethod !== null) return false;
+    setActiveAuthMethod('verify');
+    setLoginError(null);
+    try {
+      await sendAdminVerificationEmail(activeUser);
+      return true;
+    } catch (error) {
+      setLoginError(mapAdminAuthError(error, authErrCopy));
+      return false;
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleRecheckVerifyEmail = async () => {
+    const activeUser = auth.currentUser ?? user;
+    if (!activeUser || activeAuthMethod !== null) return;
+    setActiveAuthMethod('verify');
+    setLoginError(null);
+    try {
+      await activeUser.reload();
+      const refreshed = auth.currentUser;
+      setUser(refreshed);
+      setSecurityRevision((n) => n + 1);
+      if (refreshed?.emailVerified) {
+        await checkAndSetOwnerAccess(refreshed, () => true);
+      } else {
+        setLoginError(authErrCopy.emailNotVerifiedYet);
+      }
+    } catch (error) {
+      setLoginError(mapAdminAuthError(error, authErrCopy));
+    } finally {
+      setActiveAuthMethod(null);
+    }
+  };
+
+  const handleSecurityUpdated = async () => {
+    const activeUser = auth.currentUser;
+    if (activeUser) {
+      await activeUser.reload();
+      setUser(auth.currentUser);
+    }
+    setSecurityRevision((n) => n + 1);
   };
 
   const handleLogout = async () => {
     detachAdminListeners();
+    setMfaChallenge(null);
+    setPendingGoogleLink(null);
+    setLoginError(null);
     setAccessState('signed-out');
     try {
       await signOutAdmin();
@@ -381,20 +594,80 @@ export default function AdminPage() {
     return (
       <AdminLogin
         mode="checking"
-        onGoogleLogin={() => void handleGoogleLogin()}
+        onEmailLogin={handleEmailLogin}
+        onGoogleLogin={handleGoogleLogin}
+        onForgotPassword={handleForgotPassword}
+        onVerifyMfa={handleVerifyMfa}
+        onCancelMfa={() => {
+          setMfaChallenge(null);
+          setLoginError(null);
+        }}
+        onCompleteGoogleLink={handleCompleteGoogleLink}
+        onCancelGoogleLink={() => {
+          setPendingGoogleLink(null);
+          setLoginError(null);
+        }}
+        onSendVerifyEmail={handleSendVerifyEmail}
+        onRecheckVerifyEmail={handleRecheckVerifyEmail}
         onLogout={() => void handleLogout()}
+        onClearError={() => setLoginError(null)}
       />
     );
   }
 
   if (accessState === 'signed-out') {
+    const loginMode = mfaChallenge ? 'mfa' : pendingGoogleLink ? 'link-google' : 'login';
     return (
       <AdminLogin
-        mode="login"
-        signingIn={signingIn}
+        mode={loginMode}
+        pendingLinkEmail={pendingGoogleLink?.email ?? null}
+        activeMethod={activeAuthMethod}
         errorMessage={loginError}
-        onGoogleLogin={() => void handleGoogleLogin()}
+        onEmailLogin={handleEmailLogin}
+        onGoogleLogin={handleGoogleLogin}
+        onForgotPassword={handleForgotPassword}
+        onVerifyMfa={handleVerifyMfa}
+        onCancelMfa={() => {
+          setMfaChallenge(null);
+          setLoginError(null);
+        }}
+        onCompleteGoogleLink={handleCompleteGoogleLink}
+        onCancelGoogleLink={() => {
+          setPendingGoogleLink(null);
+          setLoginError(null);
+        }}
+        onSendVerifyEmail={handleSendVerifyEmail}
+        onRecheckVerifyEmail={handleRecheckVerifyEmail}
         onLogout={() => void handleLogout()}
+        onClearError={() => setLoginError(null)}
+      />
+    );
+  }
+
+  if (accessState === 'verify-email') {
+    return (
+      <AdminLogin
+        mode="verify-email"
+        signedInEmail={user?.email}
+        activeMethod={activeAuthMethod}
+        errorMessage={loginError}
+        onEmailLogin={handleEmailLogin}
+        onGoogleLogin={handleGoogleLogin}
+        onForgotPassword={handleForgotPassword}
+        onVerifyMfa={handleVerifyMfa}
+        onCancelMfa={() => {
+          setMfaChallenge(null);
+          setLoginError(null);
+        }}
+        onCompleteGoogleLink={handleCompleteGoogleLink}
+        onCancelGoogleLink={() => {
+          setPendingGoogleLink(null);
+          setLoginError(null);
+        }}
+        onSendVerifyEmail={handleSendVerifyEmail}
+        onRecheckVerifyEmail={handleRecheckVerifyEmail}
+        onLogout={() => void handleLogout()}
+        onClearError={() => setLoginError(null)}
       />
     );
   }
@@ -404,8 +677,23 @@ export default function AdminPage() {
       <AdminLogin
         mode="denied"
         signedInEmail={user?.email}
-        onGoogleLogin={() => void handleGoogleLogin()}
+        onEmailLogin={handleEmailLogin}
+        onGoogleLogin={handleGoogleLogin}
+        onForgotPassword={handleForgotPassword}
+        onVerifyMfa={handleVerifyMfa}
+        onCancelMfa={() => {
+          setMfaChallenge(null);
+          setLoginError(null);
+        }}
+        onCompleteGoogleLink={handleCompleteGoogleLink}
+        onCancelGoogleLink={() => {
+          setPendingGoogleLink(null);
+          setLoginError(null);
+        }}
+        onSendVerifyEmail={handleSendVerifyEmail}
+        onRecheckVerifyEmail={handleRecheckVerifyEmail}
         onLogout={() => void handleLogout()}
+        onClearError={() => setLoginError(null)}
       />
     );
   }
@@ -520,7 +808,13 @@ export default function AdminPage() {
         )}
 
         {activeTab === 'site-settings' && (
-          <AdminSiteSettings mediaItems={mediaItems} onToast={showToast} />
+          <AdminSiteSettings
+            user={user}
+            securityRevision={securityRevision}
+            onSecurityUpdated={handleSecurityUpdated}
+            mediaItems={mediaItems}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'payverify-settings' && <AdminPayVerifySettings onToast={showToast} />}

@@ -71,6 +71,11 @@ interface ProductFormState {
   sortOrder: string;
   active: boolean;
   salesCount: number;
+  planName: string;
+  duration: string;
+  accountType: string;
+  deliveryMethod: string;
+  warranty: string;
 }
 
 function toSlug(raw: string): string {
@@ -103,6 +108,11 @@ function emptyProductForm(): ProductFormState {
     sortOrder: '10',
     active: false,
     salesCount: 0,
+    planName: '',
+    duration: '',
+    accountType: '',
+    deliveryMethod: '',
+    warranty: '',
   };
 }
 
@@ -128,6 +138,11 @@ function productToForm(p: Product): ProductFormState {
     sortOrder: String(p.sortOrder),
     active: p.active,
     salesCount: p.salesCount,
+    planName: p.planName ?? '',
+    duration: p.duration ?? '',
+    accountType: p.accountType ?? '',
+    deliveryMethod: p.deliveryMethod ?? '',
+    warranty: p.warranty ?? '',
   };
 }
 
@@ -291,6 +306,11 @@ export function AdminProducts({
           sortOrder: Number.isFinite(sortOrderNum) && sortOrderNum >= 0 ? sortOrderNum : 0,
           active: form.active,
           salesCount: form.salesCount,
+          planName: form.planName,
+          duration: form.duration,
+          accountType: form.accountType,
+          deliveryMethod: form.deliveryMethod,
+          warranty: form.warranty,
         },
         isNew
       );
@@ -558,6 +578,92 @@ export function AdminProducts({
                 />
               </div>
             )}
+          </div>
+
+          {/* Optional Subscription / Manual Specs */}
+          <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+              সাবস্ক্রিপশন ও ডেলিভারি বিবরণ (ঐচ্ছিক)
+            </h2>
+            <p className="mt-1 text-[12.5px] text-[#9AA7B0]">
+              শুধু যেসব তথ্য প্রযোজ্য সেগুলো দিন — খালি ঘরগুলো পাবলিক পেজে দেখানো হবে না।
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="prod-plan-name" className={adminLabelClass}>
+                  প্ল্যানের নাম (Plan Name)
+                </label>
+                <input
+                  id="prod-plan-name"
+                  type="text"
+                  maxLength={160}
+                  value={form.planName}
+                  onChange={(e) => setForm((prev) => ({ ...prev, planName: e.target.value }))}
+                  placeholder="যেমন: Pro / Plus"
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prod-duration" className={adminLabelClass}>
+                  মেয়াদ (Duration)
+                </label>
+                <input
+                  id="prod-duration"
+                  type="text"
+                  maxLength={160}
+                  value={form.duration}
+                  onChange={(e) => setForm((prev) => ({ ...prev, duration: e.target.value }))}
+                  placeholder="যেমন: ১ মাস / ১ বছর"
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prod-account-type" className={adminLabelClass}>
+                  অ্যাকাউন্টের ধরন (Account Type)
+                </label>
+                <input
+                  id="prod-account-type"
+                  type="text"
+                  maxLength={160}
+                  value={form.accountType}
+                  onChange={(e) => setForm((prev) => ({ ...prev, accountType: e.target.value }))}
+                  placeholder="যেমন: নিজের ইমেইল / শেয়ার্ড"
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prod-delivery-method" className={adminLabelClass}>
+                  ডেলিভারি পদ্ধতি (Delivery Method)
+                </label>
+                <input
+                  id="prod-delivery-method"
+                  type="text"
+                  maxLength={160}
+                  value={form.deliveryMethod}
+                  onChange={(e) => setForm((prev) => ({ ...prev, deliveryMethod: e.target.value }))}
+                  placeholder="যেমন: WhatsApp / ইমেইল অ্যাক্টিভেশন"
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="prod-warranty" className={adminLabelClass}>
+                  ওয়ারেন্টি ও সাপোর্ট (Warranty)
+                </label>
+                <input
+                  id="prod-warranty"
+                  type="text"
+                  maxLength={160}
+                  value={form.warranty}
+                  onChange={(e) => setForm((prev) => ({ ...prev, warranty: e.target.value }))}
+                  placeholder="যেমন: পুরো মেয়াদ জুড়ে সাপোর্ট"
+                  className={adminInputClass}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Bilingual Copy */}

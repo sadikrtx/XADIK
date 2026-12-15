@@ -1,8 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Mail, MapPin, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
@@ -24,6 +25,7 @@ const FEATURED_SOLUTIONS = [
 export function Footer() {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
+  const { payverify } = usePayVerifySettings();
   const { scrollTo } = useSmoothScroll();
   const { publishedPosts } = usePosts();
   const prefersReducedMotion = useReducedMotion();
@@ -107,13 +109,22 @@ export function Footer() {
             <ul className="mt-4 flex flex-col gap-2.5">
               {NAV_ITEMS.map((item) => (
                 <li key={item.id}>
-                  <a
-                    href={item.href}
-                    onClick={(e) => handleNavClick(e, item.href)}
-                    className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
-                  >
-                    {t.nav[item.id]}
-                  </a>
+                  {item.href.startsWith('/') ? (
+                    <Link
+                      to={item.href}
+                      className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    >
+                      {t.nav[item.id]}
+                    </Link>
+                  ) : (
+                    <a
+                      href={`/${item.href}`}
+                      onClick={(e) => handleNavClick(e, item.href)}
+                      className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    >
+                      {t.nav[item.id]}
+                    </a>
+                  )}
                 </li>
               ))}
               {publishedPosts.length > 0 && (
@@ -226,6 +237,13 @@ export function Footer() {
             </Link>
             <span aria-hidden="true" className="text-white/20">·</span>
             <Link
+              to="/refund-policy"
+              className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            >
+              {t.footer.refundPolicy}
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link
               to="/sitemap"
               className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
             >
@@ -233,8 +251,17 @@ export function Footer() {
             </Link>
             <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
             <span className="inline-flex items-center gap-1.5 text-[#9AA7B0]/90">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
-              <span>{t.footer.payWithPayVerify}</span>
+              {payverify.enabled ? (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{t.footer.payWithPayVerify}</span>
+                </>
+              ) : (
+                <>
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{t.footer.directWhatsappSupport}</span>
+                </>
+              )}
             </span>
           </div>
         </motion.div>

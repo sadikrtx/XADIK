@@ -76,6 +76,63 @@ export function subscribeToApprovedReviews(
 }
 
 /**
+ * Subscribes to ONLY approved reviews matching a specific product (by id, slug, or name).
+ * Reuses the single-field `status == 'approved'` query so no composite index is needed.
+ */
+export function subscribeToProductApprovedReviews(
+  productId: string,
+  productSlug: string,
+  productName: string,
+  onUpdate: (reviews: Review[]) => void
+): Unsubscribe {
+  const targetId = productId.trim().toLowerCase();
+  const targetSlug = productSlug.trim().toLowerCase();
+  const targetName = productName.trim().toLowerCase();
+
+  try {
+    const q = query(
+      collection(db, REVIEWS_COLLECTION),
+      where('status', '==', 'approved')
+    );
+
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const list: Review[] = [];
+        snapshot.forEach((docSnap) => {
+          const item = normalizeReview(docSnap.id, docSnap.data());
+          if (!item || item.status !== 'approved') return;
+          const rId = item.productId.trim().toLowerCase();
+          const rName = item.productName.trim().toLowerCase();
+          const matches =
+            (targetId && rId === targetId) ||
+            (targetSlug && rId === targetSlug) ||
+            (targetName && rName === targetName);
+          if (matches) {
+            list.push(item);
+          }
+        });
+        onUpdate(sortByNewest(list));
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
+        } catch {
+          onUpdate([]);
+        }
+      }
+    );
+  } catch (error) {
+    try {
+      handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
+    } catch {
+      onUpdate([]);
+    }
+    return () => {};
+  }
+}
+
+/**
  * Fetches active products for the public review modal dropdown.
  */
 export async function getActiveProductsForReview(): Promise<Product[]> {

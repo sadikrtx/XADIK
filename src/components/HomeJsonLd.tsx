@@ -16,7 +16,7 @@ export function HomeJsonLd() {
     const origin =
       typeof window !== 'undefined' && window.location.origin
         ? window.location.origin
-        : 'https://xadik.web.app';
+        : 'https://xadik-bd.web.app';
 
     const sameAs = Object.values(settings.socials)
       .map((raw) => sanitizeExternalUrl(raw))

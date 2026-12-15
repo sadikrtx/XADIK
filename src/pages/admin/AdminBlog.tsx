@@ -51,6 +51,7 @@ const EMPTY_FORM: SavePostInput = {
   coverImageUrl: '',
   category: 'guide',
   relatedProjectSlug: '',
+  seoDescription: '',
   published: false,
 };
 
@@ -85,6 +86,7 @@ export function AdminBlog({ posts, projects, mediaItems, onToast }: AdminBlogPro
       coverImageUrl: post.coverImageUrl,
       category: post.category,
       relatedProjectSlug: post.relatedProjectSlug,
+      seoDescription: post.seoDescription ?? '',
       published: post.published,
     });
     setSlugTouched(true);
@@ -310,6 +312,26 @@ export function AdminBlog({ posts, projects, mediaItems, onToast }: AdminBlogPro
               </div>
             )}
           </div>
+
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="post-seo-desc" className={adminLabelClass}>
+                SEO বিবরণ (Meta / Share Description — ঐচ্ছিক)
+              </label>
+              <span className="text-[11.5px] text-[#9AA7B0] tabular-nums">
+                {(form.seoDescription ?? '').length}/300
+              </span>
+            </div>
+            <input
+              id="post-seo-desc"
+              type="text"
+              maxLength={300}
+              value={form.seoDescription ?? ''}
+              onChange={(e) => setForm((p) => ({ ...p, seoDescription: e.target.value }))}
+              placeholder="খালি রাখলে সংক্ষিপ্তসার (Excerpt) স্বয়ংক্রিয়ভাবে ব্যবহৃত হবে"
+              className={adminInputClass}
+            />
+          </div>
         </section>
 
         {/* Bilingual Side-by-Side Composer (BN | EN) */}
@@ -509,7 +531,7 @@ export function AdminBlog({ posts, projects, mediaItems, onToast }: AdminBlogPro
             ব্লগ ও কেস স্টাডি
           </h1>
           <p className="mt-1 text-[14px] text-[#9AA7B0]">
-            মোট {posts.length}টি লেখা · {publishedCount}টি পাবলিশড (কমপক্ষে ১টি পাবলিশ করলে মেনুতে ব্লগ লিংক দেখাবে)
+            মোট {posts.length}টি লেখা · {publishedCount}টি পাবলিশড (পাবলিশ করলে ফুটারে ব্লগ লিংক দেখাবে; টপ মেনুতে দেখাতে সাইট সেটিংস চালু করুন)
           </p>
         </div>
 
@@ -532,7 +554,7 @@ export function AdminBlog({ posts, projects, mediaItems, onToast }: AdminBlogPro
             এখনো কোনো ব্লগ বা কেস স্টাডি নেই
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-[14px] text-[#9AA7B0]">
-            প্রথম লেখা পাবলিশ করলেই সাইটের মেনু এবং /blog পেজে তা দেখানো শুরু হবে।
+            প্রথম লেখা পাবলিশ করলেই ফুটারে ও /blog পেজে তা দেখানো শুরু হবে।
           </p>
           <button
             type="button"

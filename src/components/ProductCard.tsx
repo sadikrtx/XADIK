@@ -1,6 +1,7 @@
-import { ArrowUpRight, Clock, Star, Zap } from 'lucide-react';
+import { ArrowUpRight, Clock, PackageCheck, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useSettings } from '../context/SettingsContext';
 import { getProductCategoryLabel, type Product } from '../types/product';
 import { buildWhatsAppLink, computeDiscountPercent, formatTaka } from '../utils/format';
@@ -15,13 +16,19 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
+  const { payverify } = usePayVerifySettings();
 
   const tagline = lang === 'bn' ? product.taglineBn || product.taglineEn : product.taglineEn || product.taglineBn;
   const categoryLabel = getProductCategoryLabel(product.category, lang);
-  const deliveryBadge = t.store.deliveryBadges[product.deliveryType];
-  const isInstant = product.deliveryType !== 'manual';
 
   const hasPrice = Number.isFinite(product.price) && product.price > 0;
+  const isManual = product.deliveryType === 'manual';
+  const canClaimAuto = payverify.enabled && hasPrice && !isManual;
+  const deliveryBadge = isManual
+    ? t.store.deliveryBadges.manual
+    : canClaimAuto
+      ? t.store.deliveryBadges[product.deliveryType]
+      : t.store.digitalAccessBadge;
   const hasOldPrice = hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price;
   const discountPercent = hasOldPrice ? computeDiscountPercent(product.price, product.oldPrice) : 0;
 
@@ -58,15 +65,17 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Top-left delivery badge */}
         <span
           className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[10px] border px-2 py-1 text-[10.5px] font-semibold backdrop-blur-md sm:top-3 sm:left-3 sm:px-2.5 sm:text-[11.5px] ${
-            isInstant
+            canClaimAuto
               ? 'border-[#2DD4BF]/30 bg-[#0B0F14]/80 text-[#2DD4BF]'
               : 'border-white/[0.12] bg-[#0B0F14]/80 text-[#F4F1EA]/90'
           }`}
         >
-          {isInstant ? (
+          {canClaimAuto ? (
             <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-          ) : (
+          ) : isManual ? (
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <PackageCheck className="h-3 w-3 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
           )}
           <span className="truncate">{deliveryBadge}</span>
         </span>

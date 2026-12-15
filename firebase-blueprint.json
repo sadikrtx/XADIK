@@ -112,6 +112,24 @@
           "maxLength": 32,
           "pattern": "^$|^G-[A-Z0-9]{4,20}$",
           "description": "Optional GA4 Measurement ID (empty by default)"
+        },
+        "showBlogInNav": {
+          "type": "boolean",
+          "description": "Optional toggle to display Blog link in top navbar when at least 1 post is published (defaults to footer-only)"
+        },
+        "refundPolicyBn": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Optional owner-edited Bangla refund and replacement policy text"
+        },
+        "refundPolicyEn": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Optional owner-edited English refund and replacement policy text"
+        },
+        "servicePackages": {
+          "type": "array",
+          "description": "Optional owner-managed list of up to 6 service pricing packages (empty by default)"
         }
       },
       "required": [
@@ -158,9 +176,19 @@
           "maxLength": 20
         },
         "imageUrl": { "type": "string", "maxLength": 1000 },
-        "galleryImages": { "type": "array", "description": "Up to 4 optional gallery image URLs" },
+        "galleryImages": { "type": "array", "description": "Up to 8 optional gallery image URLs" },
         "resultsBn": { "type": "array", "description": "Up to 3 optional Bengali result/metric lines" },
         "resultsEn": { "type": "array", "description": "Up to 3 optional English result/metric lines" },
+        "problemBn": { "type": "string", "maxLength": 2000, "description": "Optional case-study problem statement in Bangla" },
+        "problemEn": { "type": "string", "maxLength": 2000, "description": "Optional case-study problem statement in English" },
+        "solutionBn": { "type": "string", "maxLength": 2000, "description": "Optional case-study solution narrative in Bangla" },
+        "solutionEn": { "type": "string", "maxLength": 2000, "description": "Optional case-study solution narrative in English" },
+        "resultBn": { "type": "string", "maxLength": 2000, "description": "Optional case-study outcome narrative in Bangla" },
+        "resultEn": { "type": "string", "maxLength": 2000, "description": "Optional case-study outcome narrative in English" },
+        "client": { "type": "string", "maxLength": 140, "description": "Optional client name or industry" },
+        "timeline": { "type": "string", "maxLength": 100, "description": "Optional project duration or timeline" },
+        "role": { "type": "string", "maxLength": 120, "description": "Optional role in the project" },
+        "metrics": { "type": "array", "description": "Up to 6 optional real metric label/value pairs" },
         "category": { "type": "string", "maxLength": 40, "description": "Optional project category for related project matching" },
         "sortOrder": { "type": "number" },
         "active": { "type": "boolean" }
@@ -202,9 +230,25 @@
         },
         "message": {
           "type": "string",
-          "minLength": 10,
+          "minLength": 0,
           "maxLength": 2000,
-          "description": "Inquiry message body"
+          "description": "Inquiry or demo request message body"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["contact", "demo"],
+          "maxLength": 16,
+          "description": "Optional message type: standard contact or free demo booking"
+        },
+        "demoProduct": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Optional selected product or service for demo bookings"
+        },
+        "preferredTime": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional preferred time slot for demo bookings"
         },
         "status": {
           "type": "string",
@@ -278,7 +322,12 @@
         "ratingAvg": { "type": "number" },
         "ratingCount": { "type": "number" },
         "sortOrder": { "type": "number" },
-        "active": { "type": "boolean" }
+        "active": { "type": "boolean" },
+        "planName": { "type": "string", "maxLength": 160 },
+        "duration": { "type": "string", "maxLength": 160 },
+        "accountType": { "type": "string", "maxLength": 160 },
+        "deliveryMethod": { "type": "string", "maxLength": 160 },
+        "warranty": { "type": "string", "maxLength": 160 }
       },
       "required": ["slug", "name", "price", "deliveryType", "active"]
     },
@@ -444,6 +493,7 @@
         "coverImageUrl": { "type": "string", "maxLength": 1000 },
         "category": { "type": "string", "enum": ["case-study", "guide", "news"], "maxLength": 20 },
         "relatedProjectSlug": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 300, "description": "Optional custom SEO/OG meta description" },
         "published": { "type": "boolean" },
         "publishedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },

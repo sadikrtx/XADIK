@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, MapPin } from 'lucide-react';
+import { Check, Mail, MapPin } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
+import { SocialRow } from './SocialIcons';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -19,6 +20,7 @@ export function About() {
 
   const customPhoto = settings.aboutPhotoUrl?.trim() || '';
   const locationText = settings.location?.trim() || '';
+  const contactEmail = settings.contactEmail?.trim() || '';
   const [imgSrc, setImgSrc] = useState<string>(customPhoto || sadikAboutPhoto);
 
   useEffect(() => {
@@ -226,6 +228,33 @@ export function About() {
                 <MapPin className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
                 <span>{locationText}</span>
               </motion.p>
+            )}
+
+            {/* Optional Contact Email & Social Links (strictly hidden when empty) */}
+            {(contactEmail ||
+              Object.values(settings.socials).some((val) => val && val.trim().length > 0)) && (
+              <motion.div
+                variants={{
+                  hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: { duration: 0.65, ease: EASE_CURVE },
+                  },
+                }}
+                className="mt-5 flex flex-wrap items-center gap-4"
+              >
+                <SocialRow socials={settings.socials} />
+                {contactEmail && (
+                  <a
+                    href={`mailto:${contactEmail}`}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/[0.08] bg-[#12181F] px-3.5 py-1.5 text-[13.5px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                  >
+                    <Mail className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                    <span>{contactEmail}</span>
+                  </a>
+                )}
+              </motion.div>
             )}
 
             {/* Secondary Outline CTA */}

@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowUpRight, Calendar, Check, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Calendar, Check, Clock, Link2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
 import { ProjectMedia } from '../components/ProjectVisual';
-import { WhatsAppIcon } from '../components/SocialIcons';
+import { FacebookIcon, sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildArticleJsonLd, StructuredData } from '../components/StructuredData';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
@@ -10,7 +11,7 @@ import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
 import { getPublishedPostBySlug } from '../services/postsService';
-import { getPostCategoryLabel, type BlogPost } from '../types/blog';
+import { estimateReadingMinutes, getPostCategoryLabel, type BlogPost } from '../types/blog';
 import { SafeMarkdown } from '../utils/markdown';
 
 function formatArticleDate(date: Date | null, lang: 'bn' | 'en'): string {
@@ -78,9 +79,11 @@ export function BlogPostPage() {
       : post.bodyEn || post.bodyBn
     : '';
 
+  const metaDescription = post?.seoDescription?.trim() || excerpt || '';
+
   useSeo({
     title: post ? `${title} — ${siteName}` : `${t.blog.notFoundTitle} — ${siteName}`,
-    description: excerpt || undefined,
+    description: metaDescription || undefined,
     image: post?.coverImageUrl || undefined,
     ogType: post ? 'article' : 'website',
   });
@@ -96,9 +99,10 @@ export function BlogPostPage() {
 
   const readMorePosts = useMemo(() => {
     if (!post) return [] as BlogPost[];
-    return publishedPosts
-      .filter((item) => item.published && item.slug !== post.slug && item.category === post.category)
-      .slice(0, 3);
+    const others = publishedPosts.filter((item) => item.published && item.slug !== post.slug);
+    const sameCategory = others.filter((item) => item.category === post.category);
+    const differentCategory = others.filter((item) => item.category !== post.category);
+    return [...sameCategory, ...differentCategory].slice(0, 3);
   }, [post, publishedPosts]);
 
   const articleJsonLd = useMemo(() => {
@@ -107,9 +111,9 @@ export function BlogPostPage() {
       url: getCanonicalUrl(),
       siteName,
       title,
-      description: excerpt || title,
+      description: metaDescription || title,
     });
-  }, [post, siteName, title, excerpt]);
+  }, [post, siteName, title, metaDescription]);
 
   const handleCopyLink = async () => {
     const shareUrl = getCanonicalUrl();
@@ -126,7 +130,7 @@ export function BlogPostPage() {
   if (!post && (!fetchDone || listLoading)) {
     return (
       <div className="min-h-screen bg-[#0B0F14] pt-[96px] pb-24">
-        <div className="mx-auto max-w-[760px] space-y-5 px-4 sm:px-5" aria-hidden="true">
+        <div className="mx-auto max-w-[720px] space-y-5 px-4 sm:px-5" aria-hidden="true">
           <div className="h-5 w-28 animate-pulse rounded bg-[#12181F]" />
           <div className="h-10 w-4/5 animate-pulse rounded-xl bg-[#12181F]" />
           <div className="aspect-[16/9] w-full animate-pulse rounded-[20px] bg-[#12181F]" />
@@ -166,7 +170,12 @@ export function BlogPostPage() {
 
   const shareUrl = getCanonicalUrl();
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(`${title}\n${shareUrl}`)}`;
+  const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const dateLabel = formatArticleDate(post.publishedAt ?? post.createdAt, lang);
+  const readingMinutes = estimateReadingMinutes(body);
+  const authorAvatar = sanitizeExternalUrl(settings.aboutPhotoUrl) || sadikAboutPhoto;
+  const authorName = settings.aboutTitle[lang]?.trim() || 'Sadik';
+  const authorBio = settings.footerAbout[lang]?.trim() || '';
 
   return (
     <article className="min-h-screen bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
@@ -174,7 +183,7 @@ export function BlogPostPage() {
 
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Back link */}
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto max-w-[720px]">
           <Link
             to="/blog"
             className="inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-semibold text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF]"
@@ -194,6 +203,12 @@ export function BlogPostPage() {
                   <span>{dateLabel}</span>
                 </span>
               )}
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-[#9AA7B0]">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.blog.readingTimeTemplate.replace('{minutes}', String(readingMinutes))}
+                </span>
+              </span>
             </div>
 
             <h1 className="font-display mt-4 text-[clamp(1.85rem,4.4vw,2.75rem)] font-extrabold leading-[1.16] text-[#F4F1EA] [text-wrap:balance]">
@@ -226,7 +241,7 @@ export function BlogPostPage() {
             <SafeMarkdown content={body} />
           </div>
 
-          {/* Share Bar: WhatsApp + Copy Link */}
+          {/* Share Bar: WhatsApp + Facebook + Copy Link */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <a
@@ -237,6 +252,16 @@ export function BlogPostPage() {
               >
                 <WhatsAppIcon className="h-4 w-4 shrink-0" />
                 <span>{t.blog.shareWhatsapp}</span>
+              </a>
+
+              <a
+                href={facebookShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-[14px] border border-white/[0.1] bg-[#12181F] px-4 py-2 text-[13.5px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+              >
+                <FacebookIcon className="h-4 w-4 shrink-0 text-[#2DD4BF]" />
+                <span>{t.blog.shareFacebook}</span>
               </a>
 
               <button
@@ -258,6 +283,31 @@ export function BlogPostPage() {
               </button>
             </div>
           </div>
+
+          {/* Author Card */}
+          <aside className="mt-8 flex items-center gap-4 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5">
+            <img
+              src={authorAvatar}
+              alt={authorName}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="h-14 w-14 shrink-0 rounded-full border border-[#2DD4BF]/35 bg-[#0B0F14] object-cover object-top"
+            />
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
+                {t.blog.authorLabel}
+              </p>
+              <p className="font-display mt-0.5 text-[16.5px] font-bold text-[#F4F1EA]">
+                {authorName} <span className="font-normal text-[#9AA7B0]">· {siteName}</span>
+              </p>
+              {authorBio && (
+                <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-[#9AA7B0]">
+                  {authorBio}
+                </p>
+              )}
+            </div>
+          </aside>
 
           {/* Related Project Card (ONLY if relatedProjectSlug matches an active project) */}
           {relatedProject && (

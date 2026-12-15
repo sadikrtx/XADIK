@@ -49,3 +49,43 @@ export async function submitContactMessage(input: ContactMessageInput): Promise<
     handleFirestoreError(error, OperationType.CREATE, MESSAGES_COLLECTION);
   }
 }
+
+export interface DemoBookingInput {
+  name: string;
+  phone: string;
+  demoProduct: string;
+  preferredTime: string;
+  message: string;
+}
+
+/**
+ * Saves one free demo booking request to Firestore `messages` with `type: 'demo'`,
+ * `status: 'unread'`, and `createdAt: serverTimestamp()`.
+ */
+export async function submitDemoBooking(input: DemoBookingInput): Promise<string> {
+  const sanitizedName = input.name.trim().slice(0, 120);
+  const sanitizedPhone = normalizeBdMobile(input.phone).slice(0, 20);
+  const sanitizedProduct = input.demoProduct.trim().slice(0, 140);
+  const sanitizedTime = input.preferredTime.trim().slice(0, 40);
+  const sanitizedMessage = input.message.trim().slice(0, 2000);
+
+  if (!sanitizedName || !BD_MOBILE_PATTERN.test(sanitizedPhone) || !sanitizedProduct || !sanitizedTime) {
+    throw new Error('Invalid demo booking payload.');
+  }
+
+  try {
+    const docRef = await addDoc(collection(db, MESSAGES_COLLECTION), {
+      name: sanitizedName,
+      phone: sanitizedPhone,
+      message: sanitizedMessage,
+      type: 'demo',
+      demoProduct: sanitizedProduct,
+      preferredTime: sanitizedTime,
+      status: 'unread',
+      createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, MESSAGES_COLLECTION);
+  }
+}

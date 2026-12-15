@@ -1,18 +1,33 @@
-import { Image as ImageIcon, Loader2, Save } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  ArrowDown,
+  ArrowUp,
+  Image as ImageIcon,
+  Loader2,
+  Mail,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { sanitizeExternalUrl } from '../../components/SocialIcons';
+import { sanitizeExternalUrl, SocialRow } from '../../components/SocialIcons';
 import { getSiteSettingsFresh, saveSiteSettings } from '../../services/adminService';
 import type { MediaItem } from '../../types/adminGrowth';
 import {
   DEFAULT_SITE_SETTINGS,
   isValidGaMeasurementId,
+  type ServicePackage,
   type SiteSettings,
   type SocialPlatform,
 } from '../../types/settings';
-import { adminInputClass, adminLabelClass } from './adminUi';
+import { AdminSecurityCard } from './AdminSecurityCard';
+import { adminInputClass, adminLabelClass, ToggleSwitch } from './adminUi';
 import { MediaPickerModal } from './MediaPickerModal';
 
 interface AdminSiteSettingsProps {
+  user: User | null;
+  securityRevision: number;
+  onSecurityUpdated: () => Promise<void>;
   mediaItems: MediaItem[];
   onToast: (message: string) => void;
 }
@@ -42,7 +57,13 @@ function UrlPreview({ url, alt }: { url?: string; alt: string }) {
   );
 }
 
-export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProps) {
+export function AdminSiteSettings({
+  user,
+  securityRevision,
+  onSecurityUpdated,
+  mediaItems,
+  onToast,
+}: AdminSiteSettingsProps) {
   const [form, setForm] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,9 +102,37 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
     }
     setSaving(true);
     try {
+      const cleanedPackages: ServicePackage[] = (form.servicePackages ?? [])
+        .map((pkg, idx) => ({
+          id: pkg.id.trim() || `pkg-${idx + 1}`,
+          nameBn: pkg.nameBn.trim().slice(0, 100),
+          nameEn: pkg.nameEn.trim().slice(0, 100),
+          startingPrice: Math.max(
+            0,
+            Math.min(10000000, Math.round(Number(pkg.startingPrice) || 0))
+          ),
+          featuresBn: pkg.featuresBn
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 10),
+          featuresEn: pkg.featuresEn
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 10),
+          popular: Boolean(pkg.popular),
+          ctaBn: pkg.ctaBn.trim().slice(0, 80),
+          ctaEn: pkg.ctaEn.trim().slice(0, 80),
+        }))
+        .filter((pkg) => pkg.nameBn.length > 0 || pkg.nameEn.length > 0)
+        .slice(0, 6);
+
       const fresh = await saveSiteSettings({
         ...form,
         googleAnalyticsId: trimmedGaId,
+        showBlogInNav: Boolean(form.showBlogInNav),
+        refundPolicyBn: (form.refundPolicyBn ?? '').trim().slice(0, 8000),
+        refundPolicyEn: (form.refundPolicyEn ?? '').trim().slice(0, 8000),
+        servicePackages: cleanedPackages,
       });
       setForm(fresh);
       onToast('সেভ হয়েছে');
@@ -92,6 +141,52 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
     } finally {
       setSaving(false);
     }
+  };
+
+  const addServicePackage = () => {
+    setForm((prev) => {
+      const current = prev.servicePackages ?? [];
+      if (current.length >= 6) return prev;
+      const nextPkg: ServicePackage = {
+        id: `pkg-${Date.now().toString(36)}`,
+        nameBn: '',
+        nameEn: '',
+        startingPrice: 0,
+        featuresBn: [],
+        featuresEn: [],
+        popular: false,
+        ctaBn: '',
+        ctaEn: '',
+      };
+      return { ...prev, servicePackages: [...current, nextPkg] };
+    });
+  };
+
+  const updateServicePackage = (idx: number, patch: Partial<ServicePackage>) => {
+    setForm((prev) => {
+      const current = [...(prev.servicePackages ?? [])];
+      if (!current[idx]) return prev;
+      current[idx] = { ...current[idx], ...patch };
+      return { ...prev, servicePackages: current };
+    });
+  };
+
+  const moveServicePackage = (idx: number, dir: -1 | 1) => {
+    setForm((prev) => {
+      const current = [...(prev.servicePackages ?? [])];
+      const target = idx + dir;
+      if (target < 0 || target >= current.length) return prev;
+      const [item] = current.splice(idx, 1);
+      current.splice(target, 0, item);
+      return { ...prev, servicePackages: current };
+    });
+  };
+
+  const removeServicePackage = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      servicePackages: (prev.servicePackages ?? []).filter((_, i) => i !== idx),
+    }));
   };
 
   if (loading) {
@@ -104,13 +199,22 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6 pb-28 min-[900px]:pb-6">
+    <div className="space-y-6 pb-28 min-[900px]:pb-6">
       <div>
         <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">সাইট সেটিংস</h1>
         <p className="mt-1 text-[14px] text-[#9AA7B0]">
-          ব্র্যান্ড, হিরো, পরিসংখ্যান, আমার সম্পর্কে, যোগাযোগ ও ফুটারের লাইভ তথ্য আপডেট করুন
+          অ্যাকাউন্ট সুরক্ষা, ব্র্যান্ড, হিরো, পরিসংখ্যান, আমার সম্পর্কে, যোগাযোগ ও ফুটারের লাইভ তথ্য আপডেট করুন
         </p>
       </div>
+
+      <AdminSecurityCard
+        user={user}
+        securityRevision={securityRevision}
+        onSecurityUpdated={onSecurityUpdated}
+        onToast={onToast}
+      />
+
+      <form onSubmit={handleSave} className="space-y-6">
 
       {/* Brand Group */}
       <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
@@ -533,6 +637,29 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
             </div>
           ))}
         </div>
+
+        {/* Live Socials & Email Preview */}
+        <div className="mt-5 rounded-[14px] border border-white/[0.06] bg-[#0B0F14]/80 p-4">
+          <p className="text-[12px] font-medium text-[#9AA7B0]">
+            লাইভ প্রিভিউ (Footer, Contact ও About-এ যেগুলো দেখাবে):
+          </p>
+          {form.contactEmail.trim() ||
+          Object.values(form.socials).some((v) => Boolean(sanitizeExternalUrl(v))) ? (
+            <div className="mt-3 flex flex-wrap items-center gap-4">
+              <SocialRow socials={form.socials} />
+              {form.contactEmail.trim() && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#12181F] px-3 py-1.5 text-[12.5px] text-[#F4F1EA]">
+                  <Mail className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{form.contactEmail.trim()}</span>
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2 text-[12.5px] text-[#9AA7B0]/70">
+              কোনো সোশ্যাল লিংক বা ইমেইল দেওয়া নেই — পাবলিক সাইটে কোনো খালি আইকন দেখাবে না।
+            </p>
+          )}
+        </div>
       </section>
 
       {/* Footer */}
@@ -564,6 +691,228 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
               onChange={(e) =>
                 setForm((p) => ({ ...p, footerAbout: { ...p.footerAbout, en: e.target.value } }))
               }
+              className={adminInputClass}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Service Packages (Owner-Managed — Empty = Hidden on Home Services Section) */}
+      <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+              সার্ভিস প্যাকেজ (Service Packages)
+            </h2>
+            <p className="mt-1 text-[12.5px] text-[#9AA7B0]">
+              কোনো প্যাকেজ যোগ না করলে পাবলিক সাইটে এই অংশটি সম্পূর্ণ লুকানো থাকবে। দাম ০ রাখলে “আলোচনা সাপেক্ষে” দেখাবে।
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={(form.servicePackages ?? []).length >= 6}
+            onClick={addServicePackage}
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-2 text-[12.5px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>নতুন প্যাকেজ যোগ করুন</span>
+          </button>
+        </div>
+
+        {(form.servicePackages ?? []).length > 0 && (
+          <div className="mt-5 space-y-4">
+            {(form.servicePackages ?? []).map((pkg, idx) => (
+              <div
+                key={pkg.id || idx}
+                className="rounded-[16px] border border-white/[0.08] bg-[#0B0F14]/75 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+                  <span className="font-display text-[14px] font-bold text-[#F4F1EA]">
+                    প্যাকেজ #{idx + 1} {pkg.nameBn || pkg.nameEn ? `— ${pkg.nameBn || pkg.nameEn}` : ''}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <label className="mr-2 inline-flex items-center gap-2 text-[12.5px] text-[#E9A426]">
+                      <ToggleSwitch
+                        checked={pkg.popular}
+                        onChange={(next) => updateServicePackage(idx, { popular: next })}
+                        label="জনপ্রিয় ব্যাজ"
+                      />
+                      <span>জনপ্রিয়</span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveServicePackage(idx, -1)}
+                      aria-label="উপরে তুলুন"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === (form.servicePackages ?? []).length - 1}
+                      onClick={() => moveServicePackage(idx, 1)}
+                      aria-label="নিচে নামান"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeServicePackage(idx)}
+                      aria-label="প্যাকেজ মুছুন"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className={adminLabelClass}>প্যাকেজের নাম (বাংলা)</label>
+                    <input
+                      type="text"
+                      value={pkg.nameBn}
+                      onChange={(e) => updateServicePackage(idx, { nameBn: e.target.value })}
+                      placeholder="যেমন: স্টার্টার ওয়েবসাইট"
+                      className={adminInputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={adminLabelClass}>Package Name (EN)</label>
+                    <input
+                      type="text"
+                      value={pkg.nameEn}
+                      onChange={(e) => updateServicePackage(idx, { nameEn: e.target.value })}
+                      placeholder="e.g. Starter Website"
+                      className={adminInputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={adminLabelClass}>শুরুর মূল্য ৳ (০ = আলোচনা সাপেক্ষে)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={pkg.startingPrice}
+                      onChange={(e) =>
+                        updateServicePackage(idx, {
+                          startingPrice: Math.max(0, Number(e.target.value || 0)),
+                        })
+                      }
+                      className={`${adminInputClass} tabular-nums`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={adminLabelClass}>ফিচার — বাংলা (প্রতি লাইনে একটি)</label>
+                    <textarea
+                      rows={3}
+                      value={pkg.featuresBn.join('\n')}
+                      onChange={(e) =>
+                        updateServicePackage(idx, { featuresBn: e.target.value.split('\n') })
+                      }
+                      placeholder={'মোবাইল-ফার্স্ট ডিজাইন\nঅ্যাডমিন প্যানেল'}
+                      className={adminInputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={adminLabelClass}>Features — English (one per line)</label>
+                    <textarea
+                      rows={3}
+                      value={pkg.featuresEn.join('\n')}
+                      onChange={(e) =>
+                        updateServicePackage(idx, { featuresEn: e.target.value.split('\n') })
+                      }
+                      placeholder={'Mobile-first design\nAdmin panel'}
+                      className={adminInputClass}
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <label className={adminLabelClass}>বাটন টেক্সট (বাংলা, ঐচ্ছিক)</label>
+                      <input
+                        type="text"
+                        value={pkg.ctaBn}
+                        onChange={(e) => updateServicePackage(idx, { ctaBn: e.target.value })}
+                        placeholder="প্যাকেজটি নিয়ে কথা বলুন"
+                        className={adminInputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={adminLabelClass}>Button Label (EN, optional)</label>
+                      <input
+                        type="text"
+                        value={pkg.ctaEn}
+                        onChange={(e) => updateServicePackage(idx, { ctaEn: e.target.value })}
+                        placeholder="Discuss This Package"
+                        className={adminInputClass}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Blog Navigation Toggle */}
+      <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+              ব্লগ নেভিগেশন (Navbar)
+            </h2>
+            <p className="mt-1 text-[12.5px] text-[#9AA7B0]">
+              ডিফল্টভাবে ব্লগ লিংক শুধু ফুটারে থাকে (অন্তত ১টি পোস্ট প্রকাশিত থাকলে)। চালু করলে টপ নেভিগেশন বারেও দেখাবে।
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-3 text-[14px] font-medium text-[#F4F1EA]">
+            <ToggleSwitch
+              checked={Boolean(form.showBlogInNav)}
+              onChange={(next) => setForm((p) => ({ ...p, showBlogInNav: next }))}
+              label="নেভিগেশন বারে ব্লগ লিংক দেখান"
+            />
+            <span>{form.showBlogInNav ? 'টপ নেভ + ফুটার' : 'শুধু ফুটার (ডিফল্ট)'}</span>
+          </label>
+        </div>
+      </section>
+
+      {/* Refund & Replacement Policy (/refund-policy) */}
+      <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+            রিফান্ড ও রিপ্লেসমেন্ট পলিসি (/refund-policy)
+          </h2>
+          <span className="text-[12px] text-[#9AA7B0]">
+            খালি রাখলে ডিফল্ট পরিষ্কার পলিসি দেখাবে
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="refund-policy-bn" className={adminLabelClass}>
+              পলিসি টেক্সট (বাংলা — ঐচ্ছিক)
+            </label>
+            <textarea
+              id="refund-policy-bn"
+              rows={5}
+              value={form.refundPolicyBn ?? ''}
+              onChange={(e) => setForm((p) => ({ ...p, refundPolicyBn: e.target.value }))}
+              placeholder="আপনার নিজের রিফান্ড ও রিপ্লেসমেন্ট নিয়ম লিখুন (খালি রাখলে স্ট্যান্ডার্ড নিয়ম দেখাবে)..."
+              className={adminInputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="refund-policy-en" className={adminLabelClass}>
+              Refund &amp; Replacement Policy (English — optional)
+            </label>
+            <textarea
+              id="refund-policy-en"
+              rows={5}
+              value={form.refundPolicyEn ?? ''}
+              onChange={(e) => setForm((p) => ({ ...p, refundPolicyEn: e.target.value }))}
+              placeholder="Write your custom refund and replacement rules (leave blank for default sections)..."
               className={adminInputClass}
             />
           </div>
@@ -633,6 +982,7 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
           )}
         </button>
       </div>
+      </form>
       <MediaPickerModal
         open={mediaTarget !== null}
         items={mediaItems}
@@ -642,6 +992,6 @@ export function AdminSiteSettings({ mediaItems, onToast }: AdminSiteSettingsProp
         }}
         onClose={() => setMediaTarget(null)}
       />
-    </form>
+    </div>
   );
 }

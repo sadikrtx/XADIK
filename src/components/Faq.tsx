@@ -1,15 +1,43 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { SectionHeader } from './SectionHeader';
+import { buildFaqJsonLd, StructuredData } from './StructuredData';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function Faq() {
   const { t } = useLanguage();
+  const { payverify } = usePayVerifySettings();
   const prefersReducedMotion = useReducedMotion();
   const [openId, setOpenId] = useState<string | null>(t.faq.items[0]?.id ?? null);
+
+  const renderedItems = useMemo(
+    () =>
+      t.faq.items.map((item) => ({
+        ...item,
+        displayAnswer:
+          !payverify.enabled && item.id === 'payment'
+            ? t.faq.manualPaymentAnswer
+            : !payverify.enabled && item.id === 'delivery'
+              ? t.faq.manualDeliveryAnswer
+              : item.answer,
+      })),
+    [t.faq.items, t.faq.manualPaymentAnswer, t.faq.manualDeliveryAnswer, payverify.enabled]
+  );
+
+  const faqJsonLd = useMemo(
+    () =>
+      buildFaqJsonLd(
+        renderedItems.map((item) => ({
+          question: item.question,
+          answer: item.displayAnswer,
+        }))
+      ),
+    [renderedItems]
+  );
 
   const toggleItem = (id: string) => {
     setOpenId((prev) => (prev === id ? null : id));
@@ -17,6 +45,7 @@ export function Faq() {
 
   return (
     <section className="py-14 md:py-24">
+      <StructuredData id="faq-page" data={faqJsonLd} />
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader eyebrow={t.faq.eyebrow} title={t.faq.title} />
 
@@ -34,10 +63,11 @@ export function Faq() {
           }}
           className="mx-auto mt-12 flex max-w-[800px] flex-col gap-3"
         >
-          {t.faq.items.map((item) => {
+          {renderedItems.map((item) => {
             const isOpen = openId === item.id;
             const panelId = `faq-panel-${item.id}`;
             const buttonId = `faq-trigger-${item.id}`;
+            const displayAnswer = item.displayAnswer;
 
             return (
               <motion.div
@@ -86,7 +116,7 @@ export function Faq() {
                       className="overflow-hidden"
                     >
                       <div className="pt-3 text-[15px] leading-[1.65] text-[#9AA7B0]">
-                        {item.answer}
+                        {displayAnswer}
                       </div>
                     </motion.div>
                   )}

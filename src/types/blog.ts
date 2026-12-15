@@ -16,6 +16,7 @@ export interface BlogPost {
   coverImageUrl: string;
   category: PostCategory;
   relatedProjectSlug: string;
+  seoDescription?: string;
   published: boolean;
   publishedAt: Date | null;
   createdAt: Date | null;
@@ -26,6 +27,20 @@ export function getPostCategoryLabel(category: PostCategory, lang: Language): st
   if (category === 'case-study') return lang === 'bn' ? 'কেস স্টাডি' : 'Case Study';
   if (category === 'guide') return lang === 'bn' ? 'গাইড' : 'Guide';
   return lang === 'bn' ? 'খবর' : 'News';
+}
+
+/**
+ * Estimates reading time in minutes (~180 words per minute, minimum 1 min).
+ */
+export function estimateReadingMinutes(text: string): number {
+  const plain = text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#*_`>-]/g, ' ')
+    .trim();
+  if (!plain) return 1;
+  const words = plain.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 180));
 }
 
 function toDate(value: unknown): Date | null {
@@ -73,6 +88,8 @@ export function normalizePost(id: string, raw: unknown): BlogPost | null {
     category,
     relatedProjectSlug:
       typeof data.relatedProjectSlug === 'string' ? data.relatedProjectSlug.trim() : '',
+    seoDescription:
+      typeof data.seoDescription === 'string' ? data.seoDescription.trim().slice(0, 300) : '',
     published: Boolean(data.published),
     publishedAt: toDate(data.publishedAt),
     createdAt: toDate(data.createdAt),

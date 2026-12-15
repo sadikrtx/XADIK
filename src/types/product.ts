@@ -56,6 +56,11 @@ export interface Product {
   ratingCount: number;
   sortOrder: number;
   active: boolean;
+  planName?: string;
+  duration?: string;
+  accountType?: string;
+  deliveryMethod?: string;
+  warranty?: string;
 }
 
 export interface LicenseKeyDoc {
@@ -287,23 +292,23 @@ export const SEED_PRODUCTS: readonly Product[] = [
     id: 'muse-ai-subscription',
     slug: 'muse-ai-subscription',
     name: 'Muse AI Subscription',
-    taglineBn: 'ক্রিয়েটিভ ভিডিও, অডিও ও AI প্রোডাকশন ওয়ার্কফ্লোর জন্য Muse AI সাবস্ক্রিপশন',
-    taglineEn: 'Muse AI subscription for creative video, audio & AI production workflows',
+    taglineBn: 'Muse AI প্রিমিয়াম অ্যাক্সেস — লেখালেখি, রিসার্চ ও দৈনন্দিন AI কাজের জন্য',
+    taglineEn: 'Muse AI premium access for writing, research & everyday AI workflows',
     descriptionBn:
-      'ক্রিয়েটর, মার্কেটার ও ডিজিটাল টিমের জন্য Muse AI প্রিমিয়াম প্ল্যান — স্মার্ট মিডিয়া হোস্টিং, AI সার্চ ও ক্রিয়েটিভ অটোমেশন টুলস সহজেই ব্যবহার করো।',
+      'বাংলাদেশ থেকে সহজ লোকাল পেমেন্টে Muse AI প্রিমিয়াম সাবস্ক্রিপশন। অর্ডার কনফার্মের পর সরাসরি ম্যানুয়াল প্রসেসিংয়ে অ্যাক্সেস ও WhatsApp সেটআপ সাপোর্ট পাবেন।',
     descriptionEn:
-      'Premium Muse AI subscription for creators, marketers, and digital teams — unlock smart media tools, AI-assisted workflows, and fast setup with local bKash/Nagad payment support.',
+      'Get Muse AI premium subscription with easy local payment in Bangladesh. After order confirmation, access is delivered via direct manual processing with full WhatsApp setup support.',
     featuresBn: [
-      'Muse AI প্রিমিয়াম ফিচার ও ক্রিয়েটিভ টুলস অ্যাক্সেস',
-      'বাংলাদেশ থেকে সহজে লোকাল পেমেন্টে সাবস্ক্রিপশন',
+      'Muse AI প্রিমিয়াম প্ল্যান অ্যাক্সেস',
+      'আন্তর্জাতিক কার্ড ছাড়াই লোকাল পেমেন্ট সুবিধা',
       'অর্ডারের পর দ্রুত ম্যানুয়াল ডেলিভারি প্রসেসিং',
       'সেটআপ ও ব্যবহারের জন্য সরাসরি WhatsApp সাপোর্ট',
     ],
     featuresEn: [
-      'Full access to Muse AI premium creative features',
-      'Easy local bKash/Nagad checkout from Bangladesh',
+      'Muse AI premium plan access',
+      'Easy local bKash/Nagad checkout without an international card',
       'Fast manual delivery & activation processing',
-      'Direct WhatsApp support for onboarding & help',
+      'Direct WhatsApp support for onboarding & setup help',
     ],
     category: 'subscription',
     price: 0,
@@ -480,6 +485,12 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
   const ratingAvg = Math.min(5, asNonNegativeNumber(data.ratingAvg, 0));
   const ratingCount = Math.floor(asNonNegativeNumber(data.ratingCount, 0));
 
+  const planName = asString(data.planName).slice(0, 160);
+  const duration = asString(data.duration).slice(0, 160);
+  const accountType = asString(data.accountType).slice(0, 160);
+  const deliveryMethod = asString(data.deliveryMethod).slice(0, 160);
+  const warranty = asString(data.warranty).slice(0, 160);
+
   return {
     id,
     slug,
@@ -503,5 +514,10 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
     ratingCount,
     sortOrder: asNonNegativeNumber(data.sortOrder, 0),
     active: typeof data.active === 'boolean' ? data.active : false,
+    ...(planName ? { planName } : {}),
+    ...(duration ? { duration } : {}),
+    ...(accountType ? { accountType } : {}),
+    ...(deliveryMethod ? { deliveryMethod } : {}),
+    ...(warranty ? { warranty } : {}),
   };
 }

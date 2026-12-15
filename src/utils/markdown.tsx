@@ -210,7 +210,7 @@ export function SafeMarkdown({ content, className = '' }: SafeMarkdownProps) {
       blocks.push(
         <ul
           key={`ul-${startIdx}`}
-          className="my-4 space-y-2 pl-5 text-[15.5px] leading-[1.8] text-[#9AA7B0] marker:text-[#2DD4BF] list-disc sm:text-[16.5px]"
+          className="my-4 space-y-2 pl-5 text-[16px] leading-[1.8] text-[#9AA7B0] marker:text-[#2DD4BF] list-disc sm:text-[17px]"
         >
           {items.map((item, idx) => (
             <li key={`uli-${startIdx}-${idx}`}>{renderInline(item, `uli-${startIdx}-${idx}`)}</li>
@@ -231,7 +231,7 @@ export function SafeMarkdown({ content, className = '' }: SafeMarkdownProps) {
       blocks.push(
         <ol
           key={`ol-${startIdx}`}
-          className="my-4 space-y-2 pl-5 text-[15.5px] leading-[1.8] text-[#9AA7B0] marker:font-semibold marker:text-[#2DD4BF] list-decimal sm:text-[16.5px]"
+          className="my-4 space-y-2 pl-5 text-[16px] leading-[1.8] text-[#9AA7B0] marker:font-semibold marker:text-[#2DD4BF] list-decimal sm:text-[17px]"
         >
           {items.map((item, idx) => (
             <li key={`oli-${startIdx}-${idx}`}>{renderInline(item, `oli-${startIdx}-${idx}`)}</li>
@@ -256,7 +256,7 @@ export function SafeMarkdown({ content, className = '' }: SafeMarkdownProps) {
     blocks.push(
       <p
         key={`p-${startIdx}`}
-        className="my-4 text-[15.5px] leading-[1.85] text-[#9AA7B0] sm:text-[16.5px]"
+        className="my-4 text-[16px] leading-[1.8] text-[#9AA7B0] sm:text-[17px]"
       >
         {paraLines.map((line, idx) => (
           <Fragment key={`pl-${startIdx}-${idx}`}>

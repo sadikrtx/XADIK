@@ -5,12 +5,22 @@ import type { PortfolioProject } from '../types/project';
 
 /**
  * Pure JSON-LD builder for a digital store product.
- * CRITICAL: includes `offers` / `price` ONLY when `product.price > 0` (never emits 0 or ৳0).
+ * CRITICAL: returns `null` unless `product.price > 0` (never emits 0, ৳0, or invented offers/ratings).
  */
 export function buildProductJsonLd(
   product: Product,
-  options: { url: string; siteName: string; description: string }
-): Record<string, unknown> {
+  options: {
+    url: string;
+    siteName: string;
+    description: string;
+    realRatingAvg?: number;
+    realRatingCount?: number;
+  }
+): Record<string, unknown> | null {
+  if (!(Number.isFinite(product.price) && product.price > 0)) {
+    return null;
+  }
+
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -21,15 +31,7 @@ export function buildProductJsonLd(
       '@type': 'Brand',
       name: options.siteName || 'XADIK',
     },
-  };
-
-  const images = product.images.length > 0 ? product.images : product.imageUrl ? [product.imageUrl] : [];
-  if (images.length > 0) {
-    schema.image = images;
-  }
-
-  if (Number.isFinite(product.price) && product.price > 0) {
-    schema.offers = {
+    offers: {
       '@type': 'Offer',
       priceCurrency: 'BDT',
       price: product.price,
@@ -37,14 +39,22 @@ export function buildProductJsonLd(
         ? 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
       url: options.url,
-    };
+    },
+  };
+
+  const images =
+    product.images.length > 0 ? product.images : product.imageUrl ? [product.imageUrl] : [];
+  if (images.length > 0) {
+    schema.image = images;
   }
 
-  if (product.ratingCount > 0 && product.ratingAvg > 0) {
+  const count = options.realRatingCount ?? 0;
+  const avg = options.realRatingAvg ?? 0;
+  if (count > 0 && avg > 0) {
     schema.aggregateRating = {
       '@type': 'AggregateRating',
-      ratingValue: Number(product.ratingAvg.toFixed(1)),
-      reviewCount: product.ratingCount,
+      ratingValue: Number(avg.toFixed(1)),
+      reviewCount: count,
     };
   }
 
@@ -101,11 +111,32 @@ export function buildProjectJsonLd(
     },
   };
 
-  if (project.imageUrl) {
-    schema.image = project.imageUrl;
+  const leadImage = project.imageUrl || project.galleryImages?.[0] || '';
+  if (leadImage) {
+    schema.image = leadImage;
   }
 
   return schema;
+}
+
+export function buildFaqJsonLd(
+  items: { question: string; answer: string }[]
+): Record<string, unknown> | null {
+  const valid = items.filter((item) => item.question.trim() && item.answer.trim());
+  if (valid.length === 0) return null;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: valid.map((item) => ({
+      '@type': 'Question',
+      name: item.question.trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer.trim(),
+      },
+    })),
+  };
 }
 
 /**

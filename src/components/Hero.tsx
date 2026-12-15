@@ -1,13 +1,15 @@
-import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import sadikHeroPhoto from '../assets/sadik-hero-final.png';
 import { useLanguage } from '../context/LanguageContext';
+import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
+import { useProducts } from '../context/ProductsContext';
+import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import type { StatItem } from '../types/settings';
-
-const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+import { sanitizeExternalUrl } from './SocialIcons';
 
 interface StatCounterProps {
   stat: StatItem;
@@ -15,47 +17,13 @@ interface StatCounterProps {
 }
 
 function StatCounter({ stat, lang }: StatCounterProps) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const isInView = useInView(ref, { once: true, amount: 0.2 });
-  const prefersReducedMotion = useReducedMotion();
-  const [displayValue, setDisplayValue] = useState<number>(prefersReducedMotion ? stat.value : 0);
-
-  useEffect(() => {
-    if (prefersReducedMotion) {
-      setDisplayValue(stat.value);
-      return;
-    }
-    if (!isInView) return;
-
-    let frameId = 0;
-    const duration = 1400;
-    const startTime = performance.now();
-    const target = stat.value;
-
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.round(target * eased));
-
-      if (progress < 1) {
-        frameId = window.requestAnimationFrame(tick);
-      } else {
-        setDisplayValue(target);
-      }
-    };
-
-    frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [isInView, stat.value, prefersReducedMotion]);
-
   const label = lang === 'bn' ? stat.labelBn : stat.labelEn;
 
   return (
-    <div ref={ref} className="min-w-0">
+    <div className="min-w-0">
       <div className="font-display text-[30px] font-extrabold leading-tight text-[#F4F1EA] tabular-nums">
-        <span>{displayValue}</span>
-        <span className="text-[#2DD4BF]">{stat.suffix}</span>
+        <span>{stat.value}</span>
+        {stat.suffix && <span className="text-[#2DD4BF]">{stat.suffix}</span>}
       </div>
       <p className="mt-1 text-[13px] leading-snug text-[#9AA7B0]">{label}</p>
     </div>
@@ -65,6 +33,9 @@ function StatCounter({ stat, lang }: StatCounterProps) {
 export function Hero() {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
+  const { projects } = useProjects();
+  const { products } = useProducts();
+  const { payverify } = usePayVerifySettings();
   const { scrollTo } = useSmoothScroll();
   const prefersReducedMotion = useReducedMotion();
 
@@ -80,12 +51,33 @@ export function Hero() {
     scrollTo(href);
   };
 
+  const liveProjectsCount = projects.filter(
+    (p) => p.active && p.status === 'live' && Boolean(sanitizeExternalUrl(p.liveUrl))
+  ).length;
+  const ownProductsCount = products.filter((p) => p.active && p.category === 'own').length;
+  const totalProductsCount = products.filter((p) => p.active).length;
+
+  const hasAutoDeliveredPaidProduct =
+    payverify.enabled &&
+    products.some((p) => p.active && Number.isFinite(p.price) && p.price > 0 && p.deliveryType !== 'manual');
+
+  const computedStats: StatItem[] = settings.stats.map((stat, idx) => {
+    if (idx === 0) {
+      return { ...stat, value: liveProjectsCount, suffix: '' };
+    }
+    if (idx === 1) {
+      return { ...stat, value: ownProductsCount, suffix: '' };
+    }
+    if (idx === 2) {
+      return { ...stat, value: totalProductsCount, suffix: '' };
+    }
+    return stat;
+  });
+
   const digitalProductsStat =
-    settings.stats.find(
-      (s) => /digital/i.test(s.labelEn) || s.labelBn.includes('ডিজিটাল')
-    ) ??
-    settings.stats[2] ??
-    settings.stats[0];
+    computedStats.find((s) => /digital/i.test(s.labelEn) || s.labelBn.includes('ডিজিটাল')) ??
+    computedStats[2] ??
+    computedStats[0];
 
   const digitalProductsChipLabel = digitalProductsStat
     ? `${digitalProductsStat.value}${digitalProductsStat.suffix} ${
@@ -115,12 +107,7 @@ export function Hero() {
           {/* Block 1: Badge, Headline, Subtitle, CTAs */}
           <div className="min-[900px]:col-start-1 min-[900px]:row-start-1">
             {/* 1. Badge Pill */}
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.05, ease: EASE_CURVE }}
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.06] bg-[#12181F] px-4 py-2 text-[13px] font-medium text-[#F4F1EA]"
-            >
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.06] bg-[#12181F] px-4 py-2 text-[13px] font-medium text-[#F4F1EA]">
               <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                 {!prefersReducedMotion && (
                   <motion.span
@@ -132,45 +119,23 @@ export function Hero() {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2DD4BF]" />
               </span>
               <span>{settings.heroBadge[lang]}</span>
-            </motion.div>
+            </div>
 
             {/* 2. Headline */}
             <h1 className="font-display mt-5 text-[clamp(2.05rem,6.5vw,4.3rem)] font-extrabold leading-[1.1] tracking-[-0.02em] text-[#F4F1EA] [text-wrap:balance] sm:mt-6 sm:leading-[1.08]">
-              <motion.span
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.14, ease: EASE_CURVE }}
-                className="inline-block"
-              >
-                {settings.heroTitleA[lang]}
-              </motion.span>{' '}
-              <motion.span
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 28 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.23, ease: EASE_CURVE }}
-                className="text-gradient-accent inline-block"
-              >
+              <span className="inline-block">{settings.heroTitleA[lang]}</span>{' '}
+              <span className="text-gradient-accent inline-block">
                 {settings.heroTitleAccent[lang]}
-              </motion.span>
+              </span>
             </h1>
 
             {/* 3. Subtitle */}
-            <motion.p
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.34, ease: EASE_CURVE }}
-              className="mt-5 max-w-[540px] text-[15.5px] leading-[1.65] text-[#9AA7B0] sm:mt-6 sm:text-[17px]"
-            >
+            <p className="mt-5 max-w-[540px] text-[15.5px] leading-[1.65] text-[#9AA7B0] sm:mt-6 sm:text-[17px]">
               {settings.heroSubtitle[lang]}
-            </motion.p>
+            </p>
 
             {/* 4. CTA Buttons */}
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.44, ease: EASE_CURVE }}
-              className="mt-7 grid grid-cols-1 gap-3 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:gap-4"
-            >
+            <div className="mt-7 grid grid-cols-1 gap-3 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
               <a
                 href="#store"
                 onClick={(e) => handleAnchorClick(e, '#store')}
@@ -185,17 +150,12 @@ export function Hero() {
               >
                 {t.hero.secondaryCta}
               </a>
-            </motion.div>
+            </div>
           </div>
 
           {/* Block 2: Arch Photo Frame & Floating Chips (Desktop right column spanning both rows, Mobile directly after CTAs) */}
           <div className="flex justify-center min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1 min-[900px]:justify-end">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.06 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, delay: 0.25, ease: EASE_CURVE }}
-              className="relative w-[min(420px,88vw)]"
-            >
+            <div className="relative w-[min(420px,88vw)]">
               {/* True-transparent portrait directly over the live Hero grid & teal glow (zero border, zero dark shadow) */}
               <div className="relative mx-auto aspect-[3/4] w-full max-w-[430px]">
                 {/* Soft luminous teal rim-aura directly behind shoulders so dark hair/shirt separates cleanly from #0B0F14 */}
@@ -228,7 +188,7 @@ export function Hero() {
                 </div>
               </div>
 
-              {/* Floating Chip 1: Top-Left (strictly synced to Site Settings Digital Products stat) */}
+              {/* Floating Chip 1: Top-Left (strictly synced to live active products count) */}
               <motion.div
                 animate={prefersReducedMotion ? undefined : { y: [0, -8, 0] }}
                 transition={
@@ -246,7 +206,7 @@ export function Hero() {
                 </span>
               </motion.div>
 
-              {/* Floating Chip 2: Bottom-Right */}
+              {/* Floating Chip 2: Bottom-Right (auto delivery ONLY when payverify enabled & priced auto product exists) */}
               <motion.div
                 animate={prefersReducedMotion ? undefined : { y: [0, -8, 0] }}
                 transition={
@@ -257,26 +217,21 @@ export function Hero() {
                 className="hidden min-[380px]:flex items-center gap-2 rounded-[14px] border border-white/[0.08] bg-[#12181F]/95 px-3 py-2 shadow-[0_14px_34px_rgba(0,0,0,0.45)] backdrop-blur-md absolute right-1 bottom-[10%] sm:-right-4 sm:px-[14px] sm:py-[10px]"
               >
                 <span aria-hidden="true" className="text-[14px] leading-none sm:text-[16px]">
-                  ⚡
+                  {hasAutoDeliveredPaidProduct ? '⚡' : '💬'}
                 </span>
                 <span className="font-display whitespace-nowrap text-[12px] font-semibold text-[#F4F1EA] sm:text-[14px]">
-                  {t.hero.chipAutoDelivery}
+                  {hasAutoDeliveredPaidProduct ? t.hero.chipAutoDelivery : t.hero.chipDirectSupport}
                 </span>
               </motion.div>
-            </motion.div>
+            </div>
           </div>
 
           {/* Block 3: Stats Row (Desktop below CTAs in left col, Mobile after Photo) */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.58, ease: EASE_CURVE }}
-            className="grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/[0.06] pt-8 min-[480px]:grid-cols-4 min-[900px]:col-start-1 min-[900px]:row-start-2"
-          >
-            {settings.stats.map((stat, index) => (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/[0.06] pt-8 min-[480px]:grid-cols-4 min-[900px]:col-start-1 min-[900px]:row-start-2">
+            {computedStats.map((stat, index) => (
               <StatCounter key={`${stat.labelEn}-${index}`} stat={stat} lang={lang} />
             ))}
-          </motion.div>
+          </div>
         </div>
       </div>
 

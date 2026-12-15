@@ -1,5 +1,10 @@
 export type ProjectStatus = 'live' | 'coming-soon' | 'android';
 
+export interface ProjectMetric {
+  label: string;
+  value: string;
+}
+
 export interface PortfolioProject {
   slug: string;
   name: string;
@@ -16,6 +21,16 @@ export interface PortfolioProject {
   galleryImages?: string[];
   resultsBn?: string[];
   resultsEn?: string[];
+  problemBn?: string;
+  problemEn?: string;
+  solutionBn?: string;
+  solutionEn?: string;
+  resultBn?: string;
+  resultEn?: string;
+  client?: string;
+  timeline?: string;
+  role?: string;
+  metrics?: ProjectMetric[];
   category?: string;
   sortOrder: number;
   active: boolean;
@@ -229,12 +244,31 @@ export function normalizeProject(raw: unknown, fallbackId: string): PortfolioPro
 
   const galleryImages = normalizeStringArray(
     Array.isArray(data.galleryImages) ? data.galleryImages : data.images,
-    4,
+    8,
     1000
   );
   const fallbackResults = normalizeStringArray(data.results, 3, 180);
   const resultsBn = normalizeStringArray(data.resultsBn, 3, 180);
   const resultsEn = normalizeStringArray(data.resultsEn, 3, 180);
+  const problemBn = typeof data.problemBn === 'string' ? data.problemBn.trim().slice(0, 2000) : '';
+  const problemEn = typeof data.problemEn === 'string' ? data.problemEn.trim().slice(0, 2000) : '';
+  const solutionBn = typeof data.solutionBn === 'string' ? data.solutionBn.trim().slice(0, 2000) : '';
+  const solutionEn = typeof data.solutionEn === 'string' ? data.solutionEn.trim().slice(0, 2000) : '';
+  const resultBn = typeof data.resultBn === 'string' ? data.resultBn.trim().slice(0, 2000) : '';
+  const resultEn = typeof data.resultEn === 'string' ? data.resultEn.trim().slice(0, 2000) : '';
+  const client = typeof data.client === 'string' ? data.client.trim().slice(0, 140) : '';
+  const timeline = typeof data.timeline === 'string' ? data.timeline.trim().slice(0, 100) : '';
+  const role = typeof data.role === 'string' ? data.role.trim().slice(0, 120) : '';
+  const metrics: ProjectMetric[] = Array.isArray(data.metrics)
+    ? data.metrics
+        .slice(0, 6)
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object'))
+        .map((m) => ({
+          label: typeof m.label === 'string' ? m.label.trim().slice(0, 80) : '',
+          value: typeof m.value === 'string' ? m.value.trim().slice(0, 40) : '',
+        }))
+        .filter((m) => m.label.length > 0 && m.value.length > 0)
+    : [];
   const category =
     typeof data.category === 'string' && data.category.trim().length > 0
       ? data.category.trim().slice(0, 40)
@@ -264,6 +298,16 @@ export function normalizeProject(raw: unknown, fallbackId: string): PortfolioPro
       : fallbackResults.length > 0
         ? { resultsEn: fallbackResults }
         : {}),
+    ...(problemBn ? { problemBn } : {}),
+    ...(problemEn ? { problemEn } : {}),
+    ...(solutionBn ? { solutionBn } : {}),
+    ...(solutionEn ? { solutionEn } : {}),
+    ...(resultBn ? { resultBn } : {}),
+    ...(resultEn ? { resultEn } : {}),
+    ...(client ? { client } : {}),
+    ...(timeline ? { timeline } : {}),
+    ...(role ? { role } : {}),
+    ...(metrics.length > 0 ? { metrics } : {}),
     ...(category ? { category } : {}),
     sortOrder,
     active: typeof data.active === 'boolean' ? data.active : true,

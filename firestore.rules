@@ -97,6 +97,43 @@ service cloud.firestore {
         && isValidStatItem(stats[0]);
     }
 
+    function isValidServicePackage(pkg) {
+      return pkg is map
+        && pkg.size() == 9
+        && pkg.keys().hasOnly([
+          'id',
+          'nameBn',
+          'nameEn',
+          'startingPrice',
+          'featuresBn',
+          'featuresEn',
+          'popular',
+          'ctaBn',
+          'ctaEn'
+        ])
+        && pkg.id is string && pkg.id.size() >= 1 && pkg.id.size() <= 60
+        && pkg.nameBn is string && pkg.nameBn.size() <= 100
+        && pkg.nameEn is string && pkg.nameEn.size() <= 100
+        && (pkg.startingPrice is int || pkg.startingPrice is float)
+        && pkg.startingPrice >= 0 && pkg.startingPrice <= 10000000
+        && pkg.featuresBn is list && pkg.featuresBn.size() <= 10
+        && pkg.featuresEn is list && pkg.featuresEn.size() <= 10
+        && pkg.popular is bool
+        && pkg.ctaBn is string && pkg.ctaBn.size() <= 80
+        && pkg.ctaEn is string && pkg.ctaEn.size() <= 80;
+    }
+
+    function isValidServicePackagesList(items) {
+      return items is list
+        && items.size() <= 6
+        && (items.size() < 1 || isValidServicePackage(items[0]))
+        && (items.size() < 2 || isValidServicePackage(items[1]))
+        && (items.size() < 3 || isValidServicePackage(items[2]))
+        && (items.size() < 4 || isValidServicePackage(items[3]))
+        && (items.size() < 5 || isValidServicePackage(items[4]))
+        && (items.size() < 6 || isValidServicePackage(items[5]));
+    }
+
     function isValidSiteSettings(data) {
       return data is map
         && data.keys().hasAll([
@@ -126,7 +163,11 @@ service cloud.firestore {
           'contactPhone',
           'contactEmail',
           'footerAbout',
-          'googleAnalyticsId'
+          'googleAnalyticsId',
+          'showBlogInNav',
+          'refundPolicyBn',
+          'refundPolicyEn',
+          'servicePackages'
         ])
         && (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60))
         && (!('siteLogoUrl' in data) || (data.siteLogoUrl is string && data.siteLogoUrl.size() <= 1000))
@@ -143,7 +184,11 @@ service cloud.firestore {
         && data.contactPhone is string && data.contactPhone.size() <= 40
         && data.contactEmail is string && data.contactEmail.size() <= 160
         && isValidLocalizedText(data.footerAbout, 300)
-        && (!('googleAnalyticsId' in data) || (data.googleAnalyticsId is string && data.googleAnalyticsId.size() <= 32 && data.googleAnalyticsId.matches('^$|^G-[A-Z0-9]{4,20}$')));
+        && (!('googleAnalyticsId' in data) || (data.googleAnalyticsId is string && data.googleAnalyticsId.size() <= 32 && data.googleAnalyticsId.matches('^$|^G-[A-Z0-9]{4,20}$')))
+        && (!('showBlogInNav' in data) || data.showBlogInNav is bool)
+        && (!('refundPolicyBn' in data) || (data.refundPolicyBn is string && data.refundPolicyBn.size() <= 8000))
+        && (!('refundPolicyEn' in data) || (data.refundPolicyEn is string && data.refundPolicyEn.size() <= 8000))
+        && (!('servicePackages' in data) || isValidServicePackagesList(data.servicePackages));
     }
 
     // Caller must already validate isValidSiteSettings(data).
@@ -220,7 +265,28 @@ service cloud.firestore {
         && (arr.size() < 3 || (arr[2] is string && arr[2].size() >= 1 && arr[2].size() <= maxItemLen))
         && (arr.size() < 4 || (arr[3] is string && arr[3].size() >= 1 && arr[3].size() <= maxItemLen))
         && (arr.size() < 5 || (arr[4] is string && arr[4].size() >= 1 && arr[4].size() <= maxItemLen))
-        && (arr.size() < 6 || (arr[5] is string && arr[5].size() >= 1 && arr[5].size() <= maxItemLen));
+        && (arr.size() < 6 || (arr[5] is string && arr[5].size() >= 1 && arr[5].size() <= maxItemLen))
+        && (arr.size() < 7 || (arr[6] is string && arr[6].size() >= 1 && arr[6].size() <= maxItemLen))
+        && (arr.size() < 8 || (arr[7] is string && arr[7].size() >= 1 && arr[7].size() <= maxItemLen));
+    }
+
+    function isValidProjectMetric(m) {
+      return m is map
+        && m.size() == 2
+        && m.keys().hasOnly(['label', 'value'])
+        && m.label is string && m.label.size() >= 1 && m.label.size() <= 80
+        && m.value is string && m.value.size() >= 1 && m.value.size() <= 40;
+    }
+
+    function isValidProjectMetricsList(items) {
+      return items is list
+        && items.size() <= 6
+        && (items.size() < 1 || isValidProjectMetric(items[0]))
+        && (items.size() < 2 || isValidProjectMetric(items[1]))
+        && (items.size() < 3 || isValidProjectMetric(items[2]))
+        && (items.size() < 4 || isValidProjectMetric(items[3]))
+        && (items.size() < 5 || isValidProjectMetric(items[4]))
+        && (items.size() < 6 || isValidProjectMetric(items[5]));
     }
 
     function isValidProject(data) {
@@ -257,6 +323,16 @@ service cloud.firestore {
           'galleryImages',
           'resultsBn',
           'resultsEn',
+          'problemBn',
+          'problemEn',
+          'solutionBn',
+          'solutionEn',
+          'resultBn',
+          'resultEn',
+          'client',
+          'timeline',
+          'role',
+          'metrics',
           'category',
           'sortOrder',
           'active'
@@ -273,9 +349,19 @@ service cloud.firestore {
         && data.liveUrl is string && data.liveUrl.size() <= 500
         && data.status is string && (data.status == 'live' || data.status == 'coming-soon' || data.status == 'android')
         && data.imageUrl is string && data.imageUrl.size() <= 1000
-        && (!('galleryImages' in data) || isValidStringArray(data.galleryImages, 0, 4, 1000))
+        && (!('galleryImages' in data) || isValidStringArray(data.galleryImages, 0, 8, 1000))
         && (!('resultsBn' in data) || isValidStringArray(data.resultsBn, 0, 3, 180))
         && (!('resultsEn' in data) || isValidStringArray(data.resultsEn, 0, 3, 180))
+        && (!('problemBn' in data) || (data.problemBn is string && data.problemBn.size() <= 2000))
+        && (!('problemEn' in data) || (data.problemEn is string && data.problemEn.size() <= 2000))
+        && (!('solutionBn' in data) || (data.solutionBn is string && data.solutionBn.size() <= 2000))
+        && (!('solutionEn' in data) || (data.solutionEn is string && data.solutionEn.size() <= 2000))
+        && (!('resultBn' in data) || (data.resultBn is string && data.resultBn.size() <= 2000))
+        && (!('resultEn' in data) || (data.resultEn is string && data.resultEn.size() <= 2000))
+        && (!('client' in data) || (data.client is string && data.client.size() <= 140))
+        && (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 100))
+        && (!('role' in data) || (data.role is string && data.role.size() <= 120))
+        && (!('metrics' in data) || isValidProjectMetricsList(data.metrics))
         && (!('category' in data) || (data.category is string && data.category.size() <= 40))
         && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool;
@@ -333,7 +419,12 @@ service cloud.firestore {
           'ratingAvg',
           'ratingCount',
           'sortOrder',
-          'active'
+          'active',
+          'planName',
+          'duration',
+          'accountType',
+          'deliveryMethod',
+          'warranty'
         ])
         && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
@@ -356,7 +447,12 @@ service cloud.firestore {
         && (!('ratingAvg' in data) || ((data.ratingAvg is int || data.ratingAvg is float) && data.ratingAvg >= 0 && data.ratingAvg <= 5))
         && (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0 && data.ratingCount <= 10000000))
         && (!('sortOrder' in data) || ((data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000))
-        && data.active is bool;
+        && data.active is bool
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 160))
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 160))
+        && (!('accountType' in data) || (data.accountType is string && data.accountType.size() <= 160))
+        && (!('deliveryMethod' in data) || (data.deliveryMethod is string && data.deliveryMethod.size() <= 160))
+        && (!('warranty' in data) || (data.warranty is string && data.warranty.size() <= 160));
     }
 
     // Caller must already validate isValidProduct(data) and data.slug == productId.
@@ -664,11 +760,24 @@ service cloud.firestore {
     function isValidContactMessageCreate(data) {
       return data is map
         && data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt'])
-        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'name',
+          'phone',
+          'message',
+          'status',
+          'createdAt',
+          'type',
+          'demoProduct',
+          'preferredTime'
+        ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.phone is string && data.phone.size() >= 11 && data.phone.size() <= 20
         && data.phone.matches('^(\\+?880|0)1[3-9][0-9]{8}$')
-        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && (!('type' in data) || (data.type is string && (data.type == 'contact' || data.type == 'demo')))
+        && (!('demoProduct' in data) || (data.demoProduct is string && data.demoProduct.size() <= 140))
+        && (!('preferredTime' in data) || (data.preferredTime is string && data.preferredTime.size() <= 40))
+        && data.message is string && data.message.size() <= 2000
+        && (('type' in data && data.type == 'demo') || data.message.size() >= 10)
         && data.status is string && data.status == 'unread'
         && data.createdAt == request.time;
     }
@@ -676,10 +785,23 @@ service cloud.firestore {
     function isValidContactMessageUpdate(data) {
       return data is map
         && data.keys().hasAll(['name', 'phone', 'message', 'status', 'createdAt'])
-        && data.keys().hasOnly(['name', 'phone', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'name',
+          'phone',
+          'message',
+          'status',
+          'createdAt',
+          'type',
+          'demoProduct',
+          'preferredTime'
+        ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.phone is string && data.phone.size() >= 11 && data.phone.size() <= 20
-        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+        && (!('type' in data) || (data.type is string && (data.type == 'contact' || data.type == 'demo')))
+        && (!('demoProduct' in data) || (data.demoProduct is string && data.demoProduct.size() <= 140))
+        && (!('preferredTime' in data) || (data.preferredTime is string && data.preferredTime.size() <= 40))
+        && data.message is string && data.message.size() <= 2000
+        && (('type' in data && data.type == 'demo') || data.message.size() >= 10)
         && data.status is string && (data.status == 'unread' || data.status == 'read')
         && data.createdAt is timestamp;
     }
@@ -720,6 +842,7 @@ service cloud.firestore {
           'coverImageUrl',
           'category',
           'relatedProjectSlug',
+          'seoDescription',
           'published',
           'publishedAt',
           'createdAt',
@@ -735,6 +858,7 @@ service cloud.firestore {
         && data.coverImageUrl is string && data.coverImageUrl.size() <= 1000
         && data.category is string && (data.category == 'case-study' || data.category == 'guide' || data.category == 'news')
         && data.relatedProjectSlug is string && data.relatedProjectSlug.size() <= 120
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 300))
         && data.published is bool
         && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
         && data.createdAt is timestamp
@@ -813,7 +937,11 @@ service cloud.firestore {
               'contactPhone',
               'contactEmail',
               'footerAbout',
-              'googleAnalyticsId'
+              'googleAnalyticsId',
+              'showBlogInNav',
+              'refundPolicyBn',
+              'refundPolicyEn',
+              'servicePackages'
             ])) ||
             isBackfillMissingSeedFields()
           )
@@ -884,6 +1012,16 @@ service cloud.firestore {
           'galleryImages',
           'resultsBn',
           'resultsEn',
+          'problemBn',
+          'problemEn',
+          'solutionBn',
+          'solutionEn',
+          'resultBn',
+          'resultEn',
+          'client',
+          'timeline',
+          'role',
+          'metrics',
           'category',
           'sortOrder',
           'active'
@@ -1117,6 +1255,7 @@ service cloud.firestore {
           'coverImageUrl',
           'category',
           'relatedProjectSlug',
+          'seoDescription',
           'published',
           'publishedAt',
           'updatedAt'

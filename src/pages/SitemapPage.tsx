@@ -27,11 +27,12 @@ export function SitemapPage() {
   const staticLinks = [
     { to: '/', label: t.nav.home },
     { to: '/store', label: t.nav.store },
-    { to: '/blog', label: t.blog.title },
+    ...(publishedPosts.length > 0 ? [{ to: '/blog', label: t.blog.title }] : []),
     { to: '/wishlist', label: t.wishlist.title },
     { to: '/my-purchases', label: t.footer.myPurchasesLink },
     { to: '/privacy', label: t.footer.privacy },
     { to: '/terms', label: t.footer.terms },
+    { to: '/refund-policy', label: t.footer.refundPolicy },
   ];
 
   return (
@@ -123,17 +124,15 @@ export function SitemapPage() {
             </ul>
           </section>
 
-          {/* Published Blog Posts */}
-          <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
-            <div className="flex items-center gap-2.5">
-              <BookOpen className="h-5 w-5 text-[#2DD4BF]" aria-hidden="true" />
-              <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
-                {t.sitemap.blogTitle}
-              </h2>
-            </div>
-            {publishedPosts.length === 0 ? (
-              <p className="mt-4 text-[14px] text-[#9AA7B0]">{t.sitemap.emptyBlog}</p>
-            ) : (
+          {/* Published Blog Posts (shown only when >= 1 published post exists) */}
+          {publishedPosts.length > 0 && (
+            <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+              <div className="flex items-center gap-2.5">
+                <BookOpen className="h-5 w-5 text-[#2DD4BF]" aria-hidden="true" />
+                <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
+                  {t.sitemap.blogTitle}
+                </h2>
+              </div>
               <ul className="mt-4 space-y-2.5">
                 {publishedPosts.map((post) => (
                   <li key={post.slug}>
@@ -151,8 +150,8 @@ export function SitemapPage() {
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       </div>
     </div>

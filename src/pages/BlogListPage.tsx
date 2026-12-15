@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Calendar } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Clock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ProjectMedia } from '../components/ProjectVisual';
@@ -6,7 +6,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
-import { getPostCategoryLabel, type BlogPost, type PostCategory } from '../types/blog';
+import {
+  estimateReadingMinutes,
+  getPostCategoryLabel,
+  type BlogPost,
+  type PostCategory,
+} from '../types/blog';
 
 type BlogCategoryFilter = 'all' | PostCategory;
 
@@ -164,6 +169,21 @@ export function BlogListPage() {
                           </span>
                         </span>
                       )}
+                      <span className="inline-flex items-center gap-1 text-[12.5px] text-[#9AA7B0]">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {t.blog.readingTimeTemplate.replace(
+                            '{minutes}',
+                            String(
+                              estimateReadingMinutes(
+                                lang === 'bn'
+                                  ? featuredPost.bodyBn || featuredPost.bodyEn
+                                  : featuredPost.bodyEn || featuredPost.bodyBn
+                              )
+                            )
+                          )}
+                        </span>
+                      </span>
                     </div>
 
                     <h2 className="font-display mt-4 text-[clamp(1.4rem,2.8vw,2rem)] font-extrabold leading-[1.22] text-[#F4F1EA] transition-colors duration-200 group-hover:text-[#2DD4BF]">
@@ -195,6 +215,9 @@ export function BlogListPage() {
                   const title = getPostTitle(post, lang);
                   const excerpt = getPostExcerpt(post, lang);
                   const dateLabel = formatPostDate(post.publishedAt ?? post.createdAt, lang);
+                  const readMins = estimateReadingMinutes(
+                    lang === 'bn' ? post.bodyBn || post.bodyEn : post.bodyEn || post.bodyBn
+                  );
 
                   return (
                     <article
@@ -222,6 +245,12 @@ export function BlogListPage() {
                               {dateLabel && (
                                 <span className="text-[12px] text-[#9AA7B0]">{dateLabel}</span>
                               )}
+                              <span className="inline-flex items-center gap-1 text-[12px] text-[#9AA7B0]">
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                <span>
+                                  {t.blog.readingTimeTemplate.replace('{minutes}', String(readMins))}
+                                </span>
+                              </span>
                             </div>
 
                             <h3 className="font-display mt-2 line-clamp-2 text-[16.5px] font-bold leading-snug text-[#F4F1EA] transition-colors duration-200 group-hover:text-[#2DD4BF]">

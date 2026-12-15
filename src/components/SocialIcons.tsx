@@ -18,7 +18,7 @@ export function WhatsAppIcon({ className = 'w-5 h-5' }: IconProps) {
   );
 }
 
-function FacebookIcon({ className = 'w-5 h-5' }: IconProps) {
+export function FacebookIcon({ className = 'w-5 h-5' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d="M13.5 22v-8.25h2.77l.415-3.22H13.5V8.475c0-.932.259-1.568 1.595-1.568h1.703V4.027A22.84 22.84 0 0 0 14.316 3.9c-2.456 0-4.137 1.499-4.137 4.252v2.378H7.396v3.22h2.783V22h3.321Z" />

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Menu, X } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
@@ -11,29 +11,86 @@ import { NAV_ITEMS } from '../i18n/translations';
 import { BrandWordmark } from './BrandWordmark';
 import { sanitizeExternalUrl, WhatsAppIcon } from './SocialIcons';
 
+type NavActiveId = 'home' | 'services' | 'portfolio' | 'store' | 'blog' | 'about' | 'contact';
+
+const HOME_SECTION_IDS: readonly ('home' | 'services' | 'portfolio' | 'about' | 'contact')[] = [
+  'home',
+  'services',
+  'portfolio',
+  'about',
+  'contact',
+];
+
 export function Navbar() {
   const { lang, setLang, t } = useLanguage();
   const { settings } = useSettings();
   const { scrollTo } = useSmoothScroll();
   const { publishedPosts } = usePosts();
   const { hasUsedWishlist, wishlistCount } = useWishlist();
+  const location = useLocation();
 
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeHomeSection, setActiveHomeSection] = useState<
+    'home' | 'services' | 'portfolio' | 'about' | 'contact'
+  >('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const hasBlogPosts = publishedPosts.length > 0;
+  const showBlogLink = Boolean(settings.showBlogInNav) && publishedPosts.length > 0;
 
   const whatsappUrl = sanitizeExternalUrl(settings.socials.whatsapp);
   const brandName = settings.siteName?.trim() || 'XADIK';
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 40);
+    const updateScrollState = () => {
+      const y = window.scrollY;
+      setIsScrolled(y > 40);
+
+      if (location.pathname !== '/') return;
+
+      const atBottom =
+        window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      if (atBottom) {
+        setActiveHomeSection('contact');
+        return;
+      }
+
+      let current: 'home' | 'services' | 'portfolio' | 'about' | 'contact' = 'home';
+      const offset = 140;
+      for (const sectionId of HOME_SECTION_IDS) {
+        const el = document.getElementById(sectionId);
+        if (!el) continue;
+        const top = el.getBoundingClientRect().top;
+        if (top <= offset) {
+          current = sectionId;
+        }
+      }
+      setActiveHomeSection(current);
     };
 
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    window.addEventListener('resize', updateScrollState, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScrollState);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, [location.pathname]);
+
+  const activeNavId: NavActiveId | null = (() => {
+    const path = location.pathname;
+    if (path === '/') return activeHomeSection;
+    if (
+      path === '/store' ||
+      path.startsWith('/product/') ||
+      path.startsWith('/checkout') ||
+      path === '/my-purchases' ||
+      path.startsWith('/order-success/')
+    ) {
+      return 'store';
+    }
+    if (path.startsWith('/project/')) return 'portfolio';
+    if (path === '/blog' || path.startsWith('/blog/')) return 'blog';
+    return null;
+  })();
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -85,29 +142,62 @@ export function Navbar() {
             aria-label="Primary"
             className="hidden min-[900px]:flex min-[900px]:items-center min-[900px]:gap-7"
           >
-            {NAV_ITEMS.map((item) => (
-              <a
-                key={item.id}
-                href={item.href}
-                onClick={(e) => handleNavClick(e, item.href)}
-                className="group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
-              >
-                {t.nav[item.id]}
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeNavId === item.id;
+              const linkClass = `group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] ${
+                isActive ? 'text-[#2DD4BF]' : 'text-[#9AA7B0] hover:text-[#2DD4BF]'
+              }`;
+              const underline = (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out group-hover:scale-x-100"
+                  className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
+                    isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                  }`}
                 />
-              </a>
-            ))}
-            {hasBlogPosts && (
+              );
+
+              if (item.href.startsWith('/')) {
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.href}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={linkClass}
+                  >
+                    {t.nav[item.id]}
+                    {underline}
+                  </Link>
+                );
+              }
+
+              return (
+                <a
+                  key={item.id}
+                  href={`/${item.href}`}
+                  onClick={(e) => handleNavClick(e, item.href)}
+                  className={linkClass}
+                >
+                  {t.nav[item.id]}
+                  {underline}
+                </a>
+              );
+            })}
+            {showBlogLink && (
               <Link
                 to="/blog"
-                className="group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                aria-current={activeNavId === 'blog' ? 'page' : undefined}
+                className={`group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] ${
+                  activeNavId === 'blog'
+                    ? 'text-[#2DD4BF]'
+                    : 'text-[#9AA7B0] hover:text-[#2DD4BF]'
+                }`}
               >
                 {t.nav.blog}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out group-hover:scale-x-100"
+                  className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
+                    activeNavId === 'blog' ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                  }`}
                 />
               </Link>
             )}
@@ -266,21 +356,49 @@ export function Navbar() {
                 </div>
 
                 <nav aria-label="Mobile links" className="mt-8 flex flex-col gap-1.5">
-                  {NAV_ITEMS.map((item) => (
-                    <a
-                      key={item.id}
-                      href={item.href}
-                      onClick={(e) => handleNavClick(e, item.href)}
-                      className="flex min-h-[46px] items-center rounded-[12px] px-3 text-[17px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:bg-white/[0.04] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
-                    >
-                      {t.nav[item.id]}
-                    </a>
-                  ))}
-                  {hasBlogPosts && (
+                  {NAV_ITEMS.map((item) => {
+                    const isActive = activeNavId === item.id;
+                    const mobileClass = `flex min-h-[46px] items-center rounded-[12px] px-3 text-[17px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] ${
+                      isActive
+                        ? 'bg-[#2DD4BF]/12 text-[#2DD4BF]'
+                        : 'text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#2DD4BF]'
+                    }`;
+
+                    if (item.href.startsWith('/')) {
+                      return (
+                        <Link
+                          key={item.id}
+                          to={item.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={mobileClass}
+                        >
+                          {t.nav[item.id]}
+                        </Link>
+                      );
+                    }
+
+                    return (
+                      <a
+                        key={item.id}
+                        href={`/${item.href}`}
+                        onClick={(e) => handleNavClick(e, item.href)}
+                        className={mobileClass}
+                      >
+                        {t.nav[item.id]}
+                      </a>
+                    );
+                  })}
+                  {showBlogLink && (
                     <Link
                       to="/blog"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="flex min-h-[46px] items-center rounded-[12px] px-3 text-[17px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:bg-white/[0.04] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                      aria-current={activeNavId === 'blog' ? 'page' : undefined}
+                      className={`flex min-h-[46px] items-center rounded-[12px] px-3 text-[17px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] ${
+                        activeNavId === 'blog'
+                          ? 'bg-[#2DD4BF]/12 text-[#2DD4BF]'
+                          : 'text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#2DD4BF]'
+                      }`}
                     >
                       {t.nav.blog}
                     </Link>

@@ -1,4 +1,14 @@
-import { ArrowLeft, Image as ImageIcon, Loader2, Pencil, Plus, Save } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Image as ImageIcon,
+  Loader2,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ProjectMedia, ProjectStatusBadge } from '../../components/ProjectVisual';
 import { sanitizeExternalUrl } from '../../components/SocialIcons';
@@ -8,7 +18,7 @@ import {
   toggleProjectActive,
 } from '../../services/adminService';
 import type { MediaItem } from '../../types/adminGrowth';
-import type { PortfolioProject, ProjectStatus } from '../../types/project';
+import type { PortfolioProject, ProjectMetric, ProjectStatus } from '../../types/project';
 import { adminInputClass, adminLabelClass, ToggleSwitch } from './adminUi';
 import { MediaPickerModal } from './MediaPickerModal';
 
@@ -31,9 +41,19 @@ interface ProjectFormState {
   liveUrl: string;
   status: ProjectStatus;
   imageUrl: string;
-  galleryImagesText: string;
+  galleryImages: string[];
   resultsBnText: string;
   resultsEnText: string;
+  problemBn: string;
+  problemEn: string;
+  solutionBn: string;
+  solutionEn: string;
+  resultBn: string;
+  resultEn: string;
+  client: string;
+  timeline: string;
+  role: string;
+  metrics: ProjectMetric[];
   category: string;
   sortOrder: string;
   active: boolean;
@@ -62,9 +82,19 @@ function emptyProjectForm(): ProjectFormState {
     liveUrl: '',
     status: 'live',
     imageUrl: '',
-    galleryImagesText: '',
+    galleryImages: [],
     resultsBnText: '',
     resultsEnText: '',
+    problemBn: '',
+    problemEn: '',
+    solutionBn: '',
+    solutionEn: '',
+    resultBn: '',
+    resultEn: '',
+    client: '',
+    timeline: '',
+    role: '',
+    metrics: [],
     category: '',
     sortOrder: '10',
     active: true,
@@ -85,9 +115,19 @@ function projectToForm(p: PortfolioProject): ProjectFormState {
     liveUrl: p.liveUrl,
     status: p.status,
     imageUrl: p.imageUrl,
-    galleryImagesText: (p.galleryImages ?? []).join('\n'),
+    galleryImages: [...(p.galleryImages ?? [])],
     resultsBnText: (p.resultsBn ?? []).join('\n'),
     resultsEnText: (p.resultsEn ?? []).join('\n'),
+    problemBn: p.problemBn ?? '',
+    problemEn: p.problemEn ?? '',
+    solutionBn: p.solutionBn ?? '',
+    solutionEn: p.solutionEn ?? '',
+    resultBn: p.resultBn ?? '',
+    resultEn: p.resultEn ?? '',
+    client: p.client ?? '',
+    timeline: p.timeline ?? '',
+    role: p.role ?? '',
+    metrics: (p.metrics ?? []).map((m) => ({ label: m.label, value: m.value })),
     category: p.category ?? '',
     sortOrder: String(p.sortOrder),
     active: p.active,
@@ -97,6 +137,7 @@ function projectToForm(p: PortfolioProject): ProjectFormState {
 export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsProps) {
   const [mode, setMode] = useState<'list' | 'new' | 'edit'>('list');
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm);
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -105,12 +146,14 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
 
   const openNew = () => {
     setForm(emptyProjectForm());
+    setNewGalleryUrl('');
     setErrorMsg(null);
     setMode('new');
   };
 
   const openEdit = async (project: PortfolioProject) => {
     setErrorMsg(null);
+    setNewGalleryUrl('');
     setForm(projectToForm(project));
     setMode('edit');
     setLoadingFresh(true);
@@ -136,6 +179,56 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
     } finally {
       setTogglingSlug(null);
     }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const trimmed = newGalleryUrl.trim();
+    if (!trimmed) return;
+    setForm((prev) => {
+      if (prev.galleryImages.length >= 8) return prev;
+      return { ...prev, galleryImages: [...prev.galleryImages, trimmed] };
+    });
+    setNewGalleryUrl('');
+  };
+
+  const moveGalleryImage = (idx: number, direction: -1 | 1) => {
+    setForm((prev) => {
+      const target = idx + direction;
+      if (target < 0 || target >= prev.galleryImages.length) return prev;
+      const next = [...prev.galleryImages];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return { ...prev, galleryImages: next };
+    });
+  };
+
+  const removeGalleryImage = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      galleryImages: prev.galleryImages.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleAddMetric = () => {
+    setForm((prev) => {
+      if (prev.metrics.length >= 6) return prev;
+      return { ...prev, metrics: [...prev.metrics, { value: '', label: '' }] };
+    });
+  };
+
+  const handleMetricChange = (idx: number, field: 'value' | 'label', val: string) => {
+    setForm((prev) => {
+      const next = [...prev.metrics];
+      next[idx] = { ...next[idx], [field]: val };
+      return { ...prev, metrics: next };
+    });
+  };
+
+  const handleRemoveMetric = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      metrics: prev.metrics.filter((_, i) => i !== idx),
+    }));
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -176,9 +269,19 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
           liveUrl: form.liveUrl,
           status: form.status,
           imageUrl: form.imageUrl,
-          galleryImages: form.galleryImagesText.split('\n'),
+          galleryImages: form.galleryImages,
           resultsBn: form.resultsBnText.split('\n'),
           resultsEn: form.resultsEnText.split('\n'),
+          problemBn: form.problemBn,
+          problemEn: form.problemEn,
+          solutionBn: form.solutionBn,
+          solutionEn: form.solutionEn,
+          resultBn: form.resultBn,
+          resultEn: form.resultEn,
+          client: form.client,
+          timeline: form.timeline,
+          role: form.role,
+          metrics: form.metrics,
           category: form.category,
           sortOrder: Number(form.sortOrder || 0),
           active: form.active,
@@ -201,7 +304,8 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
 
   if (mode !== 'list') {
     const isNew = mode === 'new';
-    const safePreview = sanitizeExternalUrl(form.imageUrl);
+    const safePreview =
+      sanitizeExternalUrl(form.imageUrl) || sanitizeExternalUrl(form.galleryImages[0]);
 
     return (
       <div className="space-y-6 pb-28 min-[900px]:pb-6">
@@ -227,8 +331,10 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
         </h1>
 
         <form onSubmit={handleSave} className="space-y-6">
+          {/* Core Info */}
           <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">মূল তথ্য</h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="proj-name" className={adminLabelClass}>
                   প্রজেক্টের নাম *
@@ -410,41 +516,6 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   className={adminInputClass}
                 />
               </div>
-            </div>
-
-            {/* Optional Results & Category */}
-            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="proj-results-bn" className={adminLabelClass}>
-                  ফলাফল — বাংলা (ঐচ্ছিক, সর্বোচ্চ ৩টি লাইন)
-                </label>
-                <textarea
-                  id="proj-results-bn"
-                  rows={3}
-                  value={form.resultsBnText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, resultsBnText: e.target.value }))
-                  }
-                  placeholder="যেমন: অর্ডার অটো-কনফার্ম চালু আছে"
-                  className={adminInputClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="proj-results-en" className={adminLabelClass}>
-                  Results — English (optional, up to 3 lines)
-                </label>
-                <textarea
-                  id="proj-results-en"
-                  rows={3}
-                  value={form.resultsEnText}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, resultsEnText: e.target.value }))
-                  }
-                  placeholder="e.g. Auto order confirmation live"
-                  className={adminInputClass}
-                />
-              </div>
 
               <div className="sm:col-span-2">
                 <label htmlFor="proj-category" className={adminLabelClass}>
@@ -460,13 +531,248 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                 />
               </div>
             </div>
+          </div>
 
-            {/* Image URL + Gallery URLs + Preview */}
-            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 md:grid-cols-[1fr_200px]">
+          {/* Case Study Depth Section (Optional — Empty = Hidden on Public Page) */}
+          <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+                কেস স্টাডি (ঐচ্ছিক — খালি রাখলে পাবলিক পেজে দেখাবে না)
+              </h2>
+              <span className="text-[12px] text-[#9AA7B0]">সমস্যা → সমাধান → ফলাফল</span>
+            </div>
+
+            {/* Client / Timeline / Role */}
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="proj-client" className={adminLabelClass}>
+                  ক্লায়েন্ট / ইন্ডাস্ট্রি
+                </label>
+                <input
+                  id="proj-client"
+                  type="text"
+                  value={form.client}
+                  onChange={(e) => setForm((prev) => ({ ...prev, client: e.target.value }))}
+                  placeholder="যেমন: ই-কমার্স / নিজের প্রোডাক্ট"
+                  className={adminInputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="proj-timeline" className={adminLabelClass}>
+                  সময়কাল (Timeline)
+                </label>
+                <input
+                  id="proj-timeline"
+                  type="text"
+                  value={form.timeline}
+                  onChange={(e) => setForm((prev) => ({ ...prev, timeline: e.target.value }))}
+                  placeholder="যেমন: ৩ সপ্তাহ / ২০২৬"
+                  className={adminInputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="proj-role" className={adminLabelClass}>
+                  আমার ভূমিকা (Role)
+                </label>
+                <input
+                  id="proj-role"
+                  type="text"
+                  value={form.role}
+                  onChange={(e) => setForm((prev) => ({ ...prev, role: e.target.value }))}
+                  placeholder="যেমন: Full-stack, UI & AI"
+                  className={adminInputClass}
+                />
+              </div>
+            </div>
+
+            {/* Problem -> Solution -> Result (BN + EN) */}
+            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="proj-problem-bn" className={adminLabelClass}>
+                  ০১. সমস্যা (বাংলা)
+                </label>
+                <textarea
+                  id="proj-problem-bn"
+                  rows={3}
+                  value={form.problemBn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, problemBn: e.target.value }))}
+                  placeholder="আগে কী সমস্যা ছিল..."
+                  className={adminInputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="proj-problem-en" className={adminLabelClass}>
+                  01. Problem (English)
+                </label>
+                <textarea
+                  id="proj-problem-en"
+                  rows={3}
+                  value={form.problemEn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, problemEn: e.target.value }))}
+                  placeholder="What problem existed before..."
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="proj-solution-bn" className={adminLabelClass}>
+                  ০২. সমাধান (বাংলা)
+                </label>
+                <textarea
+                  id="proj-solution-bn"
+                  rows={3}
+                  value={form.solutionBn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, solutionBn: e.target.value }))}
+                  placeholder="কীভাবে সমাধান বানানো হয়েছে..."
+                  className={adminInputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="proj-solution-en" className={adminLabelClass}>
+                  02. Solution (English)
+                </label>
+                <textarea
+                  id="proj-solution-en"
+                  rows={3}
+                  value={form.solutionEn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, solutionEn: e.target.value }))}
+                  placeholder="How the solution was built..."
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="proj-result-bn" className={adminLabelClass}>
+                  ০৩. ফলাফল (বাংলা)
+                </label>
+                <textarea
+                  id="proj-result-bn"
+                  rows={3}
+                  value={form.resultBn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, resultBn: e.target.value }))}
+                  placeholder="বাস্তব ফলাফল বা ইমপ্যাক্ট..."
+                  className={adminInputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="proj-result-en" className={adminLabelClass}>
+                  03. Result (English)
+                </label>
+                <textarea
+                  id="proj-result-en"
+                  rows={3}
+                  value={form.resultEn}
+                  onChange={(e) => setForm((prev) => ({ ...prev, resultEn: e.target.value }))}
+                  placeholder="Real outcome or impact..."
+                  className={adminInputClass}
+                />
+              </div>
+            </div>
+
+            {/* Real Metrics Pairs (Value + Label) */}
+            <div className="mt-5 border-t border-white/[0.06] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[13px] font-semibold text-[#F4F1EA]">
+                    বড় মেট্রিক সংখ্যা (ঐচ্ছিক, সর্বোচ্চ ৬টি)
+                  </p>
+                  <p className="text-[12px] text-[#9AA7B0]">
+                    শুধু আসল সংখ্যা দিন — খালি রাখলে কিছুই দেখাবে না
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={form.metrics.length >= 6}
+                  onClick={handleAddMetric}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/10 px-3 py-1.5 text-[12px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>মেট্রিক যোগ করুন</span>
+                </button>
+              </div>
+
+              {form.metrics.length > 0 && (
+                <div className="mt-3 space-y-2.5">
+                  {form.metrics.map((metric, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-2.5 rounded-[14px] border border-white/[0.06] bg-[#0B0F14]/70 p-3 sm:grid-cols-[140px_1fr_auto]"
+                    >
+                      <input
+                        type="text"
+                        value={metric.value}
+                        onChange={(e) => handleMetricChange(idx, 'value', e.target.value)}
+                        placeholder="মান (যেমন: 3x)"
+                        className={`${adminInputClass} font-mono`}
+                      />
+                      <input
+                        type="text"
+                        value={metric.label}
+                        onChange={(e) => handleMetricChange(idx, 'label', e.target.value)}
+                        placeholder="লেবেল (যেমন: দ্রুত অর্ডার কনফার্মেশন)"
+                        className={adminInputClass}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMetric(idx)}
+                        aria-label="মেট্রিক সরান"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#12181F] px-3 text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Backward-compatible quick result highlights */}
+            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="proj-results-bn" className={adminLabelClass}>
+                  সংক্ষিপ্ত ফলাফল লাইন — বাংলা (ঐচ্ছিক, সর্বোচ্চ ৩টি)
+                </label>
+                <textarea
+                  id="proj-results-bn"
+                  rows={2}
+                  value={form.resultsBnText}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, resultsBnText: e.target.value }))
+                  }
+                  placeholder="যেমন: অর্ডার অটো-কনফার্ম চালু আছে"
+                  className={adminInputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="proj-results-en" className={adminLabelClass}>
+                  Short Result Highlights — English (optional, up to 3)
+                </label>
+                <textarea
+                  id="proj-results-en"
+                  rows={2}
+                  value={form.resultsEnText}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, resultsEnText: e.target.value }))
+                  }
+                  placeholder="e.g. Auto order confirmation live"
+                  className={adminInputClass}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Main Image & Multi-Image Gallery Editor */}
+          <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+              ছবি ও স্ক্রিনশট গ্যালারি
+            </h2>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1fr_200px]">
               <div className="space-y-4">
                 <div>
                   <label htmlFor="proj-img" className={adminLabelClass}>
-                    মূল ছবির URL (খালি রাখলে মনোগ্রাম দেখাবে)
+                    মূল কভার ছবির URL (খালি থাকলে প্রথম গ্যালারি ছবি, না থাকলে মনোগ্রাম দেখাবে)
                   </label>
                   <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <input
@@ -488,30 +794,120 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
                   </div>
                 </div>
 
+                {/* Gallery List with Reorder + Preview */}
                 <div>
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <label htmlFor="proj-gallery" className="text-[13px] font-medium text-[#F4F1EA]">
-                      গ্যালারি ছবির URL (ঐচ্ছিক, সর্বোচ্চ ৪টি — প্রতি লাইনে একটি)
-                    </label>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] font-medium text-[#F4F1EA]">
+                      গ্যালারি স্ক্রিনশট ({form.galleryImages.length}/8)
+                    </p>
                     <button
                       type="button"
+                      disabled={form.galleryImages.length >= 8}
                       onClick={() => setMediaTarget('gallery')}
-                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/[0.12] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/60"
+                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/[0.12] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/60 disabled:opacity-40"
                     >
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>মিডিয়া থেকে বেছে নিন</span>
+                      <span>মিডিয়া থেকে যোগ করুন</span>
                     </button>
                   </div>
-                  <textarea
-                    id="proj-gallery"
-                    rows={4}
-                    value={form.galleryImagesText}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, galleryImagesText: e.target.value }))
-                    }
-                    placeholder={'https://...\nhttps://...'}
-                    className={adminInputClass}
-                  />
+
+                  {/* Add Gallery URL input */}
+                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <input
+                      type="url"
+                      value={newGalleryUrl}
+                      onChange={(e) => setNewGalleryUrl(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddGalleryUrl();
+                        }
+                      }}
+                      placeholder="https://... (স্ক্রিনশট URL পেস্ট করে যোগ করুন)"
+                      disabled={form.galleryImages.length >= 8}
+                      className={`${adminInputClass} min-w-0 flex-1`}
+                    />
+                    <button
+                      type="button"
+                      disabled={form.galleryImages.length >= 8 || !newGalleryUrl.trim()}
+                      onClick={handleAddGalleryUrl}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-2 text-[12.5px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>যোগ করুন</span>
+                    </button>
+                  </div>
+
+                  {/* Gallery Items List */}
+                  {form.galleryImages.length > 0 && (
+                    <ul className="mt-3 space-y-2">
+                      {form.galleryImages.map((url, idx) => {
+                        const safeThumb = sanitizeExternalUrl(url);
+                        return (
+                          <li
+                            key={`${url}-${idx}`}
+                            className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/80 p-2.5 sm:flex-nowrap"
+                          >
+                            <div className="h-12 w-16 shrink-0 overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#12181F]">
+                              {safeThumb ? (
+                                <img
+                                  src={safeThumb}
+                                  alt={`Gallery ${idx + 1}`}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-[11px] text-[#9AA7B0]">
+                                  #{idx + 1}
+                                </div>
+                              )}
+                            </div>
+                            <input
+                              type="url"
+                              value={url}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.galleryImages];
+                                  next[idx] = val;
+                                  return { ...prev, galleryImages: next };
+                                });
+                              }}
+                              className={`${adminInputClass} min-w-0 flex-1 py-2 text-[13px]`}
+                            />
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveGalleryImage(idx, -1)}
+                                aria-label="উপরে তুলুন"
+                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === form.galleryImages.length - 1}
+                                onClick={() => moveGalleryImage(idx, 1)}
+                                aria-label="নিচে নামান"
+                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#2DD4BF] disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeGalleryImage(idx)}
+                                aria-label="ছবি সরান"
+                                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
 
                 <label className="inline-flex items-center gap-3 text-[14px] text-[#F4F1EA]">
@@ -525,7 +921,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               </div>
 
               <div>
-                <p className="mb-1.5 text-[12px] text-[#9AA7B0]">প্রিভিউ</p>
+                <p className="mb-1.5 text-[12px] text-[#9AA7B0]">কার্ড প্রিভিউ</p>
                 <div className="aspect-[16/10] w-full overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0B0F14]">
                   <ProjectMedia name={form.name || 'P'} imageUrl={safePreview || ''} />
                 </div>
@@ -534,7 +930,10 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
           </div>
 
           {errorMsg && (
-            <p role="alert" className="rounded-[12px] border border-[#F87171]/35 bg-[#F87171]/10 px-4 py-3 text-[14px] text-[#F87171]">
+            <p
+              role="alert"
+              className="rounded-[12px] border border-[#F87171]/35 bg-[#F87171]/10 px-4 py-3 text-[14px] text-[#F87171]"
+            >
               {errorMsg}
             </p>
           )}
@@ -568,12 +967,8 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
               setForm((prev) => ({ ...prev, imageUrl: pickedUrl }));
             } else if (mediaTarget === 'gallery') {
               setForm((prev) => {
-                const lines = prev.galleryImagesText
-                  .split('\n')
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (lines.length >= 4) return prev;
-                return { ...prev, galleryImagesText: [...lines, pickedUrl].join('\n') };
+                if (prev.galleryImages.length >= 8) return prev;
+                return { ...prev, galleryImages: [...prev.galleryImages, pickedUrl] };
               });
             }
           }}
@@ -589,7 +984,7 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
         <div>
           <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">প্রজেক্ট</h1>
           <p className="mt-1 text-[14px] text-[#9AA7B0]">
-            পোর্টফোলিও প্রজেক্টের ছবি, বিবরণ, লিংক ও স্ট্যাটাস আপডেট করুন
+            পোর্টফোলিও প্রজেক্টের কেস স্টাডি, গ্যালারি ছবি, মেট্রিক্স ও স্ট্যাটাস আপডেট করুন
           </p>
         </div>
         <button
@@ -603,52 +998,58 @@ export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsPr
       </div>
 
       <div className="space-y-3">
-        {projects.map((project) => (
-          <div
-            key={project.slug}
-            className="flex flex-col gap-4 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-          >
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
-                <ProjectMedia name={project.name} imageUrl={project.imageUrl} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
-                    {project.name}
-                  </h2>
-                  <ProjectStatusBadge status={project.status} />
+        {projects.map((project) => {
+          const thumbUrl = project.imageUrl?.trim() || project.galleryImages?.[0]?.trim() || '';
+          return (
+            <div
+              key={project.slug}
+              className="flex flex-col gap-4 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
+                  <ProjectMedia name={project.name} imageUrl={thumbUrl} />
                 </div>
-                <p className="mt-1 truncate text-[12px] text-[#9AA7B0]">
-                  /{project.slug} · অর্ডার #{project.sortOrder}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
-              <div className="flex items-center gap-2">
-                <ToggleSwitch
-                  checked={project.active}
-                  disabled={togglingSlug === project.slug}
-                  onChange={(next) => void handleToggleActive(project, next)}
-                  label={`${project.name} চালু/বন্ধ`}
-                />
-                <span className="text-[12px] text-[#9AA7B0]">
-                  {project.active ? 'চালু' : 'বন্ধ'}
-                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                      {project.name}
+                    </h2>
+                    <ProjectStatusBadge status={project.status} />
+                  </div>
+                  <p className="mt-1 truncate text-[12px] text-[#9AA7B0]">
+                    /{project.slug} · অর্ডার #{project.sortOrder}
+                    {project.galleryImages && project.galleryImages.length > 0
+                      ? ` · ${project.galleryImages.length} ছবি`
+                      : ''}
+                  </p>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void openEdit(project)}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>এডিট</span>
-              </button>
+              <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 sm:justify-end sm:border-0 sm:pt-0">
+                <div className="flex items-center gap-2">
+                  <ToggleSwitch
+                    checked={project.active}
+                    disabled={togglingSlug === project.slug}
+                    onChange={(next) => void handleToggleActive(project, next)}
+                    label={`${project.name} চালু/বন্ধ`}
+                  />
+                  <span className="text-[12px] text-[#9AA7B0]">
+                    {project.active ? 'চালু' : 'বন্ধ'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void openEdit(project)}
+                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>এডিট</span>
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

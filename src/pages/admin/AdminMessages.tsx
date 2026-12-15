@@ -70,10 +70,15 @@ export function AdminMessages({
         <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-[20px] font-bold text-[#F4F1EA]">
                   {selected.name}
                 </h1>
+                {selected.type === 'demo' && (
+                  <span className="rounded-full border border-[#E9A426]/40 bg-[#E9A426]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#E9A426]">
+                    ডেমো
+                  </span>
+                )}
                 {selected.status === 'unread' ? (
                   <span className="rounded-full bg-[#2DD4BF]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
                     অপঠিত
@@ -87,6 +92,20 @@ export function AdminMessages({
               <p className="mt-1 text-[13px] text-[#9AA7B0] tabular-nums">
                 {formatOrderDate(selected.createdAt)}
               </p>
+              {selected.type === 'demo' && (selected.demoProduct || selected.preferredTime) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px]">
+                  {selected.demoProduct && (
+                    <span className="rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2.5 py-0.5 font-medium text-[#2DD4BF]">
+                      প্রোডাক্ট: {selected.demoProduct}
+                    </span>
+                  )}
+                  {selected.preferredTime && (
+                    <span className="rounded-full border border-white/[0.1] bg-[#0B0F14] px-2.5 py-0.5 font-medium text-[#F4F1EA]">
+                      পছন্দের সময়: {selected.preferredTime}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +124,7 @@ export function AdminMessages({
           </div>
 
           <div className="mt-5 rounded-[14px] border border-white/[0.06] bg-[#0B0F14] p-4 text-[15px] leading-relaxed whitespace-pre-wrap text-[#F4F1EA]">
-            {selected.message}
+            {selected.message || (selected.type === 'demo' ? 'কোনো অতিরিক্ত নোট দেওয়া হয়নি।' : '')}
           </div>
 
           <div className="mt-6 flex flex-col gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:flex-wrap sm:items-center">
@@ -159,7 +178,7 @@ export function AdminMessages({
       <div>
         <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">মেসেজ</h1>
         <p className="mt-1 text-[14px] text-[#9AA7B0]">
-          যোগাযোগ ফর্ম থেকে আসা ভিজিটরদের মেসেজ
+          যোগাযোগ ফর্ম ও ফ্রি ডেমো রিকোয়েস্ট থেকে আসা মেসেজ
         </p>
       </div>
 
@@ -183,7 +202,7 @@ export function AdminMessages({
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {isUnread && (
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2DD4BF]"
@@ -193,15 +212,27 @@ export function AdminMessages({
                     <span className="font-display text-[15px] font-bold text-[#F4F1EA]">
                       {msg.name}
                     </span>
+                    {msg.type === 'demo' && (
+                      <span className="rounded-full border border-[#E9A426]/40 bg-[#E9A426]/15 px-2 py-0.5 text-[11px] font-bold text-[#E9A426]">
+                        ডেমো
+                      </span>
+                    )}
                     <span className="text-[13px] text-[#9AA7B0] tabular-nums">{msg.phone}</span>
                   </div>
                   <span className="text-[12px] text-[#9AA7B0] tabular-nums">
                     {formatOrderDate(msg.createdAt)}
                   </span>
                 </div>
-                <p className="mt-2 line-clamp-2 text-[14px] leading-relaxed text-[#9AA7B0]">
-                  {msg.message}
-                </p>
+                {msg.type === 'demo' && (msg.demoProduct || msg.preferredTime) && (
+                  <p className="mt-1.5 text-[12.5px] font-medium text-[#2DD4BF]">
+                    {[msg.demoProduct, msg.preferredTime].filter(Boolean).join(' • ')}
+                  </p>
+                )}
+                {msg.message && (
+                  <p className="mt-1.5 line-clamp-2 text-[14px] leading-relaxed text-[#9AA7B0]">
+                    {msg.message}
+                  </p>
+                )}
               </button>
             );
           })}

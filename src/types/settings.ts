@@ -23,6 +23,18 @@ export interface SocialLinks {
 
 export type SocialPlatform = keyof SocialLinks;
 
+export interface ServicePackage {
+  id: string;
+  nameBn: string;
+  nameEn: string;
+  startingPrice: number;
+  featuresBn: string[];
+  featuresEn: string[];
+  popular: boolean;
+  ctaBn: string;
+  ctaEn: string;
+}
+
 export interface SiteSettings {
   siteName: string;
   siteLogoUrl?: string;
@@ -44,6 +56,10 @@ export interface SiteSettings {
   termsText?: string;
   processDeliverables?: LocalizedText[];
   googleAnalyticsId?: string;
+  showBlogInNav?: boolean;
+  refundPolicyBn?: string;
+  refundPolicyEn?: string;
+  servicePackages?: ServicePackage[];
 }
 
 export const GA_MEASUREMENT_ID_REGEX = /^G-[A-Z0-9]{4,20}$/;
@@ -184,6 +200,47 @@ function normalizeSocials(raw: unknown, fallback: SocialLinks): SocialLinks {
   };
 }
 
+function normalizePackageFeatureList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 10)
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim().slice(0, 180));
+}
+
+export function normalizeServicePackages(raw: unknown): ServicePackage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 6)
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item, idx) => {
+      const id =
+        typeof item.id === 'string' && item.id.trim().length > 0
+          ? item.id.trim().slice(0, 60)
+          : `pkg-${idx + 1}`;
+      const nameBn = typeof item.nameBn === 'string' ? item.nameBn.trim().slice(0, 100) : '';
+      const nameEn = typeof item.nameEn === 'string' ? item.nameEn.trim().slice(0, 100) : '';
+      const startingPriceRaw =
+        typeof item.startingPrice === 'number' && Number.isFinite(item.startingPrice)
+          ? Math.max(0, Math.min(10000000, Math.round(item.startingPrice)))
+          : 0;
+      const featuresBn = normalizePackageFeatureList(item.featuresBn);
+      const featuresEn = normalizePackageFeatureList(item.featuresEn);
+      return {
+        id,
+        nameBn: nameBn || nameEn,
+        nameEn: nameEn || nameBn,
+        startingPrice: startingPriceRaw,
+        featuresBn,
+        featuresEn,
+        popular: Boolean(item.popular),
+        ctaBn: typeof item.ctaBn === 'string' ? item.ctaBn.trim().slice(0, 80) : '',
+        ctaEn: typeof item.ctaEn === 'string' ? item.ctaEn.trim().slice(0, 80) : '',
+      };
+    })
+    .filter((pkg) => pkg.nameBn.length > 0 || pkg.nameEn.length > 0);
+}
+
 /**
  * Safely merges partial/live Firestore data with seed defaults.
  * Preserves intentionally empty strings written in Firestore (checks typeof === 'string').
@@ -266,5 +323,15 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
           })
       : undefined,
     googleAnalyticsId: normalizeGaMeasurementId(data.googleAnalyticsId),
+    ...(typeof data.showBlogInNav === 'boolean' ? { showBlogInNav: data.showBlogInNav } : {}),
+    ...(typeof data.refundPolicyBn === 'string'
+      ? { refundPolicyBn: data.refundPolicyBn.slice(0, 8000) }
+      : {}),
+    ...(typeof data.refundPolicyEn === 'string'
+      ? { refundPolicyEn: data.refundPolicyEn.slice(0, 8000) }
+      : {}),
+    ...(Array.isArray(data.servicePackages)
+      ? { servicePackages: normalizeServicePackages(data.servicePackages) }
+      : {}),
   };
 }

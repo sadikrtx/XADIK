@@ -53,6 +53,9 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
 
   const performScroll = useCallback((target: string | number) => {
     const lenis = lenisRef.current;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (typeof target === 'string' && target.startsWith('#')) {
       const id = target.slice(1);
@@ -60,9 +63,9 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
         if (lenis) {
           lenis.scrollTo(0);
         } else {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
         }
-        return;
+        return true;
       }
 
       const el = document.getElementById(id);
@@ -70,40 +73,54 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
         if (lenis) {
           lenis.scrollTo(el, { offset: -80 });
         } else {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 80);
+          window.scrollTo({ top, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
         }
+        return true;
       }
-      return;
+      return false;
     }
 
     if (lenis) {
       lenis.scrollTo(target);
     } else if (typeof target === 'number') {
-      window.scrollTo({ top: target, behavior: 'smooth' });
+      window.scrollTo({ top: target, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     }
+    return true;
   }, []);
 
-  // Handle cross-route navigation: scroll to pending anchor on Home, or scroll to top on detail routes.
+  // Handle cross-route navigation: wait until Home section mounts in DOM, then smooth-scroll with offset.
   useEffect(() => {
     if (location.pathname === '/') {
       const pending = pendingTargetRef.current;
+      const targetToScroll = pending !== null ? pending : location.hash || null;
       if (pending !== null) {
         pendingTargetRef.current = null;
-        const rafId = window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => {
-            performScroll(pending);
-          });
-        });
-        return () => window.cancelAnimationFrame(rafId);
       }
 
-      if (location.hash) {
-        const hashTarget = location.hash;
-        const rafId = window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => {
-            performScroll(hashTarget);
+      if (targetToScroll) {
+        let rafId = 0;
+        let attempts = 0;
+        const maxAttempts = 90;
+
+        const tryScroll = () => {
+          attempts += 1;
+          if (typeof targetToScroll === 'string' && targetToScroll.startsWith('#')) {
+            const id = targetToScroll.slice(1);
+            if (id !== 'home' && !document.getElementById(id)) {
+              if (attempts < maxAttempts) {
+                rafId = window.requestAnimationFrame(tryScroll);
+              }
+              return;
+            }
+          }
+          // Wait 1 extra layout frame after mount so measurements are settled
+          rafId = window.requestAnimationFrame(() => {
+            performScroll(targetToScroll);
           });
-        });
+        };
+
+        rafId = window.requestAnimationFrame(tryScroll);
         return () => window.cancelAnimationFrame(rafId);
       }
     } else {

@@ -1,6 +1,18 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, ExternalLink, TrendingUp } from 'lucide-react';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import {
+  Briefcase,
+  CalendarCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Expand,
+  ExternalLink,
+  TrendingUp,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PortfolioCard } from '../components/Portfolio';
 import {
@@ -10,6 +22,7 @@ import {
 } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildProjectJsonLd, StructuredData } from '../components/StructuredData';
+import { useDemoBooking } from '../context/DemoBookingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
@@ -66,46 +79,240 @@ function pickRelatedProjects(
   return [...sameCategory, ...liveOthers, ...remaining].slice(0, 2);
 }
 
-interface GalleryGridProps {
+interface InteractiveGalleryProps {
   projectName: string;
   images: string[];
   title: string;
+  tapToEnlargeLabel: string;
+  onOpenLightbox: (index: number) => void;
 }
 
-function ProjectGallerySection({ projectName, images, title }: GalleryGridProps) {
+function InteractiveScreenshotGallery({
+  projectName,
+  images,
+  title,
+  tapToEnlargeLabel,
+  onOpenLightbox,
+}: InteractiveGalleryProps) {
+  const [selectedIdx, setSelectedIdx] = useState(0);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    setSelectedIdx(0);
     setFailedUrls({});
   }, [projectName, images]);
 
   const visibleImages = images.filter((url) => !failedUrls[url]);
   if (visibleImages.length === 0) return null;
 
+  const activeIdx = Math.min(selectedIdx, visibleImages.length - 1);
+  const activeUrl = visibleImages[activeIdx];
+
   return (
     <section className="mt-10">
-      <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">{title}</h2>
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-        {visibleImages.map((src, index) => (
-          <div
-            key={`${src}-${index}`}
-            className="aspect-[16/10] w-full overflow-hidden rounded-[16px] border border-white/[0.06] bg-[#12181F]"
-          >
-            <img
-              src={src}
-              alt={`${projectName} — ${index + 1}`}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() =>
-                setFailedUrls((prev) => ({ ...prev, [src]: true }))
-              }
-              className="block h-full w-full object-cover object-center transition-transform duration-350 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.03]"
-            />
-          </div>
-        ))}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">{title}</h2>
+        <span className="text-[12.5px] text-[#9AA7B0]">{tapToEnlargeLabel}</span>
       </div>
+
+      {/* Main Active Screenshot Preview */}
+      <button
+        type="button"
+        onClick={() => onOpenLightbox(activeIdx)}
+        className="group relative mt-4 block aspect-[16/10] w-full cursor-zoom-in overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#12181F] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+        aria-label={`${projectName} — ${activeIdx + 1} (${tapToEnlargeLabel})`}
+      >
+        <img
+          src={activeUrl}
+          alt={`${projectName} — ${activeIdx + 1}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedUrls((prev) => ({ ...prev, [activeUrl]: true }))}
+          className="block h-full w-full object-cover object-center transition-transform duration-350 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02]"
+        />
+        <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/85 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA] backdrop-blur-sm">
+          <Expand className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+          <span className="tabular-nums">
+            {activeIdx + 1} / {visibleImages.length}
+          </span>
+        </span>
+      </button>
+
+      {/* Thumbnail Strip (when >= 2 images) */}
+      {visibleImages.length > 1 && (
+        <div className="mt-3 grid grid-cols-4 gap-2.5 sm:grid-cols-6 md:grid-cols-8">
+          {visibleImages.map((src, idx) => {
+            const isSelected = idx === activeIdx;
+            return (
+              <button
+                key={`${src}-${idx}`}
+                type="button"
+                onClick={() => setSelectedIdx(idx)}
+                aria-label={`${projectName} thumbnail ${idx + 1}`}
+                aria-pressed={isSelected}
+                className={`aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-[12px] border bg-[#12181F] transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+                  isSelected
+                    ? 'border-[#2DD4BF] ring-2 ring-[#2DD4BF]/30'
+                    : 'border-white/[0.08] opacity-70 hover:border-white/[0.24] hover:opacity-100'
+                }`}
+              >
+                <img
+                  src={src}
+                  alt={`${projectName} — ${idx + 1}`}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedUrls((prev) => ({ ...prev, [src]: true }))}
+                  className="block h-full w-full object-cover"
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </section>
+  );
+}
+
+interface LightboxModalProps {
+  open: boolean;
+  images: string[];
+  index: number;
+  projectName: string;
+  closeLabel: string;
+  prevLabel: string;
+  nextLabel: string;
+  onClose: () => void;
+  onChangeIndex: (next: number) => void;
+}
+
+function LightboxModal({
+  open,
+  images,
+  index,
+  projectName,
+  closeLabel,
+  prevLabel,
+  nextLabel,
+  onClose,
+  onChangeIndex,
+}: LightboxModalProps) {
+  const touchStartX = useRef<number | null>(null);
+
+  const handlePrev = useCallback(() => {
+    if (images.length <= 1) return;
+    onChangeIndex((index - 1 + images.length) % images.length);
+  }, [images.length, index, onChangeIndex]);
+
+  const handleNext = useCallback(() => {
+    if (images.length <= 1) return;
+    onChangeIndex((index + 1) % images.length);
+  }, [images.length, index, onChangeIndex]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      else if (event.key === 'ArrowLeft') handlePrev();
+      else if (event.key === 'ArrowRight') handleNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose, handlePrev, handleNext]);
+
+  if (!open || images.length === 0) return null;
+
+  const safeIdx = Math.max(0, Math.min(index, images.length - 1));
+  const currentUrl = images[safeIdx];
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) > 45) {
+      if (delta > 0) handlePrev();
+      else handleNext();
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={projectName}
+      onClick={onClose}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0B0F14]/95 p-4 backdrop-blur-md"
+    >
+      {/* Top Bar */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="mb-3 flex w-full max-w-[1100px] items-center justify-between gap-3"
+      >
+        <p className="font-display text-[14px] font-semibold text-[#F4F1EA]">
+          {projectName}
+          <span className="ml-2 font-sans text-[13px] font-normal text-[#9AA7B0] tabular-nums">
+            {safeIdx + 1} / {images.length}
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/[0.14] bg-[#12181F] text-[#F4F1EA] transition-colors hover:border-[#2DD4BF] hover:text-[#2DD4BF]"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Main Enlarged Image + Prev/Next */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex w-full max-w-[1100px] items-center justify-center"
+      >
+        {images.length > 1 && (
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label={prevLabel}
+            className="absolute left-2 z-10 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/[0.16] bg-[#0B0F14]/85 text-[#F4F1EA] backdrop-blur-sm transition-colors hover:border-[#2DD4BF] hover:text-[#2DD4BF] sm:left-4"
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+
+        <img
+          src={currentUrl}
+          alt={`${projectName} — ${safeIdx + 1}`}
+          referrerPolicy="no-referrer"
+          className="max-h-[78vh] w-auto max-w-full rounded-[16px] border border-white/[0.1] bg-[#12181F] object-contain shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        />
+
+        {images.length > 1 && (
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label={nextLabel}
+            className="absolute right-2 z-10 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/[0.16] bg-[#0B0F14]/85 text-[#F4F1EA] backdrop-blur-sm transition-colors hover:border-[#2DD4BF] hover:text-[#2DD4BF] sm:right-4"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -115,6 +322,7 @@ export function ProjectDetailPage() {
   const { projects, syncing } = useProjects();
   const { settings } = useSettings();
   const { scrollTo } = useSmoothScroll();
+  const { openDemoModal } = useDemoBooking();
   const prefersReducedMotion = useReducedMotion();
 
   const cachedMatch = useMemo(
@@ -125,8 +333,10 @@ export function ProjectDetailPage() {
   // Fast single-doc lookup ONLY when a cold direct visit targets a brand-new Admin slug not yet in cache
   const [directProject, setDirectProject] = useState<PortfolioProject | null>(null);
   const [directCheckedSlug, setDirectCheckedSlug] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
+    setLightboxIndex(null);
     if (!slug || cachedMatch) {
       setDirectProject(null);
       setDirectCheckedSlug(slug ?? null);
@@ -176,6 +386,17 @@ export function ProjectDetailPage() {
 
   const siteName = settings.siteName?.trim() || 'XADIK';
 
+  const heroResolvedImage = useMemo(() => {
+    if (!project) return '';
+    return (
+      sanitizeProjectImageUrl(project.imageUrl) ||
+      (project.galleryImages ?? [])
+        .map((url) => sanitizeProjectImageUrl(url))
+        .find((u): u is string => Boolean(u)) ||
+      ''
+    );
+  }, [project]);
+
   useSeo({
     title: project ? `${project.name} — ${siteName}` : `Portfolio — ${siteName}`,
     description: project
@@ -183,7 +404,7 @@ export function ProjectDetailPage() {
         ? project.taglineBn || project.descriptionBn
         : project.taglineEn || project.descriptionEn
       : undefined,
-    image: project?.imageUrl || undefined,
+    image: heroResolvedImage || undefined,
   });
 
   const projectJsonLd = useMemo(() => {
@@ -204,7 +425,7 @@ export function ProjectDetailPage() {
     scrollTo(href);
   };
 
-  // Only while waiting on a completely unknown custom slug (never shown for cached/seeded projects, and never a full-page spinner)
+  // Only while waiting on a completely unknown custom slug
   const isResolvingUnknownSlug =
     !project && Boolean(slug) && (syncing || directCheckedSlug !== slug);
 
@@ -258,16 +479,63 @@ export function ProjectDetailPage() {
   const liveHref = sanitizeExternalUrl(project.liveUrl);
   const whatsappUrl = sanitizeExternalUrl(settings.socials.whatsapp);
 
-  // Up to 4 valid gallery images from Admin (empty = block does not render)
+  // Up to 8 valid gallery screenshots from Admin
   const galleryImages = Array.from(
     new Set(
       (project.galleryImages ?? [])
         .map((url) => sanitizeProjectImageUrl(url))
         .filter((url): url is string => Boolean(url))
     )
-  ).slice(0, 4);
+  ).slice(0, 8);
 
-  // Up to 3 owner-entered result/metric lines (empty = block does not render)
+  // Combined screenshots for Lightbox (hero first if valid, then unique gallery images)
+  const lightboxImages = Array.from(
+    new Set(
+      [sanitizeProjectImageUrl(project.imageUrl), ...galleryImages].filter((u): u is string =>
+        Boolean(u)
+      )
+    )
+  );
+
+  // Optional Case-Study metadata (only shown when at least 1 is filled)
+  const metaItems = [
+    project.client?.trim()
+      ? { key: 'client', label: t.portfolio.clientLabel, value: project.client.trim(), icon: Briefcase }
+      : null,
+    project.timeline?.trim()
+      ? { key: 'timeline', label: t.portfolio.timelineLabel, value: project.timeline.trim(), icon: Clock }
+      : null,
+    project.role?.trim()
+      ? { key: 'role', label: t.portfolio.roleLabel, value: project.role.trim(), icon: UserCheck }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
+
+  // Optional 3-part Case-Study narrative (Problem → Solution → Result)
+  const problemText =
+    lang === 'bn'
+      ? project.problemBn?.trim() || project.problemEn?.trim() || ''
+      : project.problemEn?.trim() || project.problemBn?.trim() || '';
+  const solutionText =
+    lang === 'bn'
+      ? project.solutionBn?.trim() || project.solutionEn?.trim() || ''
+      : project.solutionEn?.trim() || project.solutionBn?.trim() || '';
+  const resultText =
+    lang === 'bn'
+      ? project.resultBn?.trim() || project.resultEn?.trim() || ''
+      : project.resultEn?.trim() || project.resultBn?.trim() || '';
+
+  const storySteps = [
+    problemText ? { num: '01', title: t.portfolio.problemTitle, body: problemText } : null,
+    solutionText ? { num: '02', title: t.portfolio.solutionTitle, body: solutionText } : null,
+    resultText ? { num: '03', title: t.portfolio.resultTitle, body: resultText } : null,
+  ].filter((step): step is NonNullable<typeof step> => step !== null);
+
+  // Optional real owner-entered metric pairs (value + label)
+  const metrics = (project.metrics ?? []).filter(
+    (m) => m.label.trim().length > 0 && m.value.trim().length > 0
+  );
+
+  // Legacy/simple owner-entered result lines (shown if entered)
   const rawResults =
     lang === 'bn'
       ? project.resultsBn?.length
@@ -280,9 +548,6 @@ export function ProjectDetailPage() {
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .slice(0, 3);
-
-  const hasActionButtons =
-    Boolean(liveHref) || project.status === 'coming-soon' || Boolean(linkedProduct);
 
   const resultsGridClass =
     results.length === 1
@@ -317,17 +582,106 @@ export function ProjectDetailPage() {
           </h1>
 
           <p className="mt-3 text-[18px] leading-[1.6] text-[#9AA7B0]">{tagline}</p>
+
+          {/* Optional Metadata Row (Client/Industry + Timeline + Role) */}
+          {metaItems.length > 0 && (
+            <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {metaItems.map((meta) => {
+                const Icon = meta.icon;
+                return (
+                  <div
+                    key={meta.key}
+                    className="rounded-[16px] border border-white/[0.06] bg-[#12181F] px-4 py-3.5"
+                  >
+                    <dt className="flex items-center gap-1.5 text-[12px] font-medium text-[#9AA7B0]">
+                      <Icon className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{meta.label}</span>
+                    </dt>
+                    <dd className="font-display mt-1 text-[14.5px] font-semibold text-[#F4F1EA]">
+                      {meta.value}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
         </header>
 
-        {/* Hero Visual Area (16/9, eager priority load) */}
-        <div className="mt-8 aspect-[16/9] w-full overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]">
-          <ProjectMedia name={project.name} imageUrl={project.imageUrl} priority />
-        </div>
+        {/* Hero Visual Area (16/9, eager priority load; clickable to open Lightbox if real image exists) */}
+        {heroResolvedImage ? (
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(0)}
+            className="group relative mt-8 block aspect-[16/9] w-full cursor-zoom-in overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            aria-label={`${project.name} (${t.portfolio.tapToEnlarge})`}
+          >
+            <ProjectMedia name={project.name} imageUrl={heroResolvedImage} priority />
+            <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/80 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA] opacity-90 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+              <Expand className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+              <span>{t.portfolio.tapToEnlarge}</span>
+            </span>
+          </button>
+        ) : (
+          <div className="mt-8 aspect-[16/9] w-full overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]">
+            <ProjectMedia name={project.name} imageUrl="" priority />
+          </div>
+        )}
 
         {/* Description Paragraph */}
-        <p className="mt-8 text-[16px] leading-[1.75] text-[#F4F1EA]/90">{description}</p>
+        <p className="mt-8 text-[16px] leading-[1.78] text-[#F4F1EA]/90">{description}</p>
 
-        {/* Results Block (renders ONLY when owner added result/metric lines in Admin) */}
+        {/* Big Metrics Numbers Block (ONLY when owner entered real metrics pairs in Admin) */}
+        {metrics.length > 0 && (
+          <section className="mt-10">
+            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+              {t.portfolio.metricsTitle}
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+              {metrics.map((metric, idx) => (
+                <div
+                  key={`${metric.label}-${idx}`}
+                  className="rounded-[18px] border border-[#2DD4BF]/20 bg-[#12181F] p-5"
+                >
+                  <p className="font-display text-[clamp(1.6rem,3.5vw,2.25rem)] font-extrabold leading-none text-[#2DD4BF] tabular-nums">
+                    {metric.value}
+                  </p>
+                  <p className="mt-2 text-[13.5px] leading-snug text-[#9AA7B0]">{metric.label}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Editorial Case-Study Story: Problem → Solution → Result (ONLY when filled) */}
+        {storySteps.length > 0 && (
+          <section className="mt-10">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+              {t.portfolio.storyEyebrow}
+            </p>
+            <div className="mt-4 space-y-4">
+              {storySteps.map((step) => (
+                <div
+                  key={step.num}
+                  className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[13px] font-bold text-[#2DD4BF] tabular-nums">
+                      {step.num}
+                    </span>
+                    <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
+                      {step.title}
+                    </h2>
+                  </div>
+                  <p className="mt-3 whitespace-pre-line text-[15.5px] leading-[1.8] text-[#9AA7B0]">
+                    {step.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Simple Results Lines Block (backward compatible when owner entered resultsBn/resultsEn) */}
         {results.length > 0 && (
           <section className="mt-10">
             <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
@@ -351,12 +705,18 @@ export function ProjectDetailPage() {
           </section>
         )}
 
-        {/* Gallery Block (renders ONLY when gallery images exist in Admin) */}
+        {/* Interactive Screenshot Gallery + Lightbox (renders ONLY when gallery images exist in Admin) */}
         {galleryImages.length > 0 && (
-          <ProjectGallerySection
+          <InteractiveScreenshotGallery
             projectName={project.name}
             images={galleryImages}
             title={t.portfolio.galleryTitle}
+            tapToEnlargeLabel={t.portfolio.tapToEnlarge}
+            onOpenLightbox={(galleryIdx) => {
+              const targetUrl = galleryImages[galleryIdx];
+              const mapped = lightboxImages.indexOf(targetUrl);
+              setLightboxIndex(mapped >= 0 ? mapped : 0);
+            }}
           />
         )}
 
@@ -403,35 +763,42 @@ export function ProjectDetailPage() {
           </section>
         )}
 
-        {/* Action Buttons Row (only renders buttons whose real target exists) */}
-        {hasActionButtons && (
-          <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-white/[0.06] pt-8">
-            {liveHref ? (
-              <a
-                href={liveHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-gradient-accent inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-              >
-                <span>{t.portfolio.viewLiveProject}</span>
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </a>
-            ) : project.status === 'coming-soon' ? (
-              <span className="inline-flex min-h-[44px] items-center rounded-full border border-[#E9A426]/35 bg-[#E9A426]/10 px-5 py-2.5 text-[14px] font-semibold text-[#E9A426]">
-                {t.portfolio.comingSoonNote}
-              </span>
-            ) : null}
+        {/* Action Buttons Row: Live Demo + "এরকম প্রজেক্ট চাই" (opens Demo Booking modal prefilled) + Store Link */}
+        <div className="mt-10 flex flex-wrap items-center gap-3.5 border-t border-white/[0.06] pt-8">
+          {liveHref ? (
+            <a
+              href={liveHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-gradient-accent inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            >
+              <span>{t.portfolio.viewLiveProject}</span>
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          ) : project.status === 'coming-soon' ? (
+            <span className="inline-flex min-h-[44px] items-center rounded-full border border-[#E9A426]/35 bg-[#E9A426]/10 px-5 py-2.5 text-[14px] font-semibold text-[#E9A426]">
+              {t.portfolio.comingSoonNote}
+            </span>
+          ) : null}
 
-            {linkedProduct && (
-              <Link
-                to={`/product/${linkedProduct.slug}`}
-                className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-[14px] border border-white/[0.16] bg-transparent px-7 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-              >
-                {t.portfolio.seeInStore}
-              </Link>
-            )}
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => openDemoModal(project.name)}
+            className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-[#2DD4BF]/45 bg-[#2DD4BF]/10 px-6 py-3 text-[15px] font-semibold text-[#2DD4BF] transition-colors duration-200 hover:bg-[#2DD4BF]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+          >
+            <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t.portfolio.wantSimilarCta}</span>
+          </button>
+
+          {linkedProduct && (
+            <Link
+              to={`/product/${linkedProduct.slug}`}
+              className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-[14px] border border-white/[0.16] bg-transparent px-6 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            >
+              {t.portfolio.seeInStore}
+            </Link>
+          )}
+        </div>
 
         {/* Related Projects ("আরও প্রজেক্ট") */}
         {relatedProjects.length > 0 && (
@@ -447,40 +814,63 @@ export function ProjectDetailPage() {
           </section>
         )}
 
-        {/* Slim Contact CTA Band above Footer (only renders when site WhatsApp URL exists) */}
-        {whatsappUrl && (
-          <section className="mt-12">
-            <div
-              className="rounded-[20px] p-[1px]"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(45, 212, 191, 0.38) 0%, rgba(34, 211, 238, 0.24) 100%)',
-              }}
-            >
-              <div className="relative overflow-hidden rounded-[19px] bg-[#0E151C] px-6 py-8 text-center sm:px-8">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[rgba(45,212,191,0.06)]"
-                />
-                <div className="relative z-10 flex flex-col items-center">
-                  <h2 className="font-display text-[clamp(1.35rem,3vw,1.8rem)] font-extrabold leading-tight text-[#F4F1EA] [text-wrap:balance]">
-                    {t.portfolio.detailCtaTitle}
-                  </h2>
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-gradient-accent mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+        {/* Slim Contact CTA Band above Footer */}
+        <section className="mt-12">
+          <div
+            className="rounded-[20px] p-[1px]"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(45, 212, 191, 0.38) 0%, rgba(34, 211, 238, 0.24) 100%)',
+            }}
+          >
+            <div className="relative overflow-hidden rounded-[19px] bg-[#0E151C] px-6 py-8 text-center sm:px-8">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[rgba(45,212,191,0.06)]"
+              />
+              <div className="relative z-10 flex flex-col items-center">
+                <h2 className="font-display text-[clamp(1.35rem,3vw,1.8rem)] font-extrabold leading-tight text-[#F4F1EA] [text-wrap:balance]">
+                  {t.portfolio.detailCtaTitle}
+                </h2>
+                <div className="mt-5 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => openDemoModal(project.name)}
+                    className="bg-gradient-accent inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
                   >
-                    <WhatsAppIcon className="h-5 w-5 shrink-0" />
-                    <span>{t.portfolio.detailCtaButton}</span>
-                  </a>
+                    <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.portfolio.wantSimilarCta}</span>
+                  </button>
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border border-white/[0.14] bg-[#12181F] px-6 py-3 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+                    >
+                      <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                      <span>{t.portfolio.detailCtaButton}</span>
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
+
+      {/* Full-Screen Lightbox Modal */}
+      <LightboxModal
+        open={lightboxIndex !== null}
+        images={lightboxImages}
+        index={lightboxIndex ?? 0}
+        projectName={project.name}
+        closeLabel={t.portfolio.lightboxClose}
+        prevLabel={t.portfolio.lightboxPrev}
+        nextLabel={t.portfolio.lightboxNext}
+        onClose={() => setLightboxIndex(null)}
+        onChangeIndex={setLightboxIndex}
+      />
     </article>
   );
 }

@@ -118,6 +118,7 @@ export interface SavePostInput {
   coverImageUrl: string;
   category: PostCategory;
   relatedProjectSlug: string;
+  seoDescription?: string;
   published: boolean;
 }
 
@@ -168,6 +169,7 @@ export async function savePost(input: SavePostInput, isNew: boolean): Promise<Bl
       coverImageUrl: input.coverImageUrl.trim().slice(0, 1000),
       category: input.category,
       relatedProjectSlug: input.relatedProjectSlug.trim().toLowerCase().slice(0, 120),
+      seoDescription: (input.seoDescription ?? '').trim().slice(0, 300),
       published: Boolean(input.published),
       updatedAt: serverTimestamp(),
     };

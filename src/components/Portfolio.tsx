@@ -21,6 +21,7 @@ export function PortfolioCard({ project, index = 0 }: PortfolioCardProps) {
 
   const tagline = lang === 'bn' ? project.taglineBn : project.taglineEn;
   const liveHref = sanitizeExternalUrl(project.liveUrl);
+  const cardImageUrl = project.imageUrl?.trim() || project.galleryImages?.[0]?.trim() || '';
 
   const handlePrefetch = () => {
     prefetchProject(project.slug);
@@ -42,7 +43,7 @@ export function PortfolioCard({ project, index = 0 }: PortfolioCardProps) {
     >
       {/* Top Image / Monogram Placeholder Area */}
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06]">
-        <ProjectMedia name={project.name} imageUrl={project.imageUrl} zoomOnHover />
+        <ProjectMedia name={project.name} imageUrl={cardImageUrl} zoomOnHover />
         <div className="absolute top-3.5 left-3.5 z-10">
           <ProjectStatusBadge status={project.status} liveUrl={project.liveUrl} />
         </div>

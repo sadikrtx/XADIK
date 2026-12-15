@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useProducts } from '../context/ProductsContext';
+import { HowToBuyStrip } from './HowToBuyStrip';
 import { ProductCard } from './ProductCard';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -14,6 +15,7 @@ export function StorePreview() {
 
   const featured = products.filter((p) => p.featured);
   const displayProducts = (featured.length > 0 ? featured : products).slice(0, 6);
+  const hasPricedProducts = products.some((p) => p.price > 0);
 
   return (
     <section
@@ -62,6 +64,12 @@ export function StorePreview() {
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
+
+        {/* How-to-Buy 3-Step Strip */}
+        <HowToBuyStrip
+          hasPricedProducts={hasPricedProducts}
+          className="mt-8 sm:mt-10"
+        />
 
         {/* Bottom CTA Button → /store */}
         <div className="mt-9 flex justify-center sm:mt-12">

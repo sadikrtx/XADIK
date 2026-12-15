@@ -72,12 +72,27 @@ export function useSeo({
     upsertMeta('name', 'twitter:title', cleanTitle);
     upsertMeta('name', 'twitter:description', cleanDescription);
 
-    if (image && image.trim()) {
-      upsertMeta('property', 'og:image', image.trim());
-      upsertMeta('name', 'twitter:image', image.trim());
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://xadik-bd.web.app';
+    const defaultOgImage = `${origin}/og-image.png`;
+    const rawImage = image?.trim() || '';
+    const resolvedImage = rawImage
+      ? rawImage.startsWith('/') && !rawImage.startsWith('//')
+        ? `${origin}${rawImage}`
+        : rawImage
+      : defaultOgImage;
+
+    upsertMeta('property', 'og:image', resolvedImage);
+    upsertMeta('name', 'twitter:image', resolvedImage);
+
+    if (resolvedImage === defaultOgImage) {
+      upsertMeta('property', 'og:image:width', '1200');
+      upsertMeta('property', 'og:image:height', '630');
     } else {
-      removeMeta('property', 'og:image');
-      removeMeta('name', 'twitter:image');
+      removeMeta('property', 'og:image:width');
+      removeMeta('property', 'og:image:height');
     }
 
     if (noindex) {

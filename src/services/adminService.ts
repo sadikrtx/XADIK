@@ -40,6 +40,9 @@ export interface AdminMessage {
   name: string;
   phone: string;
   message: string;
+  type?: 'contact' | 'demo';
+  demoProduct?: string;
+  preferredTime?: string;
   status: 'unread' | 'read';
   createdAt: Date | null;
 }
@@ -186,6 +189,11 @@ export interface SaveProductPayload {
   sortOrder: number;
   active: boolean;
   salesCount?: number;
+  planName?: string;
+  duration?: string;
+  accountType?: string;
+  deliveryMethod?: string;
+  warranty?: string;
 }
 
 export async function saveProduct(payload: SaveProductPayload, isNew: boolean): Promise<Product> {
@@ -223,6 +231,11 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     salesCount: Math.max(0, Math.floor(payload.salesCount ?? 0)),
     sortOrder: Math.max(0, Number.isFinite(payload.sortOrder) ? payload.sortOrder : 0),
     active: Boolean(payload.active),
+    planName: (payload.planName ?? '').trim().slice(0, 160),
+    duration: (payload.duration ?? '').trim().slice(0, 160),
+    accountType: (payload.accountType ?? '').trim().slice(0, 160),
+    deliveryMethod: (payload.deliveryMethod ?? '').trim().slice(0, 160),
+    warranty: (payload.warranty ?? '').trim().slice(0, 160),
   };
 
   try {
@@ -291,6 +304,11 @@ export function buildDuplicateProductPayload(
     sortOrder: product.sortOrder + 1,
     active: false,
     salesCount: 0,
+    planName: product.planName ?? '',
+    duration: product.duration ?? '',
+    accountType: product.accountType ?? '',
+    deliveryMethod: product.deliveryMethod ?? '',
+    warranty: product.warranty ?? '',
   };
 }
 
@@ -664,7 +682,7 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
   const cleanGalleryImages = (project.galleryImages ?? [])
     .map((s) => s.trim())
     .filter(Boolean)
-    .slice(0, 4)
+    .slice(0, 8)
     .map((s) => s.slice(0, 1000));
   const cleanResultsBn = (project.resultsBn ?? [])
     .map((s) => s.trim())
@@ -676,6 +694,22 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
     .filter(Boolean)
     .slice(0, 3)
     .map((s) => s.slice(0, 180));
+  const cleanProblemBn = (project.problemBn ?? '').trim().slice(0, 2000);
+  const cleanProblemEn = (project.problemEn ?? '').trim().slice(0, 2000);
+  const cleanSolutionBn = (project.solutionBn ?? '').trim().slice(0, 2000);
+  const cleanSolutionEn = (project.solutionEn ?? '').trim().slice(0, 2000);
+  const cleanResultBn = (project.resultBn ?? '').trim().slice(0, 2000);
+  const cleanResultEn = (project.resultEn ?? '').trim().slice(0, 2000);
+  const cleanClient = (project.client ?? '').trim().slice(0, 140);
+  const cleanTimeline = (project.timeline ?? '').trim().slice(0, 100);
+  const cleanRole = (project.role ?? '').trim().slice(0, 120);
+  const cleanMetrics = (project.metrics ?? [])
+    .map((m) => ({
+      label: m.label.trim().slice(0, 80),
+      value: m.value.trim().slice(0, 40),
+    }))
+    .filter((m) => m.label.length > 0 && m.value.length > 0)
+    .slice(0, 6);
   const cleanCategory = (project.category ?? '').trim().slice(0, 40);
 
   const data: PortfolioProject = {
@@ -694,6 +728,16 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
     galleryImages: cleanGalleryImages,
     resultsBn: cleanResultsBn,
     resultsEn: cleanResultsEn,
+    problemBn: cleanProblemBn,
+    problemEn: cleanProblemEn,
+    solutionBn: cleanSolutionBn,
+    solutionEn: cleanSolutionEn,
+    resultBn: cleanResultBn,
+    resultEn: cleanResultEn,
+    client: cleanClient,
+    timeline: cleanTimeline,
+    role: cleanRole,
+    metrics: cleanMetrics,
     category: cleanCategory,
     sortOrder: Math.max(0, Number.isFinite(project.sortOrder) ? project.sortOrder : 0),
     active: Boolean(project.active),
@@ -723,6 +767,16 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
         galleryImages: cleanGalleryImages,
         resultsBn: cleanResultsBn,
         resultsEn: cleanResultsEn,
+        problemBn: cleanProblemBn,
+        problemEn: cleanProblemEn,
+        solutionBn: cleanSolutionBn,
+        solutionEn: cleanSolutionEn,
+        resultBn: cleanResultBn,
+        resultEn: cleanResultEn,
+        client: cleanClient,
+        timeline: cleanTimeline,
+        role: cleanRole,
+        metrics: cleanMetrics,
         category: cleanCategory,
         sortOrder: data.sortOrder,
         active: data.active,
@@ -825,6 +879,9 @@ export function subscribeToAllMessages(
           name: typeof d.name === 'string' ? d.name : '',
           phone: typeof d.phone === 'string' ? d.phone : '',
           message: typeof d.message === 'string' ? d.message : '',
+          type: d.type === 'demo' ? 'demo' : 'contact',
+          demoProduct: typeof d.demoProduct === 'string' ? d.demoProduct : '',
+          preferredTime: typeof d.preferredTime === 'string' ? d.preferredTime : '',
           status: d.status === 'read' ? 'read' : 'unread',
           createdAt: toDate(d.createdAt),
         });
