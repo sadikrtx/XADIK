@@ -22,6 +22,21 @@ export interface SubmitReviewInput {
   productName: string;
   rating: number;
   text: string;
+  verifiedPurchase?: boolean;
+  orderId?: string;
+  customerUid?: string;
+  source?: 'portal' | 'public';
+}
+
+function sortByFeaturedAndNewest(reviews: Review[]): Review[] {
+  return [...reviews].sort((a, b) => {
+    const aFeat = a.featured ? 1 : 0;
+    const bFeat = b.featured ? 1 : 0;
+    if (aFeat !== bFeat) return bFeat - aFeat;
+    const aMs = a.createdAt ? a.createdAt.getTime() : 0;
+    const bMs = b.createdAt ? b.createdAt.getTime() : 0;
+    return bMs - aMs;
+  });
 }
 
 function sortByNewest(reviews: Review[]): Review[] {
@@ -33,7 +48,7 @@ function sortByNewest(reviews: Review[]): Review[] {
 }
 
 /**
- * Subscribes to ONLY approved reviews in Firestore, capped at the latest 9.
+ * Subscribes to ONLY approved reviews in Firestore, featured first, capped at the latest 9.
  * Never reads or returns pending reviews. Gracefully returns [] if unreachable.
  */
 export function subscribeToApprovedReviews(
@@ -55,7 +70,7 @@ export function subscribeToApprovedReviews(
             list.push(item);
           }
         });
-        onUpdate(sortByNewest(list).slice(0, MAX_PUBLIC_REVIEWS));
+        onUpdate(sortByFeaturedAndNewest(list).slice(0, MAX_PUBLIC_REVIEWS));
       },
       (error) => {
         try {
@@ -71,6 +86,39 @@ export function subscribeToApprovedReviews(
     } catch {
       onUpdate([]);
     }
+    return () => {};
+  }
+}
+
+/**
+ * Subscribes to all approved reviews (uncapped) for real per-product rating averages and counts.
+ */
+export function subscribeAllApprovedReviewsForRatings(
+  onUpdate: (reviews: Review[]) => void
+): Unsubscribe {
+  try {
+    const q = query(
+      collection(db, REVIEWS_COLLECTION),
+      where('status', '==', 'approved')
+    );
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        const list: Review[] = [];
+        snapshot.forEach((docSnap) => {
+          const item = normalizeReview(docSnap.id, docSnap.data());
+          if (item && item.status === 'approved') {
+            list.push(item);
+          }
+        });
+        onUpdate(list);
+      },
+      () => {
+        onUpdate([]);
+      }
+    );
+  } catch {
+    onUpdate([]);
     return () => {};
   }
 }
@@ -153,7 +201,7 @@ export async function getActiveProductsForReview(): Promise<Product[]> {
 }
 
 /**
- * Public review submission. Always creates with `status: 'pending'` and `createdAt: serverTimestamp()`.
+ * Public or verified portal review submission. Always creates with `status: 'pending'` and `createdAt: serverTimestamp()`.
  */
 export async function submitPendingReview(input: SubmitReviewInput): Promise<void> {
   const name = input.name.trim().slice(0, 120);
@@ -164,6 +212,13 @@ export async function submitPendingReview(input: SubmitReviewInput): Promise<voi
     throw new Error('INVALID_REVIEW_INPUT');
   }
 
+  const cleanOrderId =
+    typeof input.orderId === 'string' && /^XD-[0-9]{6}$/.test(input.orderId.trim().toUpperCase())
+      ? input.orderId.trim().toUpperCase()
+      : '';
+  const cleanUid = typeof input.customerUid === 'string' ? input.customerUid.trim().slice(0, 128) : '';
+  const isVerified = Boolean(input.verifiedPurchase && cleanOrderId && cleanUid);
+
   try {
     await addDoc(collection(db, REVIEWS_COLLECTION), {
       name,
@@ -172,6 +227,14 @@ export async function submitPendingReview(input: SubmitReviewInput): Promise<voi
       rating,
       text,
       status: 'pending',
+      ...(input.source ? { source: input.source } : {}),
+      ...(isVerified
+        ? {
+            verifiedPurchase: true,
+            orderId: cleanOrderId,
+            customerUid: cleanUid,
+          }
+        : {}),
       createdAt: serverTimestamp(),
     });
   } catch (error) {

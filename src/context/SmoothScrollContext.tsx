@@ -38,6 +38,15 @@ function getStickyHeaderOffset(): number {
   return height > 0 ? height : 72;
 }
 
+function getDocumentMaxScroll(): number {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+  const docHeight = Math.max(
+    document.documentElement.scrollHeight,
+    document.body ? document.body.scrollHeight : 0
+  );
+  return Math.max(0, docHeight - window.innerHeight);
+}
+
 function computeTargetScrollY(sectionId: string): number | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   if (sectionId === 'home') return 0;
@@ -47,7 +56,7 @@ function computeTargetScrollY(sectionId: string): number | null {
 
   const headerOffset = getStickyHeaderOffset();
   const rect = el.getBoundingClientRect();
-  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const maxScroll = getDocumentMaxScroll();
   const rawTop = Math.max(0, rect.top + window.scrollY - headerOffset);
   return Math.round(Math.min(rawTop, maxScroll));
 }
@@ -95,33 +104,68 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const scrollToNumericY = useCallback((topY: number, options?: { duration?: number; immediate?: boolean }) => {
-    const lenis = lenisRef.current;
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /**
+   * Scrolls cleanly to a numeric Y coordinate, refreshing Lenis dimensions first
+   * and guarding against Lenis's targetScroll early-return trap.
+   * Returns the actual clamped target Y that was issued.
+   */
+  const scrollToNumericY = useCallback(
+    (topY: number, options?: { duration?: number; immediate?: boolean }): number => {
+      const lenis = lenisRef.current;
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const immediate = Boolean(options?.immediate) || prefersReducedMotion;
+      const docMax = getDocumentMaxScroll();
 
-    if (lenis) {
-      // CRITICAL: synchronously refresh Lenis dimensions/limit before scrolling so cross-route
-      // transitions from shorter pages never clamp the target to the previous page's scrollHeight.
-      lenis.resize();
-      const clampedY = Math.max(0, Math.min(topY, lenis.limit));
-      lenis.scrollTo(clampedY, {
-        force: true,
-        immediate: Boolean(options?.immediate) || prefersReducedMotion,
-        duration: options?.duration ?? 0.9,
-      });
-    } else {
+      if (lenis) {
+        lenis.resize();
+        const effectiveLimit = Math.max(lenis.limit, docMax);
+        const clampedY = Math.round(Math.max(0, Math.min(topY, effectiveLimit)));
+
+        // If Lenis's internal limit still lags behind real document height, fall back to native scroll
+        if (clampedY > lenis.limit + 4) {
+          window.scrollTo({
+            top: clampedY,
+            behavior: immediate ? 'auto' : 'smooth',
+          });
+          lenis.resize();
+          if (immediate) {
+            lenis.scrollTo(window.scrollY, { immediate: true, force: true });
+          }
+          return clampedY;
+        }
+
+        // Prevent Lenis early-return when targetScroll equals clampedY while live scrollY hasn't arrived
+        if (
+          !immediate &&
+          Math.abs(lenis.targetScroll - clampedY) < 2 &&
+          Math.abs(window.scrollY - clampedY) > 6
+        ) {
+          lenis.scrollTo(window.scrollY, { immediate: true, force: true });
+        }
+
+        lenis.scrollTo(clampedY, {
+          force: true,
+          immediate,
+          duration: options?.duration ?? 0.85,
+        });
+        return clampedY;
+      }
+
+      const clampedY = Math.round(Math.max(0, Math.min(topY, docMax)));
       window.scrollTo({
-        top: Math.max(0, topY),
-        behavior: options?.immediate || prefersReducedMotion ? 'auto' : 'smooth',
+        top: clampedY,
+        behavior: immediate ? 'auto' : 'smooth',
       });
-    }
-  }, []);
+      return clampedY;
+    },
+    []
+  );
 
   /**
    * Scrolls to a Home section by ID, waiting for DOM mount and settling layout shifts
-   * (images, fonts, async sections) without fighting user scroll input.
+   * (images, fonts, async Firestore sections) without stopping at intermediate sections.
    */
   const startSectionScrollSession = useCallback(
     (sectionId: string, isCrossRoute: boolean) => {
@@ -150,25 +194,18 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
           resizeObserver = null;
         }
         window.removeEventListener('wheel', onUserInteract);
-        window.removeEventListener('touchstart', onUserInteract);
+        window.removeEventListener('touchmove', onUserInteract);
         window.removeEventListener('keydown', onKeyInteract);
       };
 
-      const finishSession = (stripHash: boolean) => {
+      const finishSession = () => {
         if (cancelled) return;
         cancelled = true;
         teardownListenersOnly();
         if (cleanupSessionRef.current === abort) {
           cleanupSessionRef.current = null;
         }
-        if (stripHash && window.location.hash) {
-          window.history.replaceState(
-            null,
-            '',
-            `${window.location.pathname}${window.location.search}`
-          );
-        }
-        // Release activeTargetSection on the next frame so Navbar scroll-spy reads the settled position
+        // Release activeTargetSection on the next frame so Navbar scrollspy reads settled coordinates
         window.requestAnimationFrame(() => {
           setActiveTargetSection((current) => (current === sectionId ? null : current));
         });
@@ -194,45 +231,52 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       cleanupSessionRef.current = abort;
 
       window.addEventListener('wheel', onUserInteract, { passive: true });
-      window.addEventListener('touchstart', onUserInteract, { passive: true });
+      window.addEventListener('touchmove', onUserInteract, { passive: true });
       window.addEventListener('keydown', onKeyInteract);
 
-      const alignToTarget = (mode: 'initial' | 'drift' | 'verify'): 'initial' | 'adjusted' | 'settled' => {
+      const alignToTarget = (
+        mode: 'initial' | 'drift' | 'verify' | 'final'
+      ): 'initial' | 'adjusted' | 'settled' => {
         if (cancelled) return 'settled';
         const targetY = computeTargetScrollY(sectionId);
         if (targetY === null) return 'settled';
 
         if (mode === 'initial') {
           hasStartedScroll = true;
-          lastIssuedY = targetY;
-          scrollToNumericY(targetY, { duration: isCrossRoute ? 0.85 : 0.9 });
+          lastIssuedY = scrollToNumericY(targetY, { duration: isCrossRoute ? 0.75 : 0.8 });
           return 'initial';
         }
 
         const currentY = Math.round(window.scrollY);
-        const targetDrifted = lastIssuedY === null || Math.abs(targetY - lastIssuedY) > 12;
+        const targetDrifted = lastIssuedY === null || Math.abs(targetY - lastIssuedY) > 10;
 
         if (mode === 'drift') {
           if (targetDrifted) {
-            lastIssuedY = targetY;
-            scrollToNumericY(targetY, { duration: 0.45 });
+            lastIssuedY = scrollToNumericY(targetY, { duration: 0.4 });
             return 'adjusted';
           }
           return 'settled';
         }
 
-        // 'verify': run after smooth scroll should have landed to catch any remaining offset
-        const positionOff = Math.abs(currentY - targetY) > 16;
+        const positionOff = Math.abs(currentY - targetY) > 12;
+        if (mode === 'verify') {
+          if (targetDrifted || positionOff) {
+            lastIssuedY = scrollToNumericY(targetY, { duration: 0.32 });
+            return 'adjusted';
+          }
+          return 'settled';
+        }
+
+        // 'final': guarantee exact landing even if late async images/sections shifted height
         if (targetDrifted || positionOff) {
-          lastIssuedY = targetY;
-          scrollToNumericY(targetY, { duration: 0.35 });
+          lastIssuedY = scrollToNumericY(targetY, { immediate: true });
           return 'adjusted';
         }
         return 'settled';
       };
 
       let attempts = 0;
-      const maxAttempts = 90;
+      const maxAttempts = 120;
 
       const waitForElementAndScroll = () => {
         if (cancelled) return;
@@ -245,19 +289,18 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
           if (attempts < maxAttempts) {
             rafId = window.requestAnimationFrame(waitForElementAndScroll);
           } else {
-            finishSession(false);
+            finishSession();
           }
           return;
         }
 
-        // Wait 2 layout frames after mount/unlock so React + Tailwind + Framer layout measurements settle
+        // Wait 2 layout frames after mount/unlock so React + Tailwind layout measurements settle
         rafId = window.requestAnimationFrame(() => {
           if (cancelled) return;
           rafId = window.requestAnimationFrame(() => {
             if (cancelled) return;
 
             if (isCrossRoute && lenisRef.current) {
-              // Sync Lenis internal scroll coordinates with live browser scroll before animating
               lenisRef.current.resize();
               lenisRef.current.scrollTo(window.scrollY, { immediate: true, force: true });
             }
@@ -285,8 +328,8 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
               });
             }
 
-            // Drift checks during animation + post-animation arrival verification
-            const driftCheckpoints = isCrossRoute ? [200, 450, 750] : [250, 550];
+            // Drift checks during smooth animation
+            const driftCheckpoints = isCrossRoute ? [160, 380, 680] : [200, 480];
             for (const ms of driftCheckpoints) {
               timers.push(
                 window.setTimeout(() => {
@@ -295,24 +338,30 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
               );
             }
 
-            const verifyAtMs = isCrossRoute ? 1050 : 950;
+            // Post-animation arrival verification
+            const verifyAtMs = isCrossRoute ? 950 : 880;
             timers.push(
               window.setTimeout(() => {
                 alignToTarget('verify');
               }, verifyAtMs)
             );
 
-            // Release session once scrolling and layout have settled (strip hash only AFTER arrival)
-            const settleDurationMs = isCrossRoute ? 1450 : 1200;
+            // Second verification & final landing settle
+            const settleAtMs = isCrossRoute ? 1350 : 1150;
             timers.push(
               window.setTimeout(() => {
                 const status = alignToTarget('verify');
                 if (status === 'adjusted') {
-                  timers.push(window.setTimeout(() => finishSession(true), 400));
+                  timers.push(
+                    window.setTimeout(() => {
+                      alignToTarget('final');
+                      finishSession();
+                    }, 360)
+                  );
                 } else {
-                  finishSession(true);
+                  finishSession();
                 }
-              }, settleDurationMs)
+              }, settleAtMs)
             );
           });
         });
@@ -343,7 +392,6 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       } else if (typeof targetToScroll === 'number') {
         scrollToNumericY(targetToScroll);
       } else {
-        // Plain navigation to Home without target: refresh Lenis dimensions cleanly
         lenisRef.current?.resize();
       }
       return;
@@ -371,13 +419,19 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
         const id = target.slice(1).trim();
         if (!id) return;
 
+        const targetUrl = id === 'home' ? '/' : `/#${id}`;
+
         if (location.pathname !== '/') {
           pendingTargetRef.current = `#${id}`;
           setActiveTargetSection(id);
-          navigate('/');
+          navigate(targetUrl);
           return;
         }
 
+        // Already on Home: preserve hash cleanly in URL without re-triggering route effect
+        if (window.location.hash !== (id === 'home' ? '' : `#${id}`)) {
+          window.history.replaceState(null, '', targetUrl);
+        }
         startSectionScrollSession(id, false);
         return;
       }

@@ -1,3 +1,5 @@
+import { normalizeOnboardingSteps, type OnboardingStep } from './portal';
+
 export type DeliveryType = 'download' | 'license' | 'account' | 'manual';
 
 export type ProductCategory =
@@ -61,6 +63,9 @@ export interface Product {
   accountType?: string;
   deliveryMethod?: string;
   warranty?: string;
+  demoUrl?: string;
+  demoPosterUrl?: string;
+  onboardingSteps?: OnboardingStep[];
 }
 
 export interface LicenseKeyDoc {
@@ -490,6 +495,9 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
   const accountType = asString(data.accountType).slice(0, 160);
   const deliveryMethod = asString(data.deliveryMethod).slice(0, 160);
   const warranty = asString(data.warranty).slice(0, 160);
+  const demoUrl = asString(data.demoUrl).slice(0, 1000);
+  const demoPosterUrl = asString(data.demoPosterUrl).slice(0, 1000);
+  const onboardingSteps = normalizeOnboardingSteps(data.onboardingSteps);
 
   return {
     id,
@@ -519,5 +527,8 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
     ...(accountType ? { accountType } : {}),
     ...(deliveryMethod ? { deliveryMethod } : {}),
     ...(warranty ? { warranty } : {}),
+    ...(demoUrl ? { demoUrl } : {}),
+    ...(demoPosterUrl ? { demoPosterUrl } : {}),
+    ...(onboardingSteps.length > 0 ? { onboardingSteps } : {}),
   };
 }

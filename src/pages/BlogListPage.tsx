@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpen, Calendar, Clock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { NewsletterSignupCard } from '../components/NewsletterSignupCard';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
@@ -272,6 +273,10 @@ export function BlogListPage() {
             )}
           </div>
         )}
+
+        <div className="mt-12">
+          <NewsletterSignupCard sourcePath="/blog" />
+        </div>
       </div>
     </div>
   );

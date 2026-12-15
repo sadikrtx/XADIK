@@ -7,6 +7,7 @@ import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
+import { useSystemStatus } from '../context/StatusContext';
 import { NAV_ITEMS } from '../i18n/translations';
 import { BrandWordmark } from './BrandWordmark';
 import { sanitizeExternalUrl, SocialRow, WhatsAppIcon } from './SocialIcons';
@@ -28,6 +29,7 @@ export function Footer() {
   const { payverify } = usePayVerifySettings();
   const { scrollTo } = useSmoothScroll();
   const { publishedPosts } = usePosts();
+  const { aggregateStatus } = useSystemStatus();
   const prefersReducedMotion = useReducedMotion();
 
   const currentYear = new Date().getFullYear();
@@ -62,7 +64,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="relative border-t border-white/[0.06] bg-[#0D1218] pt-16 pb-8">
+    <footer className="relative border-t border-white/[0.06] bg-[#0D1218] pt-16 pb-24">
       {/* Subtle architectural teal top highlight line */}
       <div
         aria-hidden="true"
@@ -139,6 +141,48 @@ export function Footer() {
               )}
               <li>
                 <Link
+                  to="/changelog"
+                  className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                >
+                  {lang === 'bn' ? 'নতুন যা এলো' : 'Changelog'}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/status"
+                  className="inline-flex items-center gap-2 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                >
+                  {aggregateStatus === 'all-up' && (
+                    <span
+                      aria-label={lang === 'bn' ? 'সব সিস্টেম চালু' : 'All systems operational'}
+                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"
+                    />
+                  )}
+                  {aggregateStatus === 'degraded' && (
+                    <span
+                      aria-label={lang === 'bn' ? 'কিছু সার্ভিস ধীর' : 'Partial slowdown'}
+                      className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+                    />
+                  )}
+                  {aggregateStatus === 'down' && (
+                    <span
+                      aria-label={lang === 'bn' ? 'সার্ভিস বিঘ্ন' : 'Service disruption'}
+                      className="h-2 w-2 shrink-0 rounded-full bg-rose-400"
+                    />
+                  )}
+                  <span>{lang === 'bn' ? 'সিস্টেম স্ট্যাটাস' : 'System Status'}</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/affiliate"
+                  className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                >
+                  {lang === 'bn' ? 'অ্যাফিলিয়েট' : 'Affiliate'}
+                </Link>
+              </li>
+              <li>
+                <Link
                   to="/my-purchases"
                   className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
                 >
@@ -168,6 +212,22 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li className="mt-1.5 border-t border-white/[0.06] pt-2.5">
+                <Link
+                  to="/compare/payverify"
+                  className="inline-block text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                >
+                  {lang === 'bn' ? 'তুলনা: ম্যানুয়াল বনাম PayVerify' : 'Compare: Manual vs PayVerify'}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/compare/xadik-ai"
+                  className="inline-block text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                >
+                  {lang === 'bn' ? 'তুলনা: মডারেটর বনাম XADIK AI' : 'Compare: Moderator vs XADIK AI'}
+                </Link>
+              </li>
             </ul>
           </motion.div>
 

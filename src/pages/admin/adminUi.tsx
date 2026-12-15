@@ -9,6 +9,7 @@ export type AdminTabId =
   | 'licenses'
   | 'customers'
   | 'coupons'
+  | 'campaigns'
   | 'analytics'
   | 'projects'
   | 'blog'
@@ -17,6 +18,12 @@ export type AdminTabId =
   | 'reviews'
   | 'messages'
   | 'alerts'
+  | 'status'
+  | 'proof-wall'
+  | 'updates'
+  | 'story'
+  | 'landing-pages'
+  | 'audit-log'
   | 'site-settings'
   | 'payverify-settings';
 
@@ -412,6 +419,64 @@ export function AdminCollapsible({
         <div className="border-t border-white/[0.06] px-4 pt-4 pb-5 sm:px-5">{children}</div>
       )}
     </div>
+  );
+}
+
+interface SettingsAccordionProps {
+  icon?: ComponentType<{ className?: string }>;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+export function SettingsAccordion({
+  icon: Icon,
+  title,
+  subtitle,
+  badge,
+  open,
+  onToggle,
+  children,
+}: SettingsAccordionProps) {
+  return (
+    <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F]">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex min-h-[58px] w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && (
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#0B0F14] text-[#2DD4BF]">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-[15.5px] font-bold text-[#F4F1EA]">{title}</h2>
+              {badge && (
+                <span className="rounded-full border border-white/[0.08] bg-[#0B0F14] px-2.5 py-0.5 text-[11px] font-semibold text-[#9AA7B0] tabular-nums">
+                  {badge}
+                </span>
+              )}
+            </div>
+            {subtitle && <p className="mt-0.5 text-[12px] text-[#9AA7B0]">{subtitle}</p>}
+          </div>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#9AA7B0] transition-transform duration-200 ${
+            open ? 'rotate-180 text-[#2DD4BF]' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && <div className="border-t border-white/[0.06] px-5 pt-4 pb-5">{children}</div>}
+    </section>
   );
 }
 

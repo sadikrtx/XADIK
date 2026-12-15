@@ -6,20 +6,43 @@ import {
   Download,
   ExternalLink,
   FileJson,
+  FlaskConical,
+  Loader2,
+  MousePointerClick,
+  Pencil,
+  Trophy,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { getSiteSettingsFresh, saveSiteSettings } from '../../services/adminService';
+import {
+  computeAbTestComparison,
+  computeConversionFunnel,
+  isAbVariantBReady,
+  type AbHeroConfig,
+  type AnalyticsEventRecord,
+} from '../../types/brandSeoAnalytics';
 import { PAYMENT_METHODS, type Order, type OrderStatus } from '../../types/order';
-import { isValidGaMeasurementId } from '../../types/settings';
+import { isValidGaMeasurementId, type SiteSettings } from '../../types/settings';
 import {
   filterOrdersByDateRange,
   filterOrdersPreviousPeriod,
   type AdminDateRange,
 } from '../../utils/adminGrowth';
 import { formatTaka } from '../../utils/format';
-import { AdminEmptyState, type AdminToastPayload } from './adminUi';
+import {
+  AdminCollapsible,
+  AdminEmptyState,
+  adminInputClass,
+  adminLabelClass,
+  AdminModal,
+  ToggleSwitch,
+  type AdminToastPayload,
+} from './adminUi';
 
 interface AdminAnalyticsProps {
   orders: Order[];
+  events?: AnalyticsEventRecord[];
+  settings?: SiteSettings;
   googleAnalyticsId?: string;
   onOpenGaSettings?: () => void;
   onToast?: (payload: AdminToastPayload) => void;
@@ -234,16 +257,118 @@ function triggerDownload(content: string, filename: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function makeDefaultAbHero(): AbHeroConfig {
+  return {
+    enabled: false,
+    headlineABn: '',
+    headlineAEn: '',
+    headlineAccentBn: '',
+    headlineAccentEn: '',
+    subtitleBn: '',
+    subtitleEn: '',
+    primaryCtaBn: '',
+    primaryCtaEn: '',
+  };
+}
+
 export function AdminAnalytics({
   orders,
+  events = [],
+  settings,
   googleAnalyticsId,
   onOpenGaSettings,
   onToast,
 }: AdminAnalyticsProps) {
   const [range, setRange] = useState<AdminDateRange>('30d');
   const [activeDayKey, setActiveDayKey] = useState<string | null>(null);
+  const [abModalOpen, setAbModalOpen] = useState(false);
+  const [abDraft, setAbDraft] = useState<AbHeroConfig>(() => settings?.abHeroConfig ?? makeDefaultAbHero());
+  const [savingAb, setSavingAb] = useState(false);
+
   const cleanGaId = (googleAnalyticsId ?? '').trim().toUpperCase();
   const hasRealGa = isValidGaMeasurementId(cleanGaId);
+
+  const scopedEvents = useMemo(() => {
+    if (range === 'all') return events;
+    const now = new Date();
+    const days = range === 'today' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : 90;
+    const cutoffMs = now.getTime() - days * 86_400_000;
+    return events.filter((ev) => (ev.createdAt ? ev.createdAt.getTime() >= cutoffMs : true));
+  }, [events, range]);
+
+  const visitorFunnel = useMemo(() => computeConversionFunnel(scopedEvents), [scopedEvents]);
+  const abSummary = useMemo(() => computeAbTestComparison(scopedEvents, 100), [scopedEvents]);
+  const variantBConfigured = isAbVariantBReady(settings?.abHeroConfig);
+
+  const pageClickBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        views: number;
+        cta: number;
+        whatsapp: number;
+        demo: number;
+        quote: number;
+        checkout: number;
+        purchase: number;
+      }
+    >();
+    for (const ev of scopedEvents) {
+      const key = ev.pagePath || '/';
+      const cur = map.get(key) ?? {
+        key,
+        label: ev.targetLabel && ev.eventType !== 'view' ? ev.targetLabel : key,
+        views: 0,
+        cta: 0,
+        whatsapp: 0,
+        demo: 0,
+        quote: 0,
+        checkout: 0,
+        purchase: 0,
+      };
+      if (ev.eventType === 'view') cur.views += 1;
+      else if (ev.eventType === 'cta_click') cur.cta += 1;
+      else if (ev.eventType === 'whatsapp_click') cur.whatsapp += 1;
+      else if (ev.eventType === 'demo_book') cur.demo += 1;
+      else if (ev.eventType === 'quote_submit') cur.quote += 1;
+      else if (ev.eventType === 'checkout_start') cur.checkout += 1;
+      else if (ev.eventType === 'purchase') cur.purchase += 1;
+      map.set(key, cur);
+    }
+    return Array.from(map.values())
+      .sort(
+        (a, b) =>
+          b.views + b.cta + b.whatsapp + b.demo + b.purchase -
+          (a.views + a.cta + a.whatsapp + a.demo + a.purchase)
+      )
+      .slice(0, 15);
+  }, [scopedEvents]);
+
+  const openAbEditor = () => {
+    setAbDraft(settings?.abHeroConfig ?? makeDefaultAbHero());
+    setAbModalOpen(true);
+  };
+
+  const handleSaveAbConfig = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingAb) return;
+    setSavingAb(true);
+    try {
+      const fresh = await getSiteSettingsFresh();
+      await saveSiteSettings({
+        ...fresh,
+        abHeroConfig: abDraft,
+      });
+      setAbModalOpen(false);
+      onToast?.('হিরো A/B টেস্ট সেটিংস সংরক্ষণ হয়েছে');
+    } catch {
+      onToast?.('A/B টেস্ট সংরক্ষণ করা যায়নি');
+    } finally {
+      setSavingAb(false);
+    }
+  };
 
   const stats = useMemo(() => computeAnalyticsSnapshot(orders, range), [orders, range]);
 
@@ -780,6 +905,341 @@ export function AdminAnalytics({
           </div>
         </div>
       )}
+
+      {/* Zero-PII Visitor Funnel & Hero A/B Comparison */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Site-wide Zero-PII Funnel */}
+        <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6 lg:col-span-6">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-[16px] font-bold text-[#F4F1EA]">
+                <MousePointerClick className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+                <span>ভিজিটর কনভার্সন ফানেল (Zero-PII)</span>
+              </h2>
+              <p className="mt-1 text-[12px] text-[#9AA7B0]">
+                ভিজিটর কোনো ব্যক্তিগত তথ্য ছাড়াই ক্লিক ও কনভার্সন গণনা (সর্বোচ্চ ২,০০০ ইভেন্ট)
+              </p>
+            </div>
+            <span className="rounded-full border border-white/[0.08] bg-[#0B0F14] px-2.5 py-0.5 text-[11px] font-bold text-[#9AA7B0] tabular-nums">
+              {scopedEvents.length} ইভেন্ট
+            </span>
+          </div>
+
+          {scopedEvents.length === 0 ? (
+            <p className="mt-5 text-[13px] text-[#9AA7B0]">
+              এখনো কোনো পাবলিক ক্লিক/ভিউ ইভেন্ট জমা হয়নি। ভিজিটর পেজ দেখলে ও বাটনে ক্লিক করলে এখানে ফানেল দেখাবে।
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {visitorFunnel.map((step) => {
+                const maxCount = Math.max(1, visitorFunnel[0]?.count ?? 1, step.count);
+                const widthPct = step.count > 0 ? Math.max(6, Math.round((step.count / maxCount) * 100)) : 0;
+                return (
+                  <div key={step.id}>
+                    <div className="flex items-center justify-between text-[12.5px]">
+                      <span className="font-semibold text-[#F4F1EA]">{step.labelBn}</span>
+                      <span className="font-mono font-bold text-[#9AA7B0] tabular-nums">
+                        {step.count} {visitorFunnel[0]?.count > 0 ? `(${step.rateFromViewsPct}%)` : ''}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#0B0F14]">
+                      {widthPct > 0 && (
+                        <div
+                          style={{ width: `${widthPct}%` }}
+                          className="h-full rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#22D3EE]"
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Hero A/B Test Comparison */}
+        <section className="flex flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6 lg:col-span-6">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-[16px] font-bold text-[#F4F1EA]">
+                  <FlaskConical className="h-4 w-4 text-[#E9A426]" aria-hidden="true" />
+                  <span>হিরো A/B টেস্ট (৫০/৫০ স্প্লিট)</span>
+                </h2>
+                <p className="mt-1 text-[12px] text-[#9AA7B0]">
+                  প্রতি ভ্যারিয়েন্টে কমপক্ষে {abSummary.minViewsRequired} ভিউ হলে তবেই পরিসংখ্যানগত বিজয়ী দেখানো হবে
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openAbEditor}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-3 py-1.5 text-[12px] font-bold text-[#2DD4BF] hover:bg-[#2DD4BF]/20"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>ভ্যারিয়েন্ট B এডিট</span>
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-[14px] border border-white/[0.08] bg-[#0B0F14] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-[#2DD4BF]">ভ্যারিয়েন্ট A (মূল)</span>
+                  {abSummary.winner === 'A' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#2DD4BF] px-2 py-0.5 text-[10px] font-extrabold text-[#0B0F14]">
+                      <Trophy className="h-3 w-3" aria-hidden="true" />
+                      বিজয়ী
+                    </span>
+                  )}
+                </div>
+                <p className="font-display mt-2 text-[22px] font-extrabold text-[#F4F1EA] tabular-nums">
+                  {abSummary.variantA.ctrPct}%{' '}
+                  <span className="text-[11.5px] font-medium text-[#9AA7B0]">CTR</span>
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#9AA7B0] tabular-nums">
+                  ভিউ: {abSummary.variantA.views} · CTA: {abSummary.variantA.ctaClicks} · অর্ডার:{' '}
+                  {abSummary.variantA.purchases}
+                </p>
+              </div>
+
+              <div className="rounded-[14px] border border-white/[0.08] bg-[#0B0F14] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-[#E9A426]">
+                    ভ্যারিয়েন্ট B {variantBConfigured ? '(চালু)' : '(বন্ধ)'}
+                  </span>
+                  {abSummary.winner === 'B' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E9A426] px-2 py-0.5 text-[10px] font-extrabold text-[#0B0F14]">
+                      <Trophy className="h-3 w-3" aria-hidden="true" />
+                      বিজয়ী
+                    </span>
+                  )}
+                </div>
+                <p className="font-display mt-2 text-[22px] font-extrabold text-[#F4F1EA] tabular-nums">
+                  {abSummary.variantB.ctrPct}%{' '}
+                  <span className="text-[11.5px] font-medium text-[#9AA7B0]">CTR</span>
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#9AA7B0] tabular-nums">
+                  ভিউ: {abSummary.variantB.views} · CTA: {abSummary.variantB.ctaClicks} · অর্ডার:{' '}
+                  {abSummary.variantB.purchases}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-[12px] border border-white/[0.06] bg-[#0B0F14]/80 px-3.5 py-2.5 text-[12px] text-[#9AA7B0]">
+            {abSummary.hasMinimumSample ? (
+              abSummary.winner === 'tie' ? (
+                <span>
+                  উভয় ভ্যারিয়েন্টের ফলাফল প্রায় সমান ({abSummary.variantA.ctrPct}% বনাম{' '}
+                  {abSummary.variantB.ctrPct}%)।
+                </span>
+              ) : (
+                <span className="font-semibold text-[#2DD4BF]">
+                  ভ্যারিয়েন্ট {abSummary.winner} কমপক্ষে {abSummary.minViewsRequired} ভিউয়ের ভিত্তিতে এগিয়ে
+                  আছে।
+                </span>
+              )
+            ) : (
+              <span>
+                পর্যাপ্ত ডেটা এখনো সংগ্রহ হয়নি — নির্ভরযোগ্য তুলনার জন্য প্রতি ভ্যারিয়েন্টে{' '}
+                {abSummary.minViewsRequired} ভিউ দরকার (A: {abSummary.variantA.views}/
+                {abSummary.minViewsRequired}, B: {abSummary.variantB.views}/{abSummary.minViewsRequired})।
+              </span>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Per-Page Click Breakdown (Collapsed by Default) */}
+      <AdminCollapsible
+        title="পেজ ও প্রোডাক্ট অনুযায়ী ক্লিক ব্রেকডাউন"
+        subtitle="কোন পেজ থেকে কয়টি ভিউ, WhatsApp, ডেমো ও কোট এসেছে"
+        badge={`${pageClickBreakdown.length} পেজ`}
+        defaultOpen={false}
+      >
+        {pageClickBreakdown.length === 0 ? (
+          <p className="text-[13px] text-[#9AA7B0]">এখনো কোনো পেজ ইভেন্ট নেই।</p>
+        ) : (
+          <div className="admin-no-scrollbar overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-[12.5px]">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[#9AA7B0]">
+                  <th className="py-2 pr-3 font-semibold">পেজ পাথ</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">ভিউ</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">CTA</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">WhatsApp</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">ডেমো</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">কোট</th>
+                  <th className="px-2 py-2 font-semibold tabular-nums">অর্ডার</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] tabular-nums">
+                {pageClickBreakdown.map((row) => (
+                  <tr key={row.key}>
+                    <td className="py-2.5 pr-3 font-mono text-[#F4F1EA]">{row.key}</td>
+                    <td className="px-2 py-2.5 text-[#9AA7B0]">{row.views}</td>
+                    <td className="px-2 py-2.5 text-[#2DD4BF]">{row.cta}</td>
+                    <td className="px-2 py-2.5 text-[#25D366]">{row.whatsapp}</td>
+                    <td className="px-2 py-2.5 text-[#F4F1EA]">{row.demo}</td>
+                    <td className="px-2 py-2.5 text-[#E9A426]">{row.quote}</td>
+                    <td className="px-2 py-2.5 font-bold text-[#2DD4BF]">{row.purchase}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AdminCollapsible>
+
+      {/* Variant B Editor Modal */}
+      <AdminModal
+        open={abModalOpen}
+        title="হিরো ভ্যারিয়েন্ট B এডিট"
+        subtitle="চালু করলে ৫০% ভিজিটর মূল হিরোর বদলে ভ্যারিয়েন্ট B দেখতে পাবেন"
+        onClose={() => {
+          if (!savingAb) setAbModalOpen(false);
+        }}
+        maxWidthClass="max-w-[620px]"
+      >
+        <form onSubmit={handleSaveAbConfig} className="space-y-4">
+          <div className="flex items-center justify-between rounded-[14px] border border-white/[0.08] bg-[#0B0F14] px-4 py-3">
+            <div>
+              <p className="text-[13.5px] font-bold text-[#F4F1EA]">ভ্যারিয়েন্ট B সক্রিয় করুন</p>
+              <p className="text-[12px] text-[#9AA7B0]">খালি ঘর থাকলে মূল হিরোর লেখা ফলো ব্যাক করবে</p>
+            </div>
+            <ToggleSwitch
+              checked={abDraft.enabled}
+              onChange={(next) => setAbDraft((p) => ({ ...p, enabled: next }))}
+              label="ভ্যারিয়েন্ট B চালু"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ab-h1-bn" className={adminLabelClass}>
+                শিরোনাম প্রথম অংশ (বাংলা)
+              </label>
+              <input
+                id="ab-h1-bn"
+                type="text"
+                value={abDraft.headlineABn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, headlineABn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="ab-h1-en" className={adminLabelClass}>
+                Headline Part 1 (EN)
+              </label>
+              <input
+                id="ab-h1-en"
+                type="text"
+                value={abDraft.headlineAEn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, headlineAEn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ab-acc-bn" className={adminLabelClass}>
+                হাইলাইট শিরোনাম (বাংলা)
+              </label>
+              <input
+                id="ab-acc-bn"
+                type="text"
+                value={abDraft.headlineAccentBn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, headlineAccentBn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="ab-acc-en" className={adminLabelClass}>
+                Accent Headline (EN)
+              </label>
+              <input
+                id="ab-acc-en"
+                type="text"
+                value={abDraft.headlineAccentEn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, headlineAccentEn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ab-sub-bn" className={adminLabelClass}>
+                সাবটাইটেল (বাংলা)
+              </label>
+              <textarea
+                id="ab-sub-bn"
+                rows={2}
+                value={abDraft.subtitleBn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, subtitleBn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="ab-sub-en" className={adminLabelClass}>
+                Subtitle (EN)
+              </label>
+              <textarea
+                id="ab-sub-en"
+                rows={2}
+                value={abDraft.subtitleEn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, subtitleEn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ab-cta-bn" className={adminLabelClass}>
+                প্রাইমারি CTA বাটন (বাংলা)
+              </label>
+              <input
+                id="ab-cta-bn"
+                type="text"
+                value={abDraft.primaryCtaBn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, primaryCtaBn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="ab-cta-en" className={adminLabelClass}>
+                Primary CTA (EN)
+              </label>
+              <input
+                id="ab-cta-en"
+                type="text"
+                value={abDraft.primaryCtaEn}
+                onChange={(e) => setAbDraft((p) => ({ ...p, primaryCtaEn: e.target.value }))}
+                className={adminInputClass}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setAbModalOpen(false)}
+              className="inline-flex min-h-[42px] cursor-pointer items-center rounded-[12px] border border-white/[0.12] px-4 py-2 text-[13px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA]"
+            >
+              বাতিল
+            </button>
+            <button
+              type="submit"
+              disabled={savingAb}
+              className="bg-gradient-accent inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[12px] px-5 py-2 text-[13.5px] font-bold text-[#0B0F14] disabled:opacity-60"
+            >
+              {savingAb && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>সেভ করুন</span>
+            </button>
+          </div>
+        </form>
+      </AdminModal>
     </div>
   );
 }

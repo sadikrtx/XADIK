@@ -1,10 +1,11 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Bot, CalendarCheck, Check, Globe, ShoppingBag, Sparkles, Zap } from 'lucide-react';
+import { Bot, Calculator, CalendarCheck, Check, Globe, ShoppingBag, Sparkles, Zap } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { useDemoBooking } from '../context/DemoBookingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
+import { useSmoothScroll } from '../context/SmoothScrollContext';
 import type { ServiceItemCopy } from '../i18n/translations';
 import { formatTaka } from '../utils/format';
 import { SectionHeader } from './SectionHeader';
@@ -29,6 +30,7 @@ export function Services() {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
   const { openDemoModal } = useDemoBooking();
+  const { scrollTo } = useSmoothScroll();
   const prefersReducedMotion = useReducedMotion();
 
   const packages = settings.servicePackages ?? [];
@@ -245,8 +247,19 @@ export function Services() {
           </div>
         )}
 
-        {/* Free Demo Booking CTA */}
-        <div className="mt-10 flex justify-center">
+        {/* Instant Quote Builder + Free Demo Booking CTAs */}
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => scrollTo('#quote-builder')}
+            className="bg-gradient-accent inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-[14px] px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_28px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(45,212,191,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+          >
+            <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {lang === 'bn' ? 'আপনার প্রজেক্টের দাম জানুন' : 'Get an Instant Project Quote'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => openDemoModal()}

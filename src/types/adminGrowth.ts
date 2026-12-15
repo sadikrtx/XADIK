@@ -25,7 +25,8 @@ export type CouponInvalidReason =
   | 'expired'
   | 'minAmount'
   | 'exhausted'
-  | 'selfReferral';
+  | 'selfReferral'
+  | 'restricted';
 
 export type CouponValidationResult =
   | {
@@ -207,7 +208,8 @@ export function validateCouponForAmount(
   coupon: Coupon | null,
   basePrice: number,
   now: Date = new Date(),
-  buyerPhone: string = ''
+  buyerPhone: string = '',
+  context?: { productSlug?: string; category?: string }
 ): CouponValidationResult {
   if (!coupon || !coupon.active || !Number.isFinite(coupon.value) || coupon.value <= 0) {
     return { ok: false, reason: 'invalid' };
@@ -217,6 +219,22 @@ export function validateCouponForAmount(
     if (isSelfReferral(coupon.code, buyerPhone)) {
       return { ok: false, reason: 'selfReferral' };
     }
+  }
+
+  if (
+    coupon.restrictedProductSlug &&
+    context?.productSlug &&
+    coupon.restrictedProductSlug.toLowerCase() !== context.productSlug.trim().toLowerCase()
+  ) {
+    return { ok: false, reason: 'restricted' };
+  }
+
+  if (
+    coupon.restrictedCategory &&
+    context?.category &&
+    coupon.restrictedCategory.toLowerCase() !== context.category.trim().toLowerCase()
+  ) {
+    return { ok: false, reason: 'restricted' };
   }
 
   if (isCouponExpired(coupon.expiresAt, now)) {

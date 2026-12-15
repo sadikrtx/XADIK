@@ -208,39 +208,136 @@ button {
   }
 }
 
-/* Admin panel: completely hide OS scrollbars everywhere while keeping full wheel/touch/keyboard scrolling */
+/* Hide native OS scrollbars globally while preserving wheel, touch, and keyboard scrolling */
+html,
+body,
+*,
 html.admin-active,
 body.admin-active,
 .admin-shell,
 .admin-shell *,
-.admin-no-scrollbar {
+.admin-no-scrollbar,
+.no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar,
 html.admin-active::-webkit-scrollbar,
 body.admin-active::-webkit-scrollbar,
 .admin-shell::-webkit-scrollbar,
 .admin-shell *::-webkit-scrollbar,
-.admin-no-scrollbar::-webkit-scrollbar {
+.admin-no-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
 }
 
-/* Clean invoice print view inside Admin */
+/* Xona Voice Orb pulse rings (compositor transform + opacity only) */
+@keyframes voiceOrbPulse {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes voiceOrbBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.voice-orb-ring {
+  animation: voiceOrbPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.voice-orb-ring-fast {
+  animation: voiceOrbPulse 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.voice-orb-breathe {
+  animation: voiceOrbBreathe 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb-ring,
+  .voice-orb-ring-fast,
+  .voice-orb-breathe {
+    animation: none;
+  }
+}
+
+/* ROI calculator custom dark range slider */
+.xadik-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+.xadik-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%);
+  border: 2px solid #0B0F14;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xadik-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.xadik-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%);
+  border: 2px solid #0B0F14;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Clean invoice print view inside Admin and Client Portal */
 @media print {
-  .admin-print-hidden {
+  .admin-print-hidden,
+  .portal-print-hidden {
     display: none !important;
   }
 
   html.admin-active,
-  body.admin-active {
+  body.admin-active,
+  body.portal-printing {
     background: #ffffff !important;
     color: #0b0f14 !important;
   }
 
-  .admin-invoice-print {
+  .admin-invoice-print,
+  .portal-invoice-print {
     display: block !important;
     background: #ffffff !important;
     color: #0b0f14 !important;

@@ -17,6 +17,7 @@ import {
 import type { DeliveryType } from '../types/product';
 import type { Language } from '../types/settings';
 import { ensureReferralCouponForDeliveredOrder } from './couponsService';
+import { creditReferralCommissionForOrder } from './growthService';
 
 export interface DeliverOrderInput {
   orderId: string;
@@ -311,6 +312,20 @@ export async function deliverConfirmedOrder(
         return {
           done: true as const,
           buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
+          category: typeof productData.category === 'string' ? productData.category : '',
+          commissionOrder: {
+            orderId,
+            productId,
+            productSlug: typeof orderData.productSlug === 'string' ? orderData.productSlug : '',
+            productName: typeof orderData.productName === 'string' ? orderData.productName : '',
+            amount: typeof orderData.amount === 'number' ? orderData.amount : 0,
+            buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
+            buyerEmail: typeof orderData.buyerEmail === 'string' ? orderData.buyerEmail : '',
+            customerUid: typeof orderData.customerUid === 'string' ? orderData.customerUid : undefined,
+            referralCode: typeof orderData.referralCode === 'string' ? orderData.referralCode : '',
+            referrerUid: typeof orderData.referrerUid === 'string' ? orderData.referrerUid : undefined,
+            status: plan.nextStatus as OrderStatus,
+          },
           outcome: {
             applied: true,
             status: plan.nextStatus as OrderStatus,
@@ -332,6 +347,17 @@ export async function deliverConfirmedOrder(
             buyerPhone: preOrderResult.buyerPhone,
             status: 'delivered',
           });
+        }
+        if (
+          preOrderResult.outcome.applied &&
+          'commissionOrder' in preOrderResult &&
+          preOrderResult.commissionOrder &&
+          preOrderResult.commissionOrder.referralCode
+        ) {
+          void creditReferralCommissionForOrder(
+            preOrderResult.commissionOrder,
+            preOrderResult.category
+          );
         }
         return preOrderResult.outcome;
       }
@@ -469,6 +495,20 @@ export async function deliverConfirmedOrder(
           return {
             retry: false as const,
             buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
+            category: typeof productData.category === 'string' ? productData.category : '',
+            commissionOrder: {
+              orderId,
+              productId,
+              productSlug: typeof orderData.productSlug === 'string' ? orderData.productSlug : '',
+              productName: typeof orderData.productName === 'string' ? orderData.productName : '',
+              amount: typeof orderData.amount === 'number' ? orderData.amount : 0,
+              buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
+              buyerEmail: typeof orderData.buyerEmail === 'string' ? orderData.buyerEmail : '',
+              customerUid: typeof orderData.customerUid === 'string' ? orderData.customerUid : undefined,
+              referralCode: typeof orderData.referralCode === 'string' ? orderData.referralCode : '',
+              referrerUid: typeof orderData.referrerUid === 'string' ? orderData.referrerUid : undefined,
+              status: plan.nextStatus as OrderStatus,
+            },
             outcome: {
               applied: true,
               status: plan.nextStatus as OrderStatus,
@@ -490,6 +530,17 @@ export async function deliverConfirmedOrder(
               buyerPhone: licenseTxResult.buyerPhone,
               status: 'delivered',
             });
+          }
+          if (
+            licenseTxResult.outcome.applied &&
+            'commissionOrder' in licenseTxResult &&
+            licenseTxResult.commissionOrder &&
+            licenseTxResult.commissionOrder.referralCode
+          ) {
+            void creditReferralCommissionForOrder(
+              licenseTxResult.commissionOrder,
+              licenseTxResult.category
+            );
           }
           return licenseTxResult.outcome;
         }

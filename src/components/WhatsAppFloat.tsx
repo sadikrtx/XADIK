@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
+import { trackPublicEvent } from '../services/brandSeoService';
 import { buildWhatsAppLink } from '../utils/format';
 import { WhatsAppIcon } from './SocialIcons';
 
@@ -24,9 +25,41 @@ export function WhatsAppFloat() {
   const prefersReducedMotion = useReducedMotion();
   const [hasTapped, setHasTapped] = useState<boolean>(() => readHasTapped());
   const [isHovered, setIsHovered] = useState(false);
+  const [footerInView, setFooterInView] = useState(false);
+
+  const isAdmin = pathname.startsWith('/admin');
+  const hasBottomMobileBar =
+    pathname.startsWith('/product/') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/compare/');
+
+  useEffect(() => {
+    if (isAdmin || !hasBottomMobileBar) {
+      setFooterInView(false);
+      return;
+    }
+
+    const updateFooterOverlap = () => {
+      const footer = document.querySelector('footer');
+      if (!footer) {
+        setFooterInView(false);
+        return;
+      }
+      const rect = footer.getBoundingClientRect();
+      setFooterInView(rect.top < window.innerHeight - 24);
+    };
+
+    updateFooterOverlap();
+    window.addEventListener('scroll', updateFooterOverlap, { passive: true });
+    window.addEventListener('resize', updateFooterOverlap, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateFooterOverlap);
+      window.removeEventListener('resize', updateFooterOverlap);
+    };
+  }, [isAdmin, hasBottomMobileBar, pathname]);
 
   // Never render inside /admin
-  if (pathname.startsWith('/admin')) {
+  if (isAdmin) {
     return null;
   }
 
@@ -35,14 +68,19 @@ export function WhatsAppFloat() {
     buildWhatsAppLink(rawBase, t.whatsappFloat.prefillMessage) ||
     `${DEFAULT_WHATSAPP_URL}?text=${encodeURIComponent(t.whatsappFloat.prefillMessage)}`;
 
-  // Lift cleanly above sticky mobile buy bar on product detail pages & checkout buttons
-  const hasBottomMobileBar =
-    pathname.startsWith('/product/') || pathname.startsWith('/checkout');
-  const positionClass = hasBottomMobileBar
-    ? 'bottom-[88px] right-4 lg:bottom-6 lg:right-6'
-    : 'bottom-5 right-4 sm:bottom-6 sm:right-6';
+  // Lift cleanly above sticky mobile buy bar on product/checkout pages, and settle into the footer's pb-24 safe zone once footer enters view
+  const positionClass =
+    hasBottomMobileBar && !footerInView
+      ? 'bottom-[88px] right-4 lg:bottom-6 lg:right-6'
+      : 'bottom-5 right-4 sm:bottom-6 sm:right-6';
 
   const handleTap = () => {
+    void trackPublicEvent({
+      eventType: 'whatsapp_click',
+      pagePath: pathname || '/',
+      targetId: 'whatsapp-float',
+      targetLabel: 'WhatsApp Float',
+    });
     if (!hasTapped) {
       setHasTapped(true);
       try {
@@ -55,7 +93,7 @@ export function WhatsAppFloat() {
 
   return (
     <div
-      className={`fixed z-40 flex items-center gap-2.5 ${positionClass}`}
+      className={`fixed z-40 flex items-center gap-2.5 transition-[bottom] duration-200 ${positionClass}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >

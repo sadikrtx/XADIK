@@ -111,3 +111,13 @@ export function buildWhatsAppLink(baseUrl: string | null, message: string): stri
     return null;
   }
 }
+
+const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const;
+
+/**
+ * Converts ASCII digits 0-9 inside a number or string into Bengali numerals ০-৯.
+ */
+export function toBengaliDigits(value: number | string): string {
+  return String(value).replace(/[0-9]/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
+}
+

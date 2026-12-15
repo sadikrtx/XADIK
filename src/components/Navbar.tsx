@@ -46,23 +46,38 @@ export function Navbar() {
 
       if (location.pathname !== '/') return;
 
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      const atBottom = maxScroll > 0 && y >= maxScroll - 40;
+      const maxScroll = Math.max(
+        0,
+        Math.max(
+          document.documentElement.scrollHeight,
+          document.body ? document.body.scrollHeight : 0
+        ) - window.innerHeight
+      );
+      const atBottom = maxScroll > 0 && y >= maxScroll - 48;
       if (atBottom) {
         setActiveHomeSection('contact');
         return;
       }
 
       const headerHeight =
-        document.querySelector('header')?.getBoundingClientRect().height ?? 72;
+        Math.round(document.querySelector('header')?.getBoundingClientRect().height ?? 72) || 72;
+      const activationLine = headerHeight + 24;
       let current: 'home' | 'services' | 'portfolio' | 'about' | 'contact' = 'home';
-      const offset = headerHeight + 48;
+
       for (const sectionId of HOME_SECTION_IDS) {
         const el = document.getElementById(sectionId);
         if (!el) continue;
         const top = el.getBoundingClientRect().top;
-        if (top <= offset) {
+        if (top <= activationLine) {
           current = sectionId;
+        } else if (sectionId === 'contact') {
+          const heading = el.querySelector('h2');
+          if (heading) {
+            const headingTop = heading.getBoundingClientRect().top;
+            if (headingTop <= headerHeight + 160) {
+              current = 'contact';
+            }
+          }
         }
       }
       setActiveHomeSection(current);
@@ -75,7 +90,7 @@ export function Navbar() {
       window.removeEventListener('scroll', updateScrollState);
       window.removeEventListener('resize', updateScrollState);
     };
-  }, [location.pathname, activeTargetSection]);
+  }, [location.pathname, location.hash, activeTargetSection]);
 
   const activeNavId: NavActiveId | null = (() => {
     const path = location.pathname;
@@ -160,12 +175,15 @@ export function Navbar() {
               const linkClass = `group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] ${
                 isActive ? 'text-[#2DD4BF]' : 'text-[#9AA7B0] hover:text-[#2DD4BF]'
               }`;
-              const underline = (
+              const underline = isActive ? (
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
-                    isActive ? 'scale-x-100' : 'scale-x-0'
-                  }`}
+                  className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-100 rounded-full bg-[#2DD4BF] transition-transform duration-200 ease-out"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[1px] origin-left scale-x-0 rounded-full bg-[#2DD4BF]/55 transition-transform duration-200 ease-out group-hover:scale-x-100"
                 />
               );
 
@@ -186,7 +204,8 @@ export function Navbar() {
               return (
                 <a
                   key={item.id}
-                  href={`/${item.href}`}
+                  href={item.href === '#home' ? '/' : `/${item.href}`}
+                  aria-current={isActive ? 'location' : undefined}
                   onClick={(e) => handleNavClick(e, item.href)}
                   className={linkClass}
                 >
@@ -206,12 +225,17 @@ export function Navbar() {
                 }`}
               >
                 {t.nav.blog}
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
-                    activeNavId === 'blog' ? 'scale-x-100' : 'scale-x-0'
-                  }`}
-                />
+                {activeNavId === 'blog' ? (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-100 rounded-full bg-[#2DD4BF] transition-transform duration-200 ease-out"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[1px] origin-left scale-x-0 rounded-full bg-[#2DD4BF]/55 transition-transform duration-200 ease-out group-hover:scale-x-100"
+                  />
+                )}
               </Link>
             )}
           </nav>

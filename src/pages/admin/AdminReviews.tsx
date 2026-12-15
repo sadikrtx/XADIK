@@ -1,6 +1,8 @@
 import {
   Check,
+  CheckCircle2,
   CheckSquare,
+  Clock,
   Loader2,
   MessageSquareReply,
   Pin,
@@ -11,14 +13,22 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { WhatsAppIcon } from '../../components/SocialIcons';
 import {
   deleteReview,
   updateReviewFields,
   updateReviewStatus,
 } from '../../services/adminService';
+import { markOrderReviewReminderSentAdmin } from '../../services/growthService';
+import {
+  buildReviewReminderWhatsAppUrl,
+  getReviewRequestQueue,
+} from '../../types/growthCampaigns';
+import type { Order } from '../../types/order';
 import type { Review } from '../../types/review';
 import { formatOrderDate } from '../../utils/format';
 import {
+  AdminCollapsible,
   AdminEmptyState,
   adminInputClass,
   ConfirmDialog,
@@ -29,13 +39,15 @@ type ReviewFilter = 'pending' | 'approved' | 'featured' | 'all';
 
 interface AdminReviewsProps {
   reviews: Review[];
+  orders?: Order[];
   onToast: (payload: AdminToastPayload) => void;
 }
 
-export function AdminReviews({ reviews, onToast }: AdminReviewsProps) {
+export function AdminReviews({ reviews, orders = [], onToast }: AdminReviewsProps) {
   const [filter, setFilter] = useState<ReviewFilter>('pending');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reminderBusyOrderId, setReminderBusyOrderId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Review | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -46,6 +58,25 @@ export function AdminReviews({ reviews, onToast }: AdminReviewsProps) {
   const pendingCount = reviews.filter((r) => r.status === 'pending').length;
   const approvedCount = reviews.filter((r) => r.status === 'approved').length;
   const featuredCount = reviews.filter((r) => Boolean(r.featured)).length;
+
+  const reviewQueue = useMemo(() => getReviewRequestQueue(orders, reviews), [orders, reviews]);
+  const overdueQueueCount = useMemo(
+    () => reviewQueue.filter((item) => item.isOverdue3d).length,
+    [reviewQueue]
+  );
+
+  const handleMarkReminderSent = async (orderId: string) => {
+    if (reminderBusyOrderId) return;
+    setReminderBusyOrderId(orderId);
+    try {
+      await markOrderReviewReminderSentAdmin(orderId);
+      onToast(`অর্ডার #${orderId} রিভিউ রিমাইন্ডার লগ সংরক্ষণ হয়েছে`);
+    } catch {
+      onToast('রিমাইন্ডার লগ সেভ করা যায়নি');
+    } finally {
+      setReminderBusyOrderId(null);
+    }
+  };
 
   const ratingSummary = useMemo(() => {
     const counts = [0, 0, 0, 0, 0]; // index 0 = 1★, index 4 = 5★
@@ -260,6 +291,91 @@ export function AdminReviews({ reviews, onToast }: AdminReviewsProps) {
         </section>
       )}
 
+      {/* Collapsed-by-default Review Request Queue */}
+      <AdminCollapsible
+        title="রিভিউ রিকোয়েস্ট কিউ"
+        subtitle="ডেলিভারি সম্পন্ন হওয়া যেসব অর্ডারে এখনো রিভিউ আসেনি (৩+ দিনে লাল/সোনালি হাইলাইট)"
+        badge={
+          overdueQueueCount > 0
+            ? `${reviewQueue.length}টি বাকি · ${overdueQueueCount}টি ৩+ দিন`
+            : `${reviewQueue.length}টি বাকি`
+        }
+        defaultOpen={false}
+      >
+        {reviewQueue.length === 0 ? (
+          <p className="text-[13px] text-[#9AA7B0]">
+            সব ডেলিভার্ড অর্ডার রিভিউ পেয়েছে অথবা এখনো ডেলিভারি বাকি।
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {reviewQueue.map(({ order, daysSinceDelivery, isOverdue3d }) => {
+              const waUrl = buildReviewReminderWhatsAppUrl(order);
+              const remBusy = reminderBusyOrderId === order.orderId;
+              return (
+                <div
+                  key={order.orderId}
+                  className={`flex flex-col gap-3 rounded-[16px] border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                    isOverdue3d
+                      ? 'border-[#E9A426]/40 bg-[#E9A426]/[0.06]'
+                      : 'border-white/[0.06] bg-[#0B0F14]/75'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[13px] font-bold text-[#F4F1EA]">
+                        #{order.orderId}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                          isOverdue3d
+                            ? 'bg-[#E9A426]/20 text-[#E9A426]'
+                            : 'bg-white/[0.08] text-[#9AA7B0]'
+                        }`}
+                      >
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        <span>ডেলিভারির {daysSinceDelivery} দিন</span>
+                      </span>
+                      {(order.reviewReminderCount ?? 0) > 0 && (
+                        <span className="rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF] tabular-nums">
+                          রিমাইন্ডার {order.reviewReminderCount} বার
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[13.5px] font-semibold text-[#F4F1EA]">
+                      {order.productName} · {order.buyerName}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#9AA7B0] tabular-nums">
+                      {order.buyerPhone} · ডেলিভারি: {formatOrderDate(order.deliveredAt || order.createdAt)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-gradient-accent inline-flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3.5 py-1.5 text-[12.5px] font-bold text-[#0B0F14]"
+                    >
+                      <WhatsAppIcon className="h-3.5 w-3.5" />
+                      <span>রিভিউ রিমাইন্ডার</span>
+                    </a>
+                    <button
+                      type="button"
+                      disabled={remBusy}
+                      onClick={() => void handleMarkReminderSent(order.orderId)}
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#12181F] px-3 py-1.5 text-[12.5px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{remBusy ? 'সেভ হচ্ছে…' : 'পাঠানো হয়েছে'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </AdminCollapsible>
+
       {/* Filter Chips + Select All */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="admin-no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
@@ -400,6 +516,12 @@ export function AdminReviews({ reviews, onToast }: AdminReviewsProps) {
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#E9A426]/45 bg-[#E9A426]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#E9A426]">
                             <Pin className="h-3 w-3" aria-hidden="true" />
                             <span>ফিচার্ড</span>
+                          </span>
+                        )}
+                        {review.verifiedPurchase && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/35 bg-[#2DD4BF]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            <span>যাচাইকৃত ক্রেতা{review.orderId ? ` · #${review.orderId}` : ''}</span>
                           </span>
                         )}
                       </div>

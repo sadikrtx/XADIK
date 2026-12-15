@@ -36,6 +36,23 @@ function upsertCanonical(href: string): void {
   link.setAttribute('href', href);
 }
 
+function upsertHreflang(hreflang: 'bn' | 'en' | 'x-default', href: string): void {
+  const selector = `link[rel="alternate"][hreflang="${hreflang}"]`;
+  let link = document.head.querySelector<HTMLLinkElement>(selector);
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', hreflang);
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
+
+function removeHreflangs(): void {
+  const links = document.head.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]');
+  links.forEach((link) => link.remove());
+}
+
 export function getCanonicalUrl(): string {
   if (typeof window === 'undefined') return '';
   return `${window.location.origin}${window.location.pathname}`;
@@ -43,7 +60,7 @@ export function getCanonicalUrl(): string {
 
 /**
  * Dynamically updates document title, description, OpenGraph, Twitter, canonical URL,
- * and robots meta per route (setting `noindex, nofollow` strictly on `/admin`).
+ * hreflang alternates, and robots meta per route (setting `noindex, nofollow` strictly on `/admin`).
  */
 export function useSeo({
   title,
@@ -66,6 +83,13 @@ export function useSeo({
     if (canonicalUrl) {
       upsertMeta('property', 'og:url', canonicalUrl);
       upsertCanonical(canonicalUrl);
+      if (!noindex) {
+        upsertHreflang('bn', canonicalUrl);
+        upsertHreflang('en', canonicalUrl);
+        upsertHreflang('x-default', canonicalUrl);
+      } else {
+        removeHreflangs();
+      }
     }
 
     upsertMeta('name', 'twitter:card', 'summary_large_image');

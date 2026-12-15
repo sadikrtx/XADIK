@@ -24,23 +24,32 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { normalizeOrder, type Order } from '../types/order';
 import { normalizePayVerifySettings, type PayVerifySettings } from '../types/payverify';
 import { normalizeProduct, type LicenseKeyDoc, type Product } from '../types/product';
+import { normalizeOnboardingSteps, type OnboardingStep } from '../types/portal';
 import { normalizeProject, type PortfolioProject } from '../types/project';
 import { normalizeReview, type Review, type ReviewStatus } from '../types/review';
 import { normalizeSiteSettings, type SiteSettings } from '../types/settings';
 import { fireAlertWebhook } from './alertsService';
+import { recordAdminAudit } from './brandSeoService';
 import { ensureReferralCouponForDeliveredOrder } from './couponsService';
+import { syncPaymentProofForOrder } from './proofMetricsService';
+import {
+  creditReferralCommissionForOrder,
+  reverseCommissionForRefundedOrder,
+} from './growthService';
 
 export const DEFAULT_OWNER_EMAILS: readonly string[] = [
   'sadikrtx3060@gmail.com',
   'muktasadik8@gmail.com',
 ];
 
+export type AdminMessageType = 'contact' | 'demo' | 'ai-chat' | 'quote';
+
 export interface AdminMessage {
   id: string;
   name: string;
   phone: string;
   message: string;
-  type?: 'contact' | 'demo';
+  type?: AdminMessageType;
   demoProduct?: string;
   preferredTime?: string;
   status: 'unread' | 'read';
@@ -194,6 +203,9 @@ export interface SaveProductPayload {
   accountType?: string;
   deliveryMethod?: string;
   warranty?: string;
+  demoUrl?: string;
+  demoPosterUrl?: string;
+  onboardingSteps?: OnboardingStep[];
 }
 
 export async function saveProduct(payload: SaveProductPayload, isNew: boolean): Promise<Product> {
@@ -236,6 +248,9 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     accountType: (payload.accountType ?? '').trim().slice(0, 160),
     deliveryMethod: (payload.deliveryMethod ?? '').trim().slice(0, 160),
     warranty: (payload.warranty ?? '').trim().slice(0, 160),
+    demoUrl: (payload.demoUrl ?? '').trim().slice(0, 1000),
+    demoPosterUrl: (payload.demoPosterUrl ?? '').trim().slice(0, 1000),
+    onboardingSteps: normalizeOnboardingSteps(payload.onboardingSteps ?? []),
   };
 
   try {
@@ -253,6 +268,12 @@ export async function saveProduct(payload: SaveProductPayload, isNew: boolean): 
     if (!fresh) {
       throw new Error('RELOAD_FAILED');
     }
+    void recordAdminAudit({
+      action: isNew ? 'product_created' : 'product_updated',
+      targetType: 'product',
+      targetId: docId,
+      summary: `${isNew ? 'নতুন প্রোডাক্ট যোগ' : 'প্রোডাক্ট আপডেট'}: ${fresh.name}`,
+    });
     return fresh;
   } catch (error) {
     if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
@@ -266,6 +287,12 @@ export async function toggleProductActive(id: string, active: boolean): Promise<
   const path = `products/${id}`;
   try {
     await updateDoc(doc(db, 'products', id), { active });
+    void recordAdminAudit({
+      action: 'product_visibility_changed',
+      targetType: 'product',
+      targetId: id,
+      summary: `প্রোডাক্ট ${id} → ${active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}`,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -278,6 +305,12 @@ export async function updateProductPrice(id: string, price: number): Promise<voi
     await updateDoc(doc(db, 'products', id), {
       price: cleanPrice,
       ...(cleanPrice === 0 ? { active: false } : {}),
+    });
+    void recordAdminAudit({
+      action: 'product_price_updated',
+      targetType: 'product',
+      targetId: id,
+      summary: `প্রোডাক্ট ${id} দাম: ৳${cleanPrice}`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -335,6 +368,9 @@ export function buildDuplicateProductPayload(
     accountType: product.accountType ?? '',
     deliveryMethod: product.deliveryMethod ?? '',
     warranty: product.warranty ?? '',
+    demoUrl: product.demoUrl ?? '',
+    demoPosterUrl: product.demoPosterUrl ?? '',
+    onboardingSteps: (product.onboardingSteps ?? []).map((step) => ({ ...step })),
   };
 }
 
@@ -354,6 +390,12 @@ export async function deleteProduct(id: string): Promise<void> {
   const path = `products/${id}`;
   try {
     await deleteDoc(doc(db, 'products', id));
+    void recordAdminAudit({
+      action: 'product_deleted',
+      targetType: 'product',
+      targetId: id,
+      summary: `প্রোডাক্ট ডিলিট: ${id}`,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -532,16 +574,27 @@ export async function completeOrderDelivery(orderId: string, deliveryInfo: strin
       status: 'delivered',
       deliveredAt: serverTimestamp(),
     });
+    void recordAdminAudit({
+      action: 'order_delivered',
+      targetType: 'order',
+      targetId: orderId,
+      summary: `অর্ডার #${orderId} ডেলিভারি সম্পন্ন`,
+    });
     const snap = await getDoc(orderRef);
     if (snap.exists()) {
-      const data = snap.data() as Record<string, unknown>;
-      const buyerPhone = typeof data.buyerPhone === 'string' ? data.buyerPhone : '';
-      if (buyerPhone) {
-        void ensureReferralCouponForDeliveredOrder({
-          orderId,
-          buyerPhone,
-          status: 'delivered',
-        });
+      const normalized = normalizeOrder(snap.id, snap.data());
+      if (normalized) {
+        if (normalized.buyerPhone) {
+          void ensureReferralCouponForDeliveredOrder({
+            orderId,
+            buyerPhone: normalized.buyerPhone,
+            status: 'delivered',
+          });
+        }
+        if (normalized.referralCode) {
+          void creditReferralCommissionForOrder(normalized);
+        }
+        void syncPaymentProofForOrder(normalized).catch(() => {});
       }
     }
   } catch (error) {
@@ -630,6 +683,14 @@ export async function markOrderPaidManual(
       };
     });
 
+    if (paidSummary) {
+      void recordAdminAudit({
+        action: 'order_marked_paid',
+        targetType: 'order',
+        targetId: orderId,
+        summary: `অর্ডার #${orderId} ম্যানুয়াল পেইড (৳${(paidSummary as { amount: number }).amount})`,
+      });
+    }
     if (paidSummary && alertConfig?.newOrder && alertConfig.webhookUrl.trim()) {
       void fireAlertWebhook(alertConfig.webhookUrl, {
         type: 'new_order',
@@ -638,6 +699,20 @@ export async function markOrderPaidManual(
         amount: (paidSummary as { amount: number }).amount,
         buyerPhone: (paidSummary as { buyerPhone: string }).buyerPhone,
       });
+    }
+    try {
+      const updatedSnap = await getDoc(orderRef);
+      if (updatedSnap.exists()) {
+        const normalized = normalizeOrder(updatedSnap.id, updatedSnap.data());
+        if (normalized) {
+          void syncPaymentProofForOrder(normalized).catch(() => {});
+          if (normalized.referralCode) {
+            void creditReferralCommissionForOrder(normalized);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal proof wall sync
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -654,6 +729,12 @@ export async function markOrderFailed(orderId: string): Promise<void> {
       if (snap.data().status !== 'pending') return;
       tx.update(orderRef, { status: 'failed' });
     });
+    void recordAdminAudit({
+      action: 'order_marked_failed',
+      targetType: 'order',
+      targetId: orderId,
+      summary: `অর্ডার #${orderId} ফেইলড মার্ক করা হয়েছে`,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -666,6 +747,23 @@ export async function refundOrder(orderId: string): Promise<void> {
       status: 'refunded',
       refundedAt: serverTimestamp(),
     });
+    void recordAdminAudit({
+      action: 'order_refunded',
+      targetType: 'order',
+      targetId: orderId,
+      summary: `অর্ডার #${orderId} রিফান্ড করা হয়েছে`,
+    });
+    void reverseCommissionForRefundedOrder(orderId).catch(() => {});
+    void syncPaymentProofForOrder({
+      orderId,
+      productName: '',
+      productSlug: '',
+      amount: 0,
+      paymentMethod: '',
+      buyerName: '',
+      buyerPhone: '',
+      status: 'refunded',
+    }).catch(() => {});
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -721,6 +819,26 @@ export async function createManualOrder(input: CreateManualOrderInput): Promise<
   const path = `orders/${orderId}`;
   try {
     await setDoc(doc(db, 'orders', orderId), payload);
+    if (input.status === 'paid' || input.status === 'delivered') {
+      void syncPaymentProofForOrder({
+        orderId,
+        productName: input.product.name.slice(0, 140),
+        productSlug: input.product.slug,
+        amount: cleanAmount,
+        paymentMethod: input.paymentMethod || '',
+        buyerName: input.buyerName.trim().slice(0, 120),
+        buyerPhone: cleanPhone,
+        status: input.status,
+        paidAt: new Date(),
+        createdAt: new Date(),
+      }).catch(() => {});
+    }
+    void recordAdminAudit({
+      action: 'manual_order_created',
+      targetType: 'order',
+      targetId: orderId,
+      summary: `ম্যানুয়াল অর্ডার #${orderId} (${input.product.name} · ৳${cleanAmount})`,
+    });
     return orderId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -880,6 +998,12 @@ export async function saveProject(project: PortfolioProject, isNew: boolean): Pr
     }
     const fresh = await getProjectFreshBySlug(cleanSlug);
     if (!fresh) throw new Error('RELOAD_FAILED');
+    void recordAdminAudit({
+      action: isNew ? 'project_created' : 'project_updated',
+      targetType: 'project',
+      targetId: cleanSlug,
+      summary: `${isNew ? 'নতুন প্রজেক্ট যোগ' : 'প্রজেক্ট আপডেট'}: ${fresh.name}`,
+    });
     return fresh;
   } catch (error) {
     if (error instanceof Error && error.message === 'SLUG_ALREADY_EXISTS') {
@@ -1013,7 +1137,10 @@ export function subscribeToAllMessages(
           name: typeof d.name === 'string' ? d.name : '',
           phone: typeof d.phone === 'string' ? d.phone : '',
           message: typeof d.message === 'string' ? d.message : '',
-          type: d.type === 'demo' ? 'demo' : 'contact',
+          type:
+            d.type === 'demo' || d.type === 'ai-chat' || d.type === 'quote'
+              ? d.type
+              : 'contact',
           demoProduct: typeof d.demoProduct === 'string' ? d.demoProduct : '',
           preferredTime: typeof d.preferredTime === 'string' ? d.preferredTime : '',
           status: d.status === 'read' ? 'read' : 'unread',
@@ -1134,6 +1261,12 @@ export async function saveSiteSettings(next: SiteSettings): Promise<SiteSettings
   );
   try {
     await setDoc(doc(db, 'settings', 'site'), payload);
+    void recordAdminAudit({
+      action: 'site_settings_updated',
+      targetType: 'settings',
+      targetId: 'site',
+      summary: 'সাইট সেটিংস আপডেট করা হয়েছে',
+    });
     return await getSiteSettingsFresh();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -1156,6 +1289,12 @@ export async function savePayVerifySettings(next: PayVerifySettings): Promise<Pa
   const payload = normalizePayVerifySettings(next);
   try {
     await setDoc(doc(db, 'settings', 'payverify'), payload);
+    void recordAdminAudit({
+      action: 'payverify_settings_updated',
+      targetType: 'settings',
+      targetId: 'payverify',
+      summary: `PayVerify সেটিংস আপডেট (${payload.enabled ? 'চালু' : 'বন্ধ'})`,
+    });
     return await getPayVerifySettingsFresh();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);

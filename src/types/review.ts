@@ -10,6 +10,10 @@ export interface Review {
   status: ReviewStatus;
   featured?: boolean;
   reply?: string;
+  verifiedPurchase?: boolean;
+  orderId?: string;
+  customerUid?: string;
+  source?: 'portal' | 'public';
   createdAt: Date | null;
 }
 
@@ -45,6 +49,16 @@ export function normalizeReview(id: string, raw: unknown): Review | null {
   const rating = Math.max(1, Math.min(5, rawRating));
 
   const status: ReviewStatus = data.status === 'approved' ? 'approved' : 'pending';
+  const orderId =
+    typeof data.orderId === 'string' && /^XD-[0-9]{6}$/.test(data.orderId.trim().toUpperCase())
+      ? data.orderId.trim().toUpperCase()
+      : undefined;
+  const customerUid =
+    typeof data.customerUid === 'string' && data.customerUid.trim()
+      ? data.customerUid.trim().slice(0, 128)
+      : undefined;
+  const source =
+    data.source === 'portal' || data.source === 'public' ? data.source : undefined;
 
   return {
     id,
@@ -58,6 +72,12 @@ export function normalizeReview(id: string, raw: unknown): Review | null {
     ...(typeof data.reply === 'string' && data.reply.trim()
       ? { reply: data.reply.trim().slice(0, 1000) }
       : {}),
+    ...(typeof data.verifiedPurchase === 'boolean'
+      ? { verifiedPurchase: data.verifiedPurchase }
+      : {}),
+    ...(orderId ? { orderId } : {}),
+    ...(customerUid ? { customerUid } : {}),
+    ...(source ? { source } : {}),
     createdAt: toDate(data.createdAt),
   };
 }

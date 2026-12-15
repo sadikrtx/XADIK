@@ -1,4 +1,5 @@
-import { BookOpen, FolderKanban, Globe, ShoppingBag } from 'lucide-react';
+import { BookOpen, FolderKanban, Globe, ShoppingBag, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
@@ -6,6 +7,8 @@ import { useProducts } from '../context/ProductsContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
+import { subscribePublishedLandingPages } from '../services/brandSeoService';
+import type { LandingPage } from '../types/brandSeoAnalytics';
 
 export function SitemapPage() {
   const { lang, t } = useLanguage();
@@ -13,6 +16,12 @@ export function SitemapPage() {
   const { projects } = useProjects();
   const { publishedPosts } = usePosts();
   const { settings } = useSettings();
+  const [landingPages, setLandingPages] = useState<LandingPage[]>([]);
+
+  useEffect(() => {
+    const unsub = subscribePublishedLandingPages(setLandingPages);
+    return () => unsub();
+  }, []);
 
   const siteName = settings.siteName?.trim() || 'XADIK';
 
@@ -26,8 +35,25 @@ export function SitemapPage() {
 
   const staticLinks = [
     { to: '/', label: t.nav.home },
+    { to: '/about', label: lang === 'bn' ? 'আমার গল্প ও মিডিয়া কিট' : 'About & Media Kit' },
     { to: '/store', label: t.nav.store },
+    {
+      to: '/compare/payverify',
+      label: lang === 'bn' ? 'তুলনা: ম্যানুয়াল বনাম PayVerify BD' : 'Compare: Manual vs PayVerify BD',
+    },
+    {
+      to: '/compare/xadik-ai',
+      label: lang === 'bn' ? 'তুলনা: মডারেটর বনাম XADIK AI' : 'Compare: Moderator vs XADIK AI',
+    },
     ...(publishedPosts.length > 0 ? [{ to: '/blog', label: t.blog.title }] : []),
+    {
+      to: '/status',
+      label: lang === 'bn' ? 'সিস্টেম স্ট্যাটাস' : 'System Status',
+    },
+    {
+      to: '/changelog',
+      label: lang === 'bn' ? 'নতুন যা এলো ও রোডম্যাপ' : 'Changelog & Roadmap',
+    },
     { to: '/wishlist', label: t.wishlist.title },
     { to: '/my-purchases', label: t.footer.myPurchasesLink },
     { to: '/privacy', label: t.footer.privacy },
@@ -145,6 +171,35 @@ export function SitemapPage() {
                       </span>
                       <span className="font-mono text-[12px] text-[#9AA7B0]/55">
                         /blog/{post.slug}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Published Landing Pages (/lp/:slug) */}
+          {landingPages.length > 0 && (
+            <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="h-5 w-5 text-[#E9A426]" aria-hidden="true" />
+                <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
+                  {lang === 'bn' ? 'সমাধান ও ল্যান্ডিং পেজ' : 'Solution Landing Pages'}
+                </h2>
+              </div>
+              <ul className="mt-4 space-y-2.5">
+                {landingPages.map((lp) => (
+                  <li key={lp.slug}>
+                    <Link
+                      to={`/lp/${lp.slug}`}
+                      className="inline-flex flex-wrap items-center gap-2 text-[14.5px] text-[#9AA7B0] transition-colors hover:text-[#2DD4BF]"
+                    >
+                      <span>
+                        {lang === 'bn' ? lp.heroTitleBn || lp.heroTitleEn : lp.heroTitleEn || lp.heroTitleBn}
+                      </span>
+                      <span className="font-mono text-[12px] text-[#9AA7B0]/55">
+                        /lp/{lp.slug}
                       </span>
                     </Link>
                   </li>

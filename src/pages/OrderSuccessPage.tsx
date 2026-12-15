@@ -7,6 +7,7 @@ import { sanitizeExternalUrl } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
+import { trackPublicEvent } from '../services/brandSeoService';
 import { subscribeToOrder } from '../services/ordersService';
 import {
   ACCOUNT_ACTIVATION_NOTE,
@@ -134,6 +135,17 @@ export function OrderSuccessPage() {
       unsubscribe();
     };
   }, [orderId]);
+
+  useEffect(() => {
+    if (!order || (order.status !== 'paid' && order.status !== 'delivered')) return;
+    void trackPublicEvent({
+      eventType: 'purchase',
+      pagePath: `/order-success/${order.orderId}`,
+      targetId: order.productSlug || order.productId,
+      targetLabel: order.productName,
+      dedupeSessionKey: `order-${order.orderId}`,
+    });
+  }, [order?.orderId, order?.status, order?.productSlug, order?.productId, order?.productName]);
 
   if (loading) {
     return (

@@ -51,6 +51,21 @@ export interface Order {
   sender: string;
   deliveryInfo: string;
   manualOrder?: boolean;
+  customerUid?: string;
+  renewedFromOrderId?: string;
+  expiresAt?: Date | null;
+  lastReminderMilestone?: string;
+  renewalReminderSentAt?: Date | null;
+  renewalReminderCount?: number;
+  referrerUid?: string;
+  referralDiscountAmount?: number;
+  campaignId?: string;
+  campaignDiscountAmount?: number;
+  bundleProductSlugs?: string[];
+  bundleProductNames?: string[];
+  reviewSubmittedAt?: Date | null;
+  reviewReminderSentAt?: Date | null;
+  reviewReminderCount?: number;
   createdAt: Date | null;
   paidAt: Date | null;
   deliveredAt: Date | null;
@@ -130,6 +145,65 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
       ? couponCode
       : '';
 
+  const customerUid =
+    typeof data.customerUid === 'string' && data.customerUid.trim().length > 0
+      ? data.customerUid.trim().slice(0, 128)
+      : undefined;
+  const renewedFromOrderId =
+    typeof data.renewedFromOrderId === 'string' &&
+    /^XD-[0-9]{6}$/.test(data.renewedFromOrderId.trim().toUpperCase())
+      ? data.renewedFromOrderId.trim().toUpperCase()
+      : undefined;
+  const lastReminderMilestone =
+    typeof data.lastReminderMilestone === 'string' && data.lastReminderMilestone.trim().length > 0
+      ? data.lastReminderMilestone.trim().slice(0, 20)
+      : undefined;
+  const renewalReminderCount =
+    typeof data.renewalReminderCount === 'number' &&
+    Number.isFinite(data.renewalReminderCount) &&
+    data.renewalReminderCount >= 0
+      ? Math.floor(data.renewalReminderCount)
+      : undefined;
+
+  const referrerUid =
+    typeof data.referrerUid === 'string' && data.referrerUid.trim()
+      ? data.referrerUid.trim().slice(0, 128)
+      : undefined;
+  const referralDiscountAmount =
+    typeof data.referralDiscountAmount === 'number' &&
+    Number.isFinite(data.referralDiscountAmount) &&
+    data.referralDiscountAmount > 0
+      ? Math.round(data.referralDiscountAmount)
+      : undefined;
+  const campaignId =
+    typeof data.campaignId === 'string' && data.campaignId.trim()
+      ? data.campaignId.trim().slice(0, 128)
+      : undefined;
+  const campaignDiscountAmount =
+    typeof data.campaignDiscountAmount === 'number' &&
+    Number.isFinite(data.campaignDiscountAmount) &&
+    data.campaignDiscountAmount > 0
+      ? Math.round(data.campaignDiscountAmount)
+      : undefined;
+  const bundleProductSlugs = Array.isArray(data.bundleProductSlugs)
+    ? data.bundleProductSlugs
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim().slice(0, 100))
+        .slice(0, 12)
+    : undefined;
+  const bundleProductNames = Array.isArray(data.bundleProductNames)
+    ? data.bundleProductNames
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim().slice(0, 140))
+        .slice(0, 12)
+    : undefined;
+  const reviewReminderCount =
+    typeof data.reviewReminderCount === 'number' &&
+    Number.isFinite(data.reviewReminderCount) &&
+    data.reviewReminderCount >= 0
+      ? Math.floor(data.reviewReminderCount)
+      : undefined;
+
   return {
     orderId,
     productId: typeof data.productId === 'string' ? data.productId : '',
@@ -156,6 +230,23 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
     sender: typeof data.sender === 'string' ? data.sender : '',
     deliveryInfo: typeof data.deliveryInfo === 'string' ? data.deliveryInfo : '',
     ...(typeof data.manualOrder === 'boolean' ? { manualOrder: data.manualOrder } : {}),
+    ...(customerUid ? { customerUid } : {}),
+    ...(renewedFromOrderId ? { renewedFromOrderId } : {}),
+    ...(data.expiresAt !== undefined ? { expiresAt: toDate(data.expiresAt) } : {}),
+    ...(lastReminderMilestone ? { lastReminderMilestone } : {}),
+    ...(data.renewalReminderSentAt !== undefined
+      ? { renewalReminderSentAt: toDate(data.renewalReminderSentAt) }
+      : {}),
+    ...(renewalReminderCount !== undefined ? { renewalReminderCount } : {}),
+    ...(referrerUid ? { referrerUid } : {}),
+    ...(referralDiscountAmount !== undefined ? { referralDiscountAmount } : {}),
+    ...(campaignId ? { campaignId } : {}),
+    ...(campaignDiscountAmount !== undefined ? { campaignDiscountAmount } : {}),
+    ...(bundleProductSlugs && bundleProductSlugs.length > 0 ? { bundleProductSlugs } : {}),
+    ...(bundleProductNames && bundleProductNames.length > 0 ? { bundleProductNames } : {}),
+    ...(data.reviewSubmittedAt !== undefined ? { reviewSubmittedAt: toDate(data.reviewSubmittedAt) } : {}),
+    ...(data.reviewReminderSentAt !== undefined ? { reviewReminderSentAt: toDate(data.reviewReminderSentAt) } : {}),
+    ...(reviewReminderCount !== undefined ? { reviewReminderCount } : {}),
     createdAt: toDate(data.createdAt),
     paidAt: toDate(data.paidAt),
     deliveredAt: toDate(data.deliveredAt),

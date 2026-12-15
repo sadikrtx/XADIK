@@ -1,13 +1,17 @@
-import { ArrowUpDown, PackageSearch, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Layers, PackageSearch, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HowToBuyStrip } from '../components/HowToBuyStrip';
+import { PaymentProofWall } from '../components/PaymentProofWall';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
+import { useGrowth } from '../context/GrowthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
+import { getActiveBundles } from '../types/growthCampaigns';
+import { formatTaka } from '../utils/format';
 
 type CategoryFilter = 'all' | 'own' | 'subscription';
 type SortOption = 'popular' | 'price-asc' | 'price-desc' | 'newest';
@@ -33,15 +37,21 @@ function ProductCardSkeleton() {
 }
 
 export function StorePage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { products, loading } = useProducts();
   const { settings } = useSettings();
+  const { campaigns, now } = useGrowth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('popular');
 
   const siteName = settings.siteName?.trim() || 'XADIK';
+
+  const activeBundles = useMemo(
+    () => getActiveBundles(campaigns, products, now),
+    [campaigns, products, now]
+  );
 
   useSeo({
     title: `${t.store.pageTitle} — ${siteName}`,
@@ -138,6 +148,9 @@ export function StorePage() {
           className="mb-7"
         />
 
+        {/* Real Payment Proof Strip (automatically hidden when 0 paid orders or disabled) */}
+        <PaymentProofWall variant="store" />
+
         {/* Sticky Toolbar */}
         <div className="sticky top-[64px] z-30 -mx-4 border-y border-white/[0.06] bg-[#0B0F14]/92 px-4 py-3.5 backdrop-blur-md sm:-mx-5 sm:px-5 min-[900px]:top-[72px]">
           <div className="flex flex-col gap-3">
@@ -229,6 +242,80 @@ export function StorePage() {
             </div>
           </div>
         </div>
+
+        {/* Active Bundle Offers (strictly hidden when none active) */}
+        {activeBundles.length > 0 && (
+          <section className="mt-7" aria-label={lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offers'}>
+            <div className="mb-3 flex items-center gap-2">
+              <Layers className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+              <h2 className="font-display text-[17px] font-extrabold text-[#F4F1EA] sm:text-[19px]">
+                {lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offers'}
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {activeBundles.map((bundle) => {
+                const title =
+                  lang === 'bn'
+                    ? bundle.campaign.titleBn || bundle.campaign.titleEn
+                    : bundle.campaign.titleEn || bundle.campaign.titleBn;
+                return (
+                  <article
+                    key={bundle.campaign.id}
+                    className="flex flex-col justify-between rounded-[20px] border border-[#2DD4BF]/25 bg-[#12181F] p-5"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-display text-[16.5px] font-bold text-[#F4F1EA]">
+                          {title || bundle.products.map((p) => p.name).join(' + ')}
+                        </h3>
+                        {bundle.savingsPercent > 0 && (
+                          <span className="rounded-[10px] bg-[#E9A426] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0B0F14] tabular-nums">
+                            -{bundle.savingsPercent}% {lang === 'bn' ? 'সাশ্রয়' : 'OFF'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {bundle.products.map((p) => (
+                          <span
+                            key={p.slug}
+                            className="rounded-lg border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-medium text-[#F4F1EA]/90"
+                          >
+                            {p.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
+                      <div className="flex items-baseline gap-2 tabular-nums">
+                        <span className="font-display text-[20px] font-extrabold text-[#E9A426]">
+                          {formatTaka(bundle.bundlePrice)}
+                        </span>
+                        {bundle.originalTotal > bundle.bundlePrice && (
+                          <span className="text-[13.5px] text-[#9AA7B0] line-through">
+                            {formatTaka(bundle.originalTotal)}
+                          </span>
+                        )}
+                        {bundle.savings > 0 && (
+                          <span className="text-[12px] font-semibold text-[#2DD4BF]">
+                            ({lang === 'bn' ? `সাশ্রয় ${formatTaka(bundle.savings)}` : `Save ${formatTaka(bundle.savings)}`})
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        to={`/checkout/${bundle.products[0].slug}?bundle=${encodeURIComponent(bundle.campaign.id)}`}
+                        className="bg-gradient-accent inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] px-4 py-2 text-[13px] font-bold text-[#0B0F14]"
+                      >
+                        <span>{lang === 'bn' ? 'বান্ডেল নিন' : 'Get Bundle'}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Product Grid / Skeleton / Empty State */}
         <section className="mt-7 sm:mt-8" aria-live="polite">

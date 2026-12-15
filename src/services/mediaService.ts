@@ -60,7 +60,11 @@ export function subscribeToMedia(
   );
 }
 
-export async function addMediaByUrl(rawUrl: string, rawName?: string): Promise<string> {
+export async function addMediaByUrl(
+  rawUrl: string,
+  rawName?: string,
+  rawAltText?: string
+): Promise<string> {
   const safeUrl = sanitizeExternalUrl(rawUrl.trim());
   if (!safeUrl || safeUrl.length > 1000) {
     throw new MediaUploadError('INVALID_URL', 'সঠিক https:// ইমেজ URL দিন।');
@@ -77,10 +81,16 @@ export async function addMediaByUrl(rawUrl: string, rawName?: string): Promise<s
     }
   }
 
+  const derivedAlt = (rawAltText || '').trim().slice(0, 240);
+  if (!derivedAlt) {
+    throw new MediaUploadError('INVALID_URL', 'SEO ও অ্যাক্সেসিবিলিটির জন্য ছবির Alt টেক্সট লিখুন।');
+  }
+
   try {
     const docRef = await addDoc(collection(db, MEDIA_COLLECTION), {
       url: safeUrl,
       name: derivedName.slice(0, 120),
+      altText: derivedAlt,
       createdAt: serverTimestamp(),
     });
     return docRef.id;
@@ -96,13 +106,18 @@ export async function addMediaByUrl(rawUrl: string, rawName?: string): Promise<s
  */
 export async function uploadMediaFile(
   file: File,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  rawAltText?: string
 ): Promise<string> {
   if (!file.type || !file.type.startsWith('image/')) {
     throw new MediaUploadError('INVALID_TYPE', 'শুধু ইমেজ ফাইল (PNG, JPG, WebP) আপলোড করা যাবে।');
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new MediaUploadError('FILE_TOO_LARGE', 'ফাইলের সাইজ সর্বোচ্চ 5 MB হতে হবে।');
+  }
+  const cleanAlt = (rawAltText || '').trim().slice(0, 240);
+  if (!cleanAlt) {
+    throw new MediaUploadError('INVALID_URL', 'আপলোডের আগে ছবির Alt টেক্সট লিখুন।');
   }
   if (!storage) {
     throw new MediaUploadError(
@@ -190,7 +205,7 @@ export async function uploadMediaFile(
     }
   });
 
-  await addMediaByUrl(downloadUrl, file.name.slice(0, 120));
+  await addMediaByUrl(downloadUrl, file.name.slice(0, 120), cleanAlt);
   return downloadUrl;
 }
 

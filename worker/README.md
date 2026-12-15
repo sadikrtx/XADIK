@@ -17,3 +17,5 @@ Handles server-to-server PayVerify session creation (`POST /create-session`), pa
 4. **Save the Worker URL in Firestore**: In `settings/payverify`, set `deliveryWorkerUrl` to `https://<your-worker-url>` (no trailing slash).
 5. **Configure PayVerify Webhook**: Inside your PayVerify dashboard for the **XADIK** store, set the webhook URL to `https://<your-worker-url>/webhook` and enter the exact same `WEBHOOK_SECRET`.
 6. **Turn Online Checkout On**: In Firestore `settings/payverify` (or from the XADIK Admin panel), set `enabled` to `true`.
+7. **Enable Automated `/status` Health Checks (Cron Trigger)**: In Cloudflare Dashboard → your Worker → *Settings → Triggers → Cron Triggers*, add a schedule (e.g. `*/5 * * * *` every 5 minutes). The Worker automatically pings every HTTPS `healthUrl` configured under Admin → **স্ট্যাটাস** and saves real uptime + latency results to Firestore `serviceStatus`. Admins can also trigger a manual check via `POST /health-check` (authenticated with Firebase Admin ID token).
+

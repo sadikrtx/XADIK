@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Calendar, Check, Clock, Link2 } from 'lucide-r
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
+import { NewsletterSignupCard } from '../components/NewsletterSignupCard';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { FacebookIcon, sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildArticleJsonLd, StructuredData } from '../components/StructuredData';
@@ -391,6 +392,10 @@ export function BlogPostPage() {
             </div>
           </section>
         )}
+
+        <div className="mx-auto mt-12 max-w-[760px]">
+          <NewsletterSignupCard sourcePath={`/blog/${post.slug}`} />
+        </div>
       </div>
     </article>
   );

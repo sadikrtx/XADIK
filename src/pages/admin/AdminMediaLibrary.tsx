@@ -73,6 +73,7 @@ export function AdminMediaLibrary({
   const [addMode, setAddMode] = useState<'upload' | 'url'>('upload');
   const [urlInput, setUrlInput] = useState('');
   const [nameInput, setNameInput] = useState('');
+  const [altTextInput, setAltTextInput] = useState('');
   const [addingUrl, setAddingUrl] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
 
@@ -170,22 +171,30 @@ export function AdminMediaLibrary({
     });
   };
 
+  const validAlt = altTextInput.trim().length > 0;
+
   const handleAddUrl = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (addingUrl || !validUrl) return;
+    if (addingUrl || !validUrl || !validAlt) {
+      if (!validAlt) {
+        setUrlError('SEO ও অ্যাক্সেসিবিলিটির জন্য ছবির Alt টেক্সট লিখুন।');
+      }
+      return;
+    }
     setUrlError(null);
     setAddingUrl(true);
     try {
-      await addMediaByUrl(urlInput, nameInput);
+      await addMediaByUrl(urlInput, nameInput, altTextInput);
       setUrlInput('');
       setNameInput('');
+      setAltTextInput('');
       setAddModalOpen(false);
       onToast('ছবি লাইব্রেরিতে যোগ হয়েছে');
     } catch (error) {
       if (error instanceof MediaUploadError) {
         setUrlError(error.message);
       } else {
-        setUrlError('ছবি যোগ করা যায়নি — সঠিক https:// URL দিন।');
+        setUrlError('ছবি যোগ করা যায়নি — সঠিক https:// URL ও Alt টেক্সট দিন।');
       }
     } finally {
       setAddingUrl(false);
@@ -197,12 +206,18 @@ export function AdminMediaLibrary({
     if (!file) return;
     event.target.value = '';
 
+    if (!validAlt) {
+      setStorageNote('ছবি আপলোড করার আগে নিচে Alt টেক্সট লিখুন।');
+      return;
+    }
+
     setUploading(true);
     setUploadProgress(5);
     setStorageNote(null);
 
     try {
-      await uploadMediaFile(file, (pct) => setUploadProgress(pct));
+      await uploadMediaFile(file, (pct) => setUploadProgress(pct), altTextInput);
+      setAltTextInput('');
       setAddModalOpen(false);
       onToast('ছবি আপলোড ও সেভ হয়েছে');
     } catch (error) {
@@ -372,6 +387,14 @@ export function AdminMediaLibrary({
         </div>
       </div>
 
+      {/* WebP / AVIF & SEO Alt-text Optimization Tip */}
+      <div className="rounded-[16px] border border-[#2DD4BF]/25 bg-[#2DD4BF]/6 px-4 py-3 text-[12.5px] leading-relaxed text-[#9AA7B0]">
+        <span className="font-bold text-[#2DD4BF]">স্পিড ও SEO টিপস: </span>
+        প্রতিটি ছবি <strong className="text-[#F4F1EA]">WebP বা AVIF</strong> ফরম্যাটে{' '}
+        <strong className="text-[#F4F1EA]">150KB-এর নিচে</strong> কম্প্রেস করে ব্যবহার করুন এবং স্পষ্ট{' '}
+        <strong className="text-[#F4F1EA]">Alt টেক্সট</strong> দিন (হিরো ও প্রোডাক্ট কার্ড দ্রুত লোড হওয়ার জন্য)।
+      </div>
+
       {/* Bulk Delete Bar */}
       {selectMode && selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#2DD4BF]/35 bg-[#12181F] px-4 py-3">
@@ -535,8 +558,27 @@ export function AdminMediaLibrary({
           </button>
         </div>
 
+        <div className="mt-4">
+          <label htmlFor="media-add-alt" className={adminLabelClass}>
+            Alt টেক্সট (SEO / অ্যাক্সেসিবিলিটি) *
+          </label>
+          <input
+            id="media-add-alt"
+            type="text"
+            required
+            value={altTextInput}
+            onChange={(e) => {
+              setAltTextInput(e.target.value);
+              if (urlError) setUrlError(null);
+              if (storageNote) setStorageNote(null);
+            }}
+            placeholder="যেমন: PayVerify BD bKash ড্যাশবোর্ড স্ক্রিনশট"
+            className={adminInputClass}
+          />
+        </div>
+
         {addMode === 'upload' ? (
-          <div className="mt-5">
+          <div className="mt-4">
             <input
               ref={fileInputRef}
               type="file"
@@ -546,9 +588,9 @@ export function AdminMediaLibrary({
             />
             <button
               type="button"
-              disabled={uploading}
+              disabled={uploading || !validAlt}
               onClick={() => fileInputRef.current?.click()}
-              className="flex min-h-[136px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-white/[0.18] bg-[#0B0F14]/75 px-4 py-6 text-center transition-colors hover:border-[#2DD4BF]/60 disabled:cursor-not-allowed disabled:opacity-65"
+              className="flex min-h-[136px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-white/[0.18] bg-[#0B0F14]/75 px-4 py-6 text-center transition-colors hover:border-[#2DD4BF]/60 disabled:cursor-not-allowed disabled:opacity-55"
             >
               {uploading ? (
                 <>
@@ -563,10 +605,10 @@ export function AdminMediaLibrary({
                     <Upload className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="text-[14px] font-semibold text-[#F4F1EA]">
-                    ছবি নির্বাচন করুন
+                    {validAlt ? 'ছবি নির্বাচন করুন' : 'আগে উপরে Alt টেক্সট লিখুন'}
                   </span>
                   <span className="text-[12px] text-[#9AA7B0]">
-                    PNG, JPG, WebP — সর্বোচ্চ 5 MB
+                    WebP / AVIF &lt;150KB প্রস্তাবিত — সর্বোচ্চ 5 MB
                   </span>
                 </>
               )}
@@ -598,7 +640,7 @@ export function AdminMediaLibrary({
             )}
           </div>
         ) : (
-          <form onSubmit={handleAddUrl} className="mt-5 space-y-4">
+          <form onSubmit={handleAddUrl} className="mt-4 space-y-4">
             <div>
               <label htmlFor="media-url" className={adminLabelClass}>
                 ছবির URL *
@@ -652,7 +694,7 @@ export function AdminMediaLibrary({
               </button>
               <button
                 type="submit"
-                disabled={addingUrl || !validUrl}
+                disabled={addingUrl || !validUrl || !validAlt}
                 className="bg-gradient-accent inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[12px] px-5 py-2 text-[13.5px] font-bold text-[#0B0F14] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {addingUrl ? (

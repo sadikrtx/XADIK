@@ -1,8 +1,14 @@
-import { ArrowUpRight, Clock, PackageCheck, Star, Zap } from 'lucide-react';
+import { ArrowUpRight, Clock, Flame, PackageCheck, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useGrowth } from '../context/GrowthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useSettings } from '../context/SettingsContext';
+import {
+  formatFlashCountdown,
+  getActiveFlashSaleForProduct,
+  getRatingForProduct,
+} from '../types/growthCampaigns';
 import { getProductCategoryLabel, type Product } from '../types/product';
 import { buildWhatsAppLink, computeDiscountPercent, formatTaka } from '../utils/format';
 import { ProjectMedia } from './ProjectVisual';
@@ -17,6 +23,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
   const { payverify } = usePayVerifySettings();
+  const { campaigns, ratingsMap, now } = useGrowth();
 
   const tagline = lang === 'bn' ? product.taglineBn || product.taglineEn : product.taglineEn || product.taglineBn;
   const categoryLabel = getProductCategoryLabel(product.category, lang);
@@ -29,8 +36,21 @@ export function ProductCard({ product }: ProductCardProps) {
     : canClaimAuto
       ? t.store.deliveryBadges[product.deliveryType]
       : t.store.digitalAccessBadge;
-  const hasOldPrice = hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price;
-  const discountPercent = hasOldPrice ? computeDiscountPercent(product.price, product.oldPrice) : 0;
+
+  const flashMatch = hasPrice ? getActiveFlashSaleForProduct(product, campaigns, now) : null;
+  const effectivePrice = flashMatch ? flashMatch.effectivePrice : product.price;
+  const compareOldPrice = flashMatch
+    ? product.price
+    : hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price
+      ? product.oldPrice
+      : 0;
+  const hasOldPrice = hasPrice && compareOldPrice > effectivePrice;
+  const discountPercent = flashMatch
+    ? flashMatch.discountPercent
+    : hasOldPrice
+      ? computeDiscountPercent(effectivePrice, compareOldPrice)
+      : 0;
+  const realRating = getRatingForProduct(product, ratingsMap);
 
   const whatsappBase = sanitizeExternalUrl(settings.socials.whatsapp);
   const whatsappHref = whatsappBase
@@ -80,7 +100,16 @@ export function ProductCard({ product }: ProductCardProps) {
           <span className="truncate">{deliveryBadge}</span>
         </span>
 
-        {/* Bottom-right computed discount badge (ONLY when oldPrice > price > 0) */}
+        {/* Bottom-left live Flash Sale countdown badge */}
+        {flashMatch && (
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-[10px] border border-[#E9A426]/45 bg-[#0B0F14]/90 px-2 py-1 text-[10.5px] font-bold text-[#E9A426] backdrop-blur-md tabular-nums sm:bottom-3 sm:left-3 sm:px-2.5 sm:text-[11.5px]">
+            <Flame className="h-3 w-3 shrink-0 text-[#E9A426]" aria-hidden="true" />
+            <span>{lang === 'bn' ? 'ফ্ল্যাশ' : 'FLASH'}</span>
+            <span>{formatFlashCountdown(flashMatch.endsAt, now)}</span>
+          </span>
+        )}
+
+        {/* Bottom-right computed discount badge (ONLY when discounted) */}
         {discountPercent > 0 && (
           <span className="font-display absolute right-2.5 bottom-2.5 inline-flex items-center rounded-[10px] bg-[#E9A426] px-2 py-1 text-[10.5px] font-extrabold text-[#0B0F14] shadow-md sm:right-3 sm:bottom-3 sm:px-2.5 sm:text-[11.5px]">
             -{discountPercent}
@@ -118,14 +147,14 @@ export function ProductCard({ product }: ProductCardProps) {
           </p>
         )}
 
-        {/* Rating & Sales rows — STRICTLY rendered ONLY when count > 0 */}
-        {(product.ratingCount > 0 || product.salesCount > 0) && (
+        {/* Rating & Sales rows — STRICTLY rendered ONLY from real approved reviews / real sales */}
+        {((realRating && realRating.count > 0) || product.salesCount > 0) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#9AA7B0]">
-            {product.ratingCount > 0 && (
+            {realRating && realRating.count > 0 && (
               <span className="inline-flex items-center gap-1 font-medium text-[#F4F1EA]">
                 <Star className="h-3.5 w-3.5 fill-[#E9A426] text-[#E9A426]" aria-hidden="true" />
-                <span className="tabular-nums">{product.ratingAvg.toFixed(1)}</span>
-                <span className="text-[#9AA7B0]">({product.ratingCount})</span>
+                <span className="tabular-nums">{realRating.avg.toFixed(1)}</span>
+                <span className="text-[#9AA7B0]">({realRating.count})</span>
               </span>
             )}
             {product.salesCount > 0 && (
@@ -142,11 +171,11 @@ export function ProductCard({ product }: ProductCardProps) {
             {hasPrice ? (
               <>
                 <span className="font-display text-[18px] font-extrabold text-[#E9A426] tabular-nums sm:text-[21px]">
-                  {formatTaka(product.price)}
+                  {formatTaka(effectivePrice)}
                 </span>
                 {hasOldPrice && (
                   <span className="text-[12.5px] text-[#9AA7B0]/75 line-through tabular-nums sm:text-[14px]">
-                    {formatTaka(product.oldPrice)}
+                    {formatTaka(compareOldPrice)}
                   </span>
                 )}
               </>

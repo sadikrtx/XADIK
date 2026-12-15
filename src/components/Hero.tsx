@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import sadikHeroPhoto from '../assets/sadik-hero-final.png';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
@@ -8,22 +8,64 @@ import { useProducts } from '../context/ProductsContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
-import type { StatItem } from '../types/settings';
-import { sanitizeExternalUrl } from './SocialIcons';
+import { getOrAssignHeroVariant, trackPublicEvent } from '../services/brandSeoService';
+import { subscribeToPublicMetrics } from '../services/proofMetricsService';
+import { isAbVariantBReady } from '../types/brandSeoAnalytics';
+import {
+  normalizeMetricsVisibilityConfig,
+  type PublicMetrics,
+} from '../types/proofAndUpdates';
+import { toBengaliDigits } from '../utils/format';
 
-interface StatCounterProps {
-  stat: StatItem;
-  lang: 'bn' | 'en';
+interface LiveCounterItem {
+  id: string;
+  value: number;
+  labelBn: string;
+  labelEn: string;
 }
 
-function StatCounter({ stat, lang }: StatCounterProps) {
-  const label = lang === 'bn' ? stat.labelBn : stat.labelEn;
+interface LiveMetricCounterProps {
+  item: LiveCounterItem;
+  lang: 'bn' | 'en';
+  reducedMotion: boolean;
+}
+
+function LiveMetricCounter({ item, lang, reducedMotion }: LiveMetricCounterProps) {
+  const [displayValue, setDisplayValue] = useState<number>(reducedMotion ? item.value : 0);
+
+  useEffect(() => {
+    if (reducedMotion || item.value <= 0) {
+      setDisplayValue(item.value);
+      return;
+    }
+
+    let frameId = 0;
+    const durationMs = 700;
+    const startTime = performance.now();
+    const target = item.value;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      // Cubic ease-out
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(Math.round(target * eased));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [item.value, reducedMotion]);
+
+  const label = lang === 'bn' ? item.labelBn : item.labelEn;
+  const formatted = lang === 'bn' ? toBengaliDigits(displayValue) : String(displayValue);
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-metric-id={item.id}>
       <div className="font-display text-[30px] font-extrabold leading-tight text-[#F4F1EA] tabular-nums">
-        <span>{stat.value}</span>
-        {stat.suffix && <span className="text-[#2DD4BF]">{stat.suffix}</span>}
+        <span>{formatted}</span>
       </div>
       <p className="mt-1 text-[13px] leading-snug text-[#9AA7B0]">{label}</p>
     </div>
@@ -37,53 +79,159 @@ export function Hero() {
   const { products } = useProducts();
   const { payverify } = usePayVerifySettings();
   const { scrollTo } = useSmoothScroll();
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   const customPhoto = settings.heroPhotoUrl?.trim() || '';
   const [imgSrc, setImgSrc] = useState<string>(customPhoto || sadikHeroPhoto);
+  const [heroVariant] = useState(() => getOrAssignHeroVariant());
+  const [publicMetrics, setPublicMetrics] = useState<PublicMetrics>({
+    totalOrders: 0,
+    deliveredOrders: 0,
+    updatedAt: null,
+  });
 
   useEffect(() => {
     setImgSrc(customPhoto || sadikHeroPhoto);
   }, [customPhoto]);
 
+  useEffect(() => {
+    const unsub = subscribeToPublicMetrics(setPublicMetrics);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    void trackPublicEvent({
+      eventType: 'view',
+      pagePath: '/',
+      targetId: 'hero',
+      targetLabel: `Hero ${heroVariant}`,
+      dedupeSessionKey: 'hero-home',
+    });
+  }, [heroVariant]);
+
+  const abConfig = settings.abHeroConfig;
+  const useVariantB = heroVariant === 'B' && isAbVariantBReady(abConfig);
+
+  const heroTitleA =
+    useVariantB && (lang === 'bn' ? abConfig?.headlineABn : abConfig?.headlineAEn)
+      ? lang === 'bn'
+        ? abConfig!.headlineABn
+        : abConfig!.headlineAEn
+      : settings.heroTitleA[lang];
+
+  const heroTitleAccent =
+    useVariantB && (lang === 'bn' ? abConfig?.headlineAccentBn : abConfig?.headlineAccentEn)
+      ? lang === 'bn'
+        ? abConfig!.headlineAccentBn
+        : abConfig!.headlineAccentEn
+      : settings.heroTitleAccent[lang];
+
+  const heroSubtitle =
+    useVariantB && (lang === 'bn' ? abConfig?.subtitleBn : abConfig?.subtitleEn)
+      ? lang === 'bn'
+        ? abConfig!.subtitleBn
+        : abConfig!.subtitleEn
+      : settings.heroSubtitle[lang];
+
+  const primaryCtaLabel =
+    useVariantB && (lang === 'bn' ? abConfig?.primaryCtaBn : abConfig?.primaryCtaEn)
+      ? lang === 'bn'
+        ? abConfig!.primaryCtaBn
+        : abConfig!.primaryCtaEn
+      : t.hero.primaryCta;
+
   const handleAnchorClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
+    if (href === '#store') {
+      void trackPublicEvent({
+        eventType: 'cta_click',
+        pagePath: '/',
+        targetId: 'hero-primary-cta',
+        targetLabel: primaryCtaLabel,
+      });
+    }
     scrollTo(href);
   };
 
-  const liveProjectsCount = projects.filter(
-    (p) => p.active && p.status === 'live' && Boolean(sanitizeExternalUrl(p.liveUrl))
-  ).length;
-  const ownProductsCount = products.filter((p) => p.active && p.category === 'own').length;
-  const totalProductsCount = products.filter((p) => p.active).length;
+  const activeProjectsCount = useMemo(
+    () => projects.filter((p) => p.active).length,
+    [projects]
+  );
+  const activeProductsCount = useMemo(
+    () => products.filter((p) => p.active).length,
+    [products]
+  );
 
   const hasAutoDeliveredPaidProduct =
     payverify.enabled &&
-    products.some((p) => p.active && Number.isFinite(p.price) && p.price > 0 && p.deliveryType !== 'manual');
+    products.some(
+      (p) => p.active && Number.isFinite(p.price) && p.price > 0 && p.deliveryType !== 'manual'
+    );
 
-  const computedStats: StatItem[] = settings.stats.map((stat, idx) => {
-    if (idx === 0) {
-      return { ...stat, value: liveProjectsCount, suffix: '' };
-    }
-    if (idx === 1) {
-      return { ...stat, value: ownProductsCount, suffix: '' };
-    }
-    if (idx === 2) {
-      return { ...stat, value: totalProductsCount, suffix: '' };
-    }
-    return stat;
-  });
+  const metricsConfig = useMemo(
+    () => normalizeMetricsVisibilityConfig(settings.metricsConfig),
+    [settings.metricsConfig]
+  );
 
-  const digitalProductsStat =
-    computedStats.find((s) => /digital/i.test(s.labelEn) || s.labelBn.includes('ডিজিটাল')) ??
-    computedStats[2] ??
-    computedStats[0];
+  const visibleCounters = useMemo<LiveCounterItem[]>(() => {
+    const items: LiveCounterItem[] = [];
 
-  const digitalProductsChipLabel = digitalProductsStat
-    ? `${digitalProductsStat.value}${digitalProductsStat.suffix} ${
-        lang === 'bn' ? digitalProductsStat.labelBn : digitalProductsStat.labelEn
-      }`
-    : t.hero.chipAiProducts;
+    if (
+      metricsConfig.showTotalOrders &&
+      (!metricsConfig.hideZeroSales || publicMetrics.totalOrders > 0)
+    ) {
+      items.push({
+        id: 'total-orders',
+        value: publicMetrics.totalOrders,
+        labelBn: 'মোট অর্ডার',
+        labelEn: 'Total Orders',
+      });
+    }
+
+    if (
+      metricsConfig.showDeliveredOrders &&
+      (!metricsConfig.hideZeroSales || publicMetrics.deliveredOrders > 0)
+    ) {
+      items.push({
+        id: 'delivered-orders',
+        value: publicMetrics.deliveredOrders,
+        labelBn: 'ডেলিভারি সম্পন্ন',
+        labelEn: 'Delivered',
+      });
+    }
+
+    if (metricsConfig.showProducts) {
+      items.push({
+        id: 'products',
+        value: activeProductsCount,
+        labelBn: 'প্রোডাক্ট',
+        labelEn: 'Products',
+      });
+    }
+
+    if (metricsConfig.showProjects) {
+      items.push({
+        id: 'projects',
+        value: activeProjectsCount,
+        labelBn: 'প্রজেক্ট',
+        labelEn: 'Projects',
+      });
+    }
+
+    return items;
+  }, [metricsConfig, publicMetrics, activeProductsCount, activeProjectsCount]);
+
+  const digitalProductsChipLabel =
+    lang === 'bn'
+      ? `${toBengaliDigits(activeProductsCount)} ডিজিটাল প্রোডাক্ট`
+      : `${activeProductsCount} Digital Products`;
+
+  const statsGridColsClass =
+    visibleCounters.length <= 2
+      ? 'grid-cols-2'
+      : visibleCounters.length === 3
+        ? 'grid-cols-2 min-[480px]:grid-cols-3'
+        : 'grid-cols-2 min-[480px]:grid-cols-4';
 
   return (
     <section
@@ -123,15 +271,13 @@ export function Hero() {
 
             {/* 2. Headline */}
             <h1 className="font-display mt-5 text-[clamp(2.05rem,6.5vw,4.3rem)] font-extrabold leading-[1.1] tracking-[-0.02em] text-[#F4F1EA] [text-wrap:balance] sm:mt-6 sm:leading-[1.08]">
-              <span className="inline-block">{settings.heroTitleA[lang]}</span>{' '}
-              <span className="text-gradient-accent inline-block">
-                {settings.heroTitleAccent[lang]}
-              </span>
+              <span className="inline-block">{heroTitleA}</span>{' '}
+              <span className="text-gradient-accent inline-block">{heroTitleAccent}</span>
             </h1>
 
             {/* 3. Subtitle */}
             <p className="mt-5 max-w-[540px] text-[15.5px] leading-[1.65] text-[#9AA7B0] sm:mt-6 sm:text-[17px]">
-              {settings.heroSubtitle[lang]}
+              {heroSubtitle}
             </p>
 
             {/* 4. CTA Buttons */}
@@ -141,7 +287,7 @@ export function Hero() {
                 onClick={(e) => handleAnchorClick(e, '#store')}
                 className="bg-gradient-accent inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-full px-7 py-[14px] text-[15.5px] font-semibold text-[#0B0F14] shadow-[0_8px_32px_rgba(45,212,191,0.35)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:text-[16px]"
               >
-                {t.hero.primaryCta}
+                {primaryCtaLabel}
               </a>
               <a
                 href="#portfolio"
@@ -153,18 +299,15 @@ export function Hero() {
             </div>
           </div>
 
-          {/* Block 2: Arch Photo Frame & Floating Chips (Desktop right column spanning both rows, Mobile directly after CTAs) */}
+          {/* Block 2: Arch Photo Frame & Floating Chips */}
           <div className="flex justify-center min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1 min-[900px]:justify-end">
             <div className="relative w-[min(420px,88vw)]">
-              {/* True-transparent portrait directly over the live Hero grid & teal glow (zero border, zero dark shadow) */}
               <div className="relative mx-auto aspect-[3/4] w-full max-w-[430px]">
-                {/* Soft luminous teal rim-aura directly behind shoulders so dark hair/shirt separates cleanly from #0B0F14 */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-[10%] top-[8%] bottom-[24%] rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.16)_0%,rgba(34,211,238,0.06)_48%,transparent_74%)] blur-2xl"
                 />
 
-                {/* Bottom-only soft dissolve so crossed arms/torso melt naturally into #0B0F14 */}
                 <div
                   className="relative h-full w-full"
                   style={{
@@ -177,6 +320,8 @@ export function Hero() {
                   <img
                     src={imgSrc}
                     alt={t.hero.photoAlt}
+                    fetchPriority="high"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={() => {
                       if (imgSrc !== sadikHeroPhoto) {
@@ -206,7 +351,7 @@ export function Hero() {
                 </span>
               </motion.div>
 
-              {/* Floating Chip 2: Bottom-Right (auto delivery ONLY when payverify enabled & priced auto product exists) */}
+              {/* Floating Chip 2: Bottom-Right */}
               <motion.div
                 animate={prefersReducedMotion ? undefined : { y: [0, -8, 0] }}
                 transition={
@@ -226,16 +371,25 @@ export function Hero() {
             </div>
           </div>
 
-          {/* Block 3: Stats Row (Desktop below CTAs in left col, Mobile after Photo) */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/[0.06] pt-8 min-[480px]:grid-cols-4 min-[900px]:col-start-1 min-[900px]:row-start-2">
-            {computedStats.map((stat, index) => (
-              <StatCounter key={`${stat.labelEn}-${index}`} stat={stat} lang={lang} />
-            ))}
-          </div>
+          {/* Block 3: Live Real-Data Metrics Counters (zero sales hidden by default, owner-toggleable) */}
+          {visibleCounters.length > 0 && (
+            <div
+              className={`grid gap-x-6 gap-y-6 border-t border-white/[0.06] pt-8 min-[900px]:col-start-1 min-[900px]:row-start-2 ${statsGridColsClass}`}
+            >
+              {visibleCounters.map((item) => (
+                <LiveMetricCounter
+                  key={item.id}
+                  item={item}
+                  lang={lang}
+                  reducedMotion={prefersReducedMotion}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Centered Scroll Indicator (Desktop only, in-flow below grid with zero overlap) */}
+      {/* Centered Scroll Indicator */}
       <div className="relative z-10 mt-8 hidden justify-center min-[900px]:flex">
         <a
           href="#services"

@@ -6,6 +6,7 @@ import {
   Circle,
   Clock,
   CreditCard,
+  Download,
   FilePlus2,
   KeyRound,
   Mail,
@@ -16,11 +17,13 @@ import {
   ShoppingBag,
   Star,
   Ticket,
+  Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { AdminMessage } from '../../services/adminService';
 import type { AlertSettings, Coupon } from '../../types/adminGrowth';
 import type { BlogPost } from '../../types/blog';
+import { hasOwnerConfiguredReferralRates } from '../../types/growthCampaigns';
 import type { Order } from '../../types/order';
 import type { Product } from '../../types/product';
 import type { PortfolioProject } from '../../types/project';
@@ -43,6 +46,7 @@ import {
 export interface AdminNavOptions {
   section?: string;
   openCreate?: boolean;
+  openAffiliates?: boolean;
 }
 
 interface AdminDashboardProps {
@@ -60,6 +64,12 @@ interface AdminDashboardProps {
   lowStockProducts: Array<{ product: Product; unusedCount: number }>;
   followUpCount: number;
   pendingQuestionsCount: number;
+  configuredHealthUrlsCount?: number;
+  updatesCount?: number;
+  pendingPayoutsCount?: number;
+  campaignsCount?: number;
+  landingPagesCount?: number;
+  abTestEnabled?: boolean;
   onNavigate: (tab: AdminTabId, options?: AdminNavOptions) => void;
   onOpenOrder: (orderId: string) => void;
   onOpenFollowUpOrders: () => void;
@@ -93,6 +103,12 @@ export function AdminDashboard({
   lowStockProducts,
   followUpCount,
   pendingQuestionsCount,
+  configuredHealthUrlsCount = 0,
+  updatesCount = 0,
+  pendingPayoutsCount = 0,
+  campaignsCount = 0,
+  landingPagesCount = 0,
+  abTestEnabled = false,
   onNavigate,
   onOpenOrder,
   onOpenFollowUpOrders,
@@ -243,10 +259,134 @@ export function AdminDashboard({
             : 'সেট করা নেই',
         onClick: () => onNavigate('alerts'),
       },
+      {
+        id: 'demo-urls',
+        label: 'ডেমো URL বসানো',
+        done: products.some((p) => Boolean(p.demoUrl?.trim())),
+        hint: (() => {
+          const ownCount = products.filter((p) => p.category === 'own').length;
+          const demoCount = products.filter((p) => Boolean(p.demoUrl?.trim())).length;
+          if (demoCount > 0) {
+            return ownCount > 0 ? `${demoCount}/${ownCount} যুক্ত` : `${demoCount}টি যুক্ত`;
+          }
+          return 'বাকি';
+        })(),
+        onClick: () => onNavigate('products'),
+      },
+      {
+        id: 'voice-demo-url',
+        label: 'ভয়েস ডেমো URL',
+        done: Boolean(settings.voiceDemoUrl?.trim()),
+        hint: settings.voiceDemoUrl?.trim() ? 'যুক্ত' : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'proof-tools' }),
+      },
+      {
+        id: 'ai-chat-endpoint',
+        label: 'AI চ্যাট এন্ডপয়েন্ট',
+        done: Boolean(settings.aiChatEndpoint?.trim()),
+        hint: settings.aiChatEndpoint?.trim() ? 'যুক্ত' : 'FAQ মোড',
+        onClick: () => onNavigate('site-settings', { section: 'ai-chat' }),
+      },
+      {
+        id: 'quote-pricing',
+        label: 'কোট বিল্ডার মূল্য সেট',
+        done: Boolean(
+          settings.quoteSettings &&
+            (Object.values(settings.quoteSettings.basePrices ?? {}).some((v) => v > 0) ||
+              (settings.quoteSettings.features ?? []).some((f) => f.price > 0))
+        ),
+        hint:
+          settings.quoteSettings &&
+          (Object.values(settings.quoteSettings.basePrices ?? {}).some((v) => v > 0) ||
+            (settings.quoteSettings.features ?? []).some((f) => f.price > 0))
+            ? 'সেট আছে'
+            : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'quote-settings' }),
+      },
+      {
+        id: 'status-health-urls',
+        label: 'সিস্টেম স্ট্যাটাস হেলথ URL যুক্ত',
+        done: configuredHealthUrlsCount > 0,
+        hint: configuredHealthUrlsCount > 0 ? `${configuredHealthUrlsCount}/7 সেট` : 'বাকি',
+        onClick: () => onNavigate('status'),
+      },
+      {
+        id: 'changelog-roadmap',
+        label: 'প্রথম আপডেট বা রোডম্যাপ যুক্ত',
+        done: updatesCount > 0,
+        hint: updatesCount > 0 ? `${updatesCount}টি আইটেম` : 'বাকি',
+        onClick: () => onNavigate('updates'),
+      },
+      {
+        id: 'onboarding-steps',
+        label: 'প্রোডাক্ট অনবোর্ডিং ধাপ যুক্ত',
+        done: products.some((p) => (p.onboardingSteps?.length ?? 0) > 0),
+        hint: (() => {
+          const count = products.filter((p) => (p.onboardingSteps?.length ?? 0) > 0).length;
+          return count > 0 ? `${count}টি প্রোডাক্ট` : 'বাকি';
+        })(),
+        onClick: () => onNavigate('products'),
+      },
+      {
+        id: 'renewal-channels',
+        label: 'রিনিউয়াল রিমাইন্ডার চ্যানেল সেটিংস',
+        done: Boolean(settings.renewalSettings),
+        hint: settings.renewalSettings ? 'সেট আছে' : 'কিউ অনলি',
+        onClick: () => onNavigate('site-settings', { section: 'renewal-channels' }),
+      },
+      {
+        id: 'referral-settings',
+        label: 'রেফারেল ও প্রথম অর্ডার কুপন সেট',
+        done:
+          hasOwnerConfiguredReferralRates(settings.referralSettings).anyConfigured ||
+          Boolean(
+            settings.firstOrderCouponSettings?.enabled &&
+              (settings.firstOrderCouponSettings?.value ?? 0) > 0
+          ),
+        hint: hasOwnerConfiguredReferralRates(settings.referralSettings).anyConfigured
+          ? 'হার সেট'
+          : 'ট্র্যাকিং অনলি',
+        onClick: () => onNavigate('site-settings', { section: 'referral-settings' }),
+      },
+      {
+        id: 'first-campaign',
+        label: 'প্রথম ফ্ল্যাশ সেল বা বান্ডেল',
+        done: campaignsCount > 0,
+        hint: campaignsCount > 0 ? `${campaignsCount}টি` : 'বাকি',
+        onClick: () => onNavigate('campaigns', { openCreate: true }),
+      },
+      {
+        id: 'story-timeline',
+        label: 'আমার গল্প টাইমলাইন যুক্ত',
+        done: (settings.storyTimeline?.length ?? 0) > 0,
+        hint: (settings.storyTimeline?.length ?? 0) > 0 ? `${settings.storyTimeline?.length}টি অধ্যায়` : 'বাকি',
+        onClick: () => onNavigate('story'),
+      },
+      {
+        id: 'landing-pages',
+        label: 'SEO ল্যান্ডিং পেজ তৈরি',
+        done: landingPagesCount > 0,
+        hint: landingPagesCount > 0 ? `${landingPagesCount}টি পেজ` : 'বাকি',
+        onClick: () => onNavigate('landing-pages'),
+      },
+      {
+        id: 'ab-hero',
+        label: 'Hero A/B ভ্যারিয়েন্ট B সেট',
+        done: abTestEnabled,
+        hint: abTestEnabled ? 'চালু' : 'বাকি',
+        onClick: () => onNavigate('analytics'),
+      },
+      {
+        id: 'json-backup',
+        label: 'সাইট সেটিংস JSON ব্যাকআপ',
+        done: Boolean(settings.lastBackupAt),
+        hint: settings.lastBackupAt ? 'নেওয়া আছে' : 'বাকি',
+        onClick: () => onNavigate('site-settings', { section: 'backup' }),
+      },
     ];
   }, [
     settings,
-    products.length,
+    products,
     unpricedProductsCount,
     payverify.enabled,
     payverify.deliveryWorkerUrl,
@@ -254,6 +394,11 @@ export function AdminDashboard({
     orders,
     posts,
     alertSettings,
+    configuredHealthUrlsCount,
+    updatesCount,
+    campaignsCount,
+    landingPagesCount,
+    abTestEnabled,
     onNavigate,
   ]);
 
@@ -300,12 +445,19 @@ export function AdminDashboard({
     return { buckets, maxAmount, totalAmount };
   }, [orders, chartDays]);
 
+  const backupReminderDays = settings.backupReminderDays ?? 14;
+  const backupOverdue =
+    Boolean(settings.lastBackupAt) &&
+    Date.now() - (settings.lastBackupAt ?? 0) > backupReminderDays * 86_400_000;
+
   const hasWarnings =
     unpricedProductsCount > 0 ||
     !payverify.enabled ||
     agingOrders.length > 0 ||
     lowStockProducts.length > 0 ||
-    followUpCount > 0;
+    followUpCount > 0 ||
+    pendingPayoutsCount > 0 ||
+    backupOverdue;
 
   const todayFormatted = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
@@ -533,6 +685,48 @@ export function AdminDashboard({
                     </p>
                     <p className="mt-0.5 text-[12px] text-[#E9A426]">
                       ১+ ঘণ্টা আগে শুরু হয়েছে — WhatsApp-এ ফলো-আপ করুন
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+              </button>
+            )}
+
+            {pendingPayoutsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('customers', { openAffiliates: true })}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E9A426]/30 bg-[#0B0F14]/75 px-3.5 py-3 text-left transition-colors hover:border-[#E9A426]/65"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#F4F1EA] tabular-nums">
+                      অ্যাফিলিয়েট পেআউট রিকোয়েস্ট: {pendingPayoutsCount}টি বাকি
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#E9A426]">
+                      গ্রাহকদের পেআউট যাচাই ও অনুমোদন করতে অ্যাফিলিয়েট ট্যাব দেখুন
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+              </button>
+            )}
+
+            {backupOverdue && (
+              <button
+                type="button"
+                onClick={() => onNavigate('site-settings', { section: 'backup' })}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E9A426]/30 bg-[#0B0F14]/75 px-3.5 py-3 text-left transition-colors hover:border-[#E9A426]/65"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Download className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#F4F1EA]">
+                      JSON ব্যাকআপ রিমাইন্ডার ({backupReminderDays}+ দিন)
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#E9A426]">
+                      সেটিংসের নিরাপদ কপি রাখতে একটি নতুন JSON ব্যাকআপ ডাউনলোড করুন
                     </p>
                   </div>
                 </div>

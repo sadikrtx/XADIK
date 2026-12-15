@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Mail, MapPin } from 'lucide-react';
+import { ArrowRight, Check, Mail, MapPin } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
@@ -257,7 +257,51 @@ export function About() {
               </motion.div>
             )}
 
-            {/* Secondary Outline CTA */}
+            {/* Optional compact "আমার গল্প" timeline preview (hidden cleanly when empty) */}
+            {(settings.storyTimeline?.length ?? 0) > 0 && (
+              <motion.div
+                variants={{
+                  hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: { duration: 0.65, ease: EASE_CURVE },
+                  },
+                }}
+                className="mt-6 rounded-[18px] border border-white/[0.06] bg-[#12181F]/80 p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#2DD4BF]">
+                    {lang === 'bn' ? 'আমার গল্পের ধাপ' : 'JOURNEY MILESTONES'}
+                  </p>
+                  <Link
+                    to="/about"
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#2DD4BF] hover:underline"
+                  >
+                    <span>{lang === 'bn' ? 'সম্পূর্ণ গল্প' : 'Full Story'}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+                <ol className="mt-3 space-y-2 border-l border-[#2DD4BF]/30 pl-3.5">
+                  {settings.storyTimeline!.slice(0, 3).map((item) => (
+                    <li key={item.id} className="relative text-[13.5px]">
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1.5 -left-[19px] h-2 w-2 rounded-full bg-[#2DD4BF]"
+                      />
+                      <span className="font-mono text-[12px] font-bold text-[#E9A426]">
+                        {item.year}
+                      </span>{' '}
+                      <span className="font-medium text-[#F4F1EA]">
+                        {lang === 'bn' ? item.titleBn || item.titleEn : item.titleEn || item.titleBn}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </motion.div>
+            )}
+
+            {/* Secondary Outline CTA + /about Story & Media Kit Link */}
             <motion.div
               variants={{
                 hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },
@@ -267,7 +311,7 @@ export function About() {
                   transition: { duration: 0.65, ease: EASE_CURVE },
                 },
               }}
-              className="mt-8"
+              className="mt-8 flex flex-wrap items-center gap-3"
             >
               <a
                 href="#contact"
@@ -276,6 +320,13 @@ export function About() {
               >
                 {t.about.cta}
               </a>
+              <Link
+                to="/about"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-5 py-3 text-[15px] font-semibold text-[#2DD4BF] transition-colors duration-200 hover:border-[#2DD4BF]/45 hover:bg-[#2DD4BF]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <span>{lang === 'bn' ? 'আমার গল্প ও মিডিয়া কিট' : 'Story & Media Kit'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </motion.div>
           </motion.div>
         </div>

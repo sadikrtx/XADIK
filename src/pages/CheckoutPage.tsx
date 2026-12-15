@@ -1,24 +1,54 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Copy, Download, KeyRound, Loader2, PackageCheck, Tag, UserCheck, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Check,
+  Copy,
+  Download,
+  Flame,
+  KeyRound,
+  Layers,
+  Loader2,
+  PackageCheck,
+  RefreshCw,
+  Sparkles,
+  Tag,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmbeddedPaymentPanel } from '../components/EmbeddedPaymentPanel';
 import { setPaymentPanelActive } from '../components/GoogleAnalyticsLoader';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
+import { useGrowth } from '../context/GrowthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
+import { auth } from '../firebase';
 import { useSeo } from '../hooks/useSeo';
+import { trackPublicEvent } from '../services/brandSeoService';
 import { getCouponByCode } from '../services/couponsService';
 import { deliverConfirmedOrder } from '../services/deliveryService';
+import {
+  checkFirstOrderClaimed,
+  getStoredReferralCode,
+  markAbandonedCheckoutConverted,
+  prepareFirstOrderWelcomeCoupon,
+  resolveAffiliateProfile,
+  saveOptInAbandonedCheckout,
+} from '../services/growthService';
 import {
   attachSessionToOrder,
   CheckoutOrderError,
   createPendingOrder,
 } from '../services/ordersService';
 import { createWorkerSession } from '../services/payverifyApi';
+import {
+  subscribeCustomerAuth,
+  subscribeCustomerProfile,
+} from '../services/portalService';
 import { getProductBySlugFresh, getSeedProductBySlug } from '../services/productsService';
 import {
   normalizeCouponCode,
@@ -26,6 +56,15 @@ import {
   type Coupon,
   type CouponInvalidReason,
 } from '../types/adminGrowth';
+import {
+  computeReferralBuyerDiscount,
+  formatFlashCountdown,
+  getActiveBundles,
+  getActiveFlashSaleForProduct,
+  isSelfReferralMatch,
+  normalizeAffiliateCodeInput,
+  type AffiliateProfile,
+} from '../types/growthCampaigns';
 import {
   PAYMENT_METHODS,
   type PaymentMethod,
@@ -38,6 +77,7 @@ import {
   formatTaka,
   isValidEmail,
   isValidOrderPhone,
+  normalizeOrderPhone,
 } from '../utils/format';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -100,11 +140,16 @@ async function copyTextSafe(value: string): Promise<boolean> {
 
 export function CheckoutPage() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const rawRenewFrom = (searchParams.get('renewFrom') || '').trim().toUpperCase();
+  const renewFromOrderId = /^XD-[0-9]{6}$/.test(rawRenewFrom) ? rawRenewFrom : '';
+  const bundleId = (searchParams.get('bundle') || '').trim();
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
   const { products } = useProducts();
   const { payverify } = usePayVerifySettings();
+  const { campaigns, now } = useGrowth();
   const prefersReducedMotion = useReducedMotion();
 
   const initialMatch =
@@ -113,6 +158,14 @@ export function CheckoutPage() {
   const [product, setProduct] = useState<Product | null>(initialMatch);
   const [loading, setLoading] = useState(!initialMatch);
   const siteName = settings.siteName?.trim() || 'XADIK';
+
+  const activeBundle = useMemo(
+    () =>
+      bundleId
+        ? getActiveBundles(campaigns, products, now).find((b) => b.campaign.id === bundleId) ?? null
+        : null,
+    [bundleId, campaigns, products, now]
+  );
 
   useSeo({
     title: product ? `${product.name} — ${siteName}` : `Checkout — ${siteName}`,
@@ -148,6 +201,19 @@ export function CheckoutPage() {
     reason: CouponInvalidReason;
     minAmount?: number;
   } | null>(null);
+
+  // Referral code state (auto-captured silently from localStorage or explicit input)
+  const [referralInput, setReferralInput] = useState('');
+  const [applyingReferral, setApplyingReferral] = useState(false);
+  const [appliedAffiliate, setAppliedAffiliate] = useState<AffiliateProfile | null>(null);
+  const [explicitReferral, setExplicitReferral] = useState(false);
+  const [referralError, setReferralError] = useState<string | null>(null);
+
+  // First-order welcome coupon & opt-in abandoned checkout tracking
+  const [firstOrderEligible, setFirstOrderEligible] = useState(false);
+  const [applyingFirstOrder, setApplyingFirstOrder] = useState(false);
+  const [abandonedConsent, setAbandonedConsent] = useState(false);
+  const abandonedCheckoutIdRef = useRef<string>('');
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -185,6 +251,7 @@ export function CheckoutPage() {
     setCouponInput('');
     setAppliedCoupon(null);
     setCouponError(null);
+    abandonedCheckoutIdRef.current = '';
 
     void getProductBySlugFresh(slug).then((found) => {
       if (!active) return;
@@ -196,10 +263,56 @@ export function CheckoutPage() {
       setLoading(false);
     });
 
+    const storedRef = getStoredReferralCode();
+    if (storedRef) {
+      void resolveAffiliateProfile(storedRef).then((prof) => {
+        if (!active || !prof) return;
+        const currentUid = auth.currentUser?.uid || '';
+        const selfRef = isSelfReferralMatch({
+          referralCode: prof.code,
+          referrerUid: prof.ownerUid,
+          referrerEmail: prof.ownerEmail,
+          referrerPhone: prof.ownerPhone,
+          buyerUid: currentUid,
+        });
+        if (!selfRef) {
+          setAppliedAffiliate(prof);
+          setExplicitReferral(false);
+        }
+      });
+    }
+
     return () => {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    let unsubProfile: (() => void) | null = null;
+    const unsubAuth = subscribeCustomerAuth((user) => {
+      if (unsubProfile) {
+        unsubProfile();
+        unsubProfile = null;
+      }
+      if (!user) return;
+      if (user.displayName) {
+        setBuyerName((prev) => prev || user.displayName || '');
+      }
+      if (user.email) {
+        setBuyerEmail((prev) => prev || user.email || '');
+      }
+      unsubProfile = subscribeCustomerProfile(user.uid, (prof) => {
+        if (!prof) return;
+        if (prof.displayName) setBuyerName((prev) => prev || prof.displayName);
+        if (prof.phone) setBuyerPhone((prev) => prev || prof.phone);
+        if (prof.email) setBuyerEmail((prev) => prev || prof.email);
+      });
+    });
+    return () => {
+      unsubAuth();
+      if (unsubProfile) unsubProfile();
+    };
+  }, []);
 
   useEffect(() => {
     setPaymentPanelActive(step === 'panel');
@@ -208,17 +321,151 @@ export function CheckoutPage() {
     };
   }, [step]);
 
+  const flashMatch = useMemo(
+    () =>
+      !activeBundle && product && product.price > 0
+        ? getActiveFlashSaleForProduct(product, campaigns, now)
+        : null,
+    [activeBundle, product, campaigns, now]
+  );
+
+  const baseAfterCampaign = activeBundle
+    ? activeBundle.bundlePrice
+    : flashMatch
+      ? flashMatch.effectivePrice
+      : product?.price ?? 0;
+
+  const referralDiscountAmount = appliedAffiliate
+    ? computeReferralBuyerDiscount(baseAfterCampaign, settings.referralSettings)
+    : 0;
+  const baseAfterReferral = Math.max(1, baseAfterCampaign - referralDiscountAmount);
+
+  // Guard self-referral reactively as buyer enters phone/email
   useEffect(() => {
-    if (!appliedCoupon || !product) return;
-    const check = validateCouponForAmount(appliedCoupon.coupon, product.price, new Date(), buyerPhone);
-    if (!check.ok && check.reason === 'selfReferral') {
-      setAppliedCoupon(null);
-      setCouponError({ reason: 'selfReferral' });
+    if (!appliedAffiliate) return;
+    const currentUid = auth.currentUser?.uid || '';
+    const selfRef = isSelfReferralMatch({
+      referralCode: appliedAffiliate.code,
+      referrerUid: appliedAffiliate.ownerUid,
+      referrerEmail: appliedAffiliate.ownerEmail,
+      referrerPhone: appliedAffiliate.ownerPhone,
+      buyerUid: currentUid,
+      buyerEmail,
+      buyerPhone,
+    });
+    if (selfRef) {
+      setAppliedAffiliate(null);
+      if (explicitReferral) {
+        setReferralError(t.checkout.coupon.errors.selfReferral);
+      }
     }
-  }, [buyerPhone, appliedCoupon, product]);
+  }, [appliedAffiliate, buyerPhone, buyerEmail, explicitReferral, t.checkout.coupon.errors.selfReferral]);
+
+  // Re-validate applied coupon whenever phone or baseAfterReferral changes (e.g. flash sale expiry)
+  useEffect(() => {
+    if (!appliedCoupon || !product || baseAfterCampaign <= 0) return;
+    const check = validateCouponForAmount(
+      appliedCoupon.coupon,
+      baseAfterReferral,
+      now,
+      buyerPhone,
+      { productSlug: product.slug, category: product.category }
+    );
+    if (!check.ok) {
+      setAppliedCoupon(null);
+      setCouponError({ reason: check.reason, minAmount: check.minAmount });
+      return;
+    }
+    if (check.discountAmount !== appliedCoupon.discountAmount) {
+      setAppliedCoupon({ coupon: check.coupon, discountAmount: check.discountAmount });
+    }
+  }, [buyerPhone, baseAfterReferral, baseAfterCampaign, appliedCoupon, product, now]);
+
+  // Check first-order welcome coupon eligibility when buyer enters a valid BD phone
+  useEffect(() => {
+    const firstSettings = settings.firstOrderCouponSettings;
+    if (
+      step !== 'form' ||
+      !firstSettings?.enabled ||
+      firstSettings.value <= 0 ||
+      appliedCoupon ||
+      baseAfterCampaign <= 0 ||
+      baseAfterReferral < firstSettings.minAmount ||
+      !isValidOrderPhone(buyerPhone)
+    ) {
+      setFirstOrderEligible(false);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void checkFirstOrderClaimed(buyerPhone).then((claimed) => {
+        if (active) setFirstOrderEligible(!claimed);
+      });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    step,
+    settings.firstOrderCouponSettings,
+    appliedCoupon,
+    baseAfterCampaign,
+    baseAfterReferral,
+    buyerPhone,
+  ]);
+
+  // Opt-in abandoned checkout recording once user consents & provides valid phone
+  useEffect(() => {
+    if (
+      step !== 'form' ||
+      !abandonedConsent ||
+      !product ||
+      baseAfterCampaign <= 0 ||
+      !isValidOrderPhone(buyerPhone) ||
+      abandonedCheckoutIdRef.current
+    ) {
+      return;
+    }
+    let active = true;
+    const finalAmt = Math.max(1, baseAfterReferral - (appliedCoupon?.discountAmount || 0));
+    const timer = window.setTimeout(() => {
+      void saveOptInAbandonedCheckout({
+        productId: product.id,
+        productSlug: product.slug,
+        productName: activeBundle
+          ? activeBundle.campaign.titleBn || activeBundle.campaign.titleEn || product.name
+          : product.name,
+        amount: finalAmt,
+        buyerName,
+        buyerPhone: normalizeOrderPhone(buyerPhone),
+        buyerEmail,
+        consent: true,
+      }).then((savedId) => {
+        if (active && savedId) {
+          abandonedCheckoutIdRef.current = savedId;
+        }
+      });
+    }, 800);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    step,
+    abandonedConsent,
+    product,
+    activeBundle,
+    baseAfterCampaign,
+    baseAfterReferral,
+    appliedCoupon,
+    buyerName,
+    buyerPhone,
+    buyerEmail,
+  ]);
 
   const handleApplyCoupon = async () => {
-    if (!product || product.price <= 0 || applyingCoupon) return;
+    if (!product || baseAfterCampaign <= 0 || applyingCoupon) return;
     const normalized = normalizeCouponCode(couponInput);
     if (!normalized) {
       setAppliedCoupon(null);
@@ -230,7 +477,10 @@ export function CheckoutPage() {
     setCouponError(null);
     try {
       const found = await getCouponByCode(normalized);
-      const result = validateCouponForAmount(found, product.price, new Date(), buyerPhone);
+      const result = validateCouponForAmount(found, baseAfterReferral, new Date(), buyerPhone, {
+        productSlug: product.slug,
+        category: product.category,
+      });
       if (!result.ok) {
         setAppliedCoupon(null);
         setCouponError({ reason: result.reason, minAmount: result.minAmount });
@@ -254,6 +504,81 @@ export function CheckoutPage() {
     setAppliedCoupon(null);
     setCouponError(null);
     setCouponInput('');
+  };
+
+  const handleApplyFirstOrderWelcome = async () => {
+    const firstSettings = settings.firstOrderCouponSettings;
+    if (!product || !firstSettings?.enabled || applyingFirstOrder) return;
+    setApplyingFirstOrder(true);
+    setCouponError(null);
+    try {
+      const code = await prepareFirstOrderWelcomeCoupon({
+        phone: buyerPhone,
+        settings: firstSettings,
+      });
+      const found = await getCouponByCode(code);
+      const result = validateCouponForAmount(found, baseAfterReferral, new Date(), buyerPhone, {
+        productSlug: product.slug,
+        category: product.category,
+      });
+      if (result.ok) {
+        setAppliedCoupon({ coupon: result.coupon, discountAmount: result.discountAmount });
+        setCouponInput(result.coupon.code);
+        setFirstOrderEligible(false);
+      }
+    } catch {
+      setFirstOrderEligible(false);
+    } finally {
+      setApplyingFirstOrder(false);
+    }
+  };
+
+  const handleApplyReferral = async () => {
+    if (applyingReferral) return;
+    const clean = normalizeAffiliateCodeInput(referralInput);
+    if (clean.length < 4) {
+      setReferralError(lang === 'bn' ? 'সঠিক রেফারেল কোড লিখুন।' : 'Enter a valid referral code.');
+      return;
+    }
+    setApplyingReferral(true);
+    setReferralError(null);
+    try {
+      const prof = await resolveAffiliateProfile(clean);
+      if (!prof) {
+        setAppliedAffiliate(null);
+        setReferralError(lang === 'bn' ? 'রেফারেল কোডটি পাওয়া যায়নি।' : 'Referral code not found.');
+        return;
+      }
+      const currentUid = auth.currentUser?.uid || '';
+      if (
+        isSelfReferralMatch({
+          referralCode: prof.code,
+          referrerUid: prof.ownerUid,
+          referrerEmail: prof.ownerEmail,
+          referrerPhone: prof.ownerPhone,
+          buyerUid: currentUid,
+          buyerEmail,
+          buyerPhone,
+        })
+      ) {
+        setAppliedAffiliate(null);
+        setReferralError(t.checkout.coupon.errors.selfReferral);
+        return;
+      }
+      setAppliedAffiliate(prof);
+      setExplicitReferral(true);
+      setReferralInput(prof.code);
+      setReferralError(null);
+    } finally {
+      setApplyingReferral(false);
+    }
+  };
+
+  const handleRemoveReferral = () => {
+    setAppliedAffiliate(null);
+    setExplicitReferral(false);
+    setReferralInput('');
+    setReferralError(null);
   };
 
   const validateForm = (): CheckoutFieldErrors => {
@@ -295,17 +620,38 @@ export function CheckoutPage() {
     setIsSubmitting(true);
 
     try {
-      // Step 1: Always create the pending order in Firestore FIRST (reading product + coupon fresh)
+      // Step 1: Always create the pending order in Firestore FIRST (reading product, campaign & coupon fresh)
       const created = await createPendingOrder({
         productSlug: product.slug,
         buyerName,
         buyerPhone,
         buyerEmail,
         couponCode: appliedCoupon?.coupon.code || undefined,
+        ...(renewFromOrderId ? { renewedFromOrderId: renewFromOrderId } : {}),
+        ...(activeBundle
+          ? {
+              campaignId: activeBundle.campaign.id,
+              bundleProductSlugs: activeBundle.products.map((p) => p.slug),
+            }
+          : {}),
+        ...(appliedAffiliate
+          ? explicitReferral
+            ? { explicitReferralCode: appliedAffiliate.code }
+            : { referralCode: appliedAffiliate.code }
+          : {}),
       });
 
       setProduct(created.product);
       setSavedOrderId(created.orderId);
+      void trackPublicEvent({
+        eventType: 'checkout_start',
+        pagePath: `/checkout/${created.product.slug}`,
+        targetId: created.product.slug,
+        targetLabel: created.product.name,
+      });
+      if (abandonedCheckoutIdRef.current) {
+        void markAbandonedCheckoutConverted(abandonedCheckoutIdRef.current);
+      }
 
       // Step 2: Check if PayVerify online checkout is enabled and Worker URL is configured
       const workerUrl = payverify.deliveryWorkerUrl.trim();
@@ -340,7 +686,8 @@ export function CheckoutPage() {
             error.message === 'expired' ||
             error.message === 'minAmount' ||
             error.message === 'exhausted' ||
-            error.message === 'selfReferral'
+            error.message === 'selfReferral' ||
+            error.message === 'restricted'
               ? error.message
               : 'invalid'
           ) as CouponInvalidReason;
@@ -365,6 +712,15 @@ export function CheckoutPage() {
       trxId: info.trxId,
       lang,
     });
+    if (product) {
+      void trackPublicEvent({
+        eventType: 'purchase',
+        pagePath: `/checkout/${product.slug}`,
+        targetId: product.slug,
+        targetLabel: product.name,
+        dedupeSessionKey: `order-${savedOrderId}`,
+      });
+    }
     navigate(`/order-success/${savedOrderId}`);
   };
 
@@ -433,8 +789,8 @@ export function CheckoutPage() {
     );
   }
 
-  // Price not set (price <= 0) — block checkout cleanly
-  if (product.price <= 0) {
+  // Price not set (price <= 0 and no active bundle) — block checkout cleanly
+  if (baseAfterCampaign <= 0) {
     const inquireWhatsapp = buildWhatsAppLink(
       whatsappBase,
       `${product.name} — ${t.checkout.priceNotSetTitle}`
@@ -482,33 +838,49 @@ export function CheckoutPage() {
   }
 
   const tagline = lang === 'bn' ? product.taglineBn : product.taglineEn;
-  const discountPercent = computeDiscountPercent(product.price, product.oldPrice);
-  const formattedPrice = formatTaka(product.price);
-  const formattedOldPrice = product.oldPrice > product.price ? formatTaka(product.oldPrice) : '';
+  const compareBaseOldPrice = activeBundle
+    ? activeBundle.originalTotal
+    : flashMatch
+      ? product.price
+      : product.oldPrice > product.price
+        ? product.oldPrice
+        : 0;
+  const discountPercent = activeBundle
+    ? activeBundle.savingsPercent
+    : flashMatch
+      ? flashMatch.discountPercent
+      : computeDiscountPercent(baseAfterCampaign, compareBaseOldPrice);
+  const formattedPrice = formatTaka(baseAfterCampaign);
+  const formattedOldPrice =
+    compareBaseOldPrice > baseAfterCampaign ? formatTaka(compareBaseOldPrice) : '';
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-  const finalPayableAmount = Math.max(1, product.price - couponDiscount);
+  const finalPayableAmount = Math.max(1, baseAfterReferral - couponDiscount);
   const formattedFinalTotal = formatTaka(finalPayableAmount);
 
   const couponErrorText = couponError
     ? couponError.reason === 'selfReferral'
       ? t.checkout.coupon.errors.selfReferral
-      : couponError.reason === 'expired'
-        ? t.checkout.coupon.errors.expired
-        : couponError.reason === 'exhausted'
-          ? t.checkout.coupon.errors.exhausted
-          : couponError.reason === 'minAmount'
-            ? t.checkout.coupon.errors.minAmountTemplate.replace(
-                '{n}',
-                String(couponError.minAmount ?? 0)
-              )
-            : t.checkout.coupon.errors.invalid
+      : couponError.reason === 'restricted'
+        ? lang === 'bn'
+          ? 'এই কুপনটি এই প্রোডাক্টের জন্য প্রযোজ্য নয়।'
+          : 'This coupon is not valid for this product.'
+        : couponError.reason === 'expired'
+          ? t.checkout.coupon.errors.expired
+          : couponError.reason === 'exhausted'
+            ? t.checkout.coupon.errors.exhausted
+            : couponError.reason === 'minAmount'
+              ? t.checkout.coupon.errors.minAmountTemplate.replace(
+                  '{n}',
+                  String(couponError.minAmount ?? 0)
+                )
+              : t.checkout.coupon.errors.invalid
     : null;
 
   const fallbackMessage = t.checkout.fallback.messageTemplate.replace('{orderId}', savedOrderId);
   const fallbackWhatsappHref = buildWhatsAppLink(
     whatsappBase,
     t.checkout.fallback.whatsappPrefillTemplate
-      .replace('{productName}', product.name)
+      .replace('{productName}', activeBundle ? activeBundle.campaign.titleBn || product.name : product.name)
       .replace('{orderId}', savedOrderId)
   );
 
@@ -533,22 +905,94 @@ export function CheckoutPage() {
               {t.checkout.summaryTitle}
             </h2>
 
-            {/* Product Row */}
-            <div className="mt-4 flex items-center gap-4">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
-                <ProjectMedia name={product.name} imageUrl={product.imageUrl} />
+            {flashMatch && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#E9A426]/35 bg-[#E9A426]/10 px-3 py-2 text-[12px] font-bold text-[#E9A426]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{lang === 'bn' ? 'ফ্ল্যাশ সেল চালু' : 'Flash Sale Active'}</span>
+                </span>
+                <span className="font-mono tabular-nums">
+                  {formatFlashCountdown(flashMatch.endsAt, now)}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-[16px] font-bold leading-snug text-[#F4F1EA]">
-                  {product.name}
+            )}
+
+            {/* Product or Bundle Row */}
+            {activeBundle ? (
+              <div className="mt-4 rounded-[14px] border border-[#2DD4BF]/25 bg-[#0B0F14]/80 p-3.5">
+                <div className="flex items-center gap-2 text-[12px] font-bold text-[#2DD4BF]">
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{lang === 'bn' ? 'বান্ডেল প্যাক' : 'Bundle Pack'}</span>
+                </div>
+                <p className="font-display mt-1 text-[15.5px] font-bold text-[#F4F1EA]">
+                  {lang === 'bn'
+                    ? activeBundle.campaign.titleBn || activeBundle.campaign.titleEn
+                    : activeBundle.campaign.titleEn || activeBundle.campaign.titleBn}
                 </p>
-                {tagline && (
-                  <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#9AA7B0]">
-                    {tagline}
-                  </p>
-                )}
+                <ul className="mt-2 space-y-1 text-[12.5px] text-[#9AA7B0]">
+                  {activeBundle.products.map((bp) => (
+                    <li key={bp.slug} className="flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{bp.name}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
+            ) : (
+              <div className="mt-4 flex items-center gap-4">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.06] bg-[#0B0F14]">
+                  <ProjectMedia name={product.name} imageUrl={product.imageUrl} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[16px] font-bold leading-snug text-[#F4F1EA]">
+                    {product.name}
+                  </p>
+                  {tagline && (
+                    <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#9AA7B0]">
+                      {tagline}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* First-Order Welcome Coupon Banner (only when enabled, non-zero & buyer phone eligible) */}
+            {step === 'form' && firstOrderEligible && settings.firstOrderCouponSettings && (
+              <div className="mt-4 flex items-center justify-between gap-2.5 rounded-[12px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#2DD4BF]">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'bn'
+                        ? `প্রথম অর্ডারে ${
+                            settings.firstOrderCouponSettings.type === 'percent'
+                              ? `${settings.firstOrderCouponSettings.value}%`
+                              : formatTaka(settings.firstOrderCouponSettings.value)
+                          } ওয়েলকাম ছাড়!`
+                        : `First-order welcome discount: ${
+                            settings.firstOrderCouponSettings.type === 'percent'
+                              ? `${settings.firstOrderCouponSettings.value}%`
+                              : formatTaka(settings.firstOrderCouponSettings.value)
+                          }`}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={applyingFirstOrder}
+                  onClick={() => void handleApplyFirstOrderWelcome()}
+                  className="shrink-0 cursor-pointer rounded-[10px] bg-[#2DD4BF] px-3 py-1.5 text-[12px] font-bold text-[#0B0F14] disabled:opacity-60"
+                >
+                  {applyingFirstOrder
+                    ? lang === 'bn'
+                      ? 'প্রয়োগ হচ্ছে...'
+                      : 'Applying...'
+                    : lang === 'bn'
+                      ? 'প্রয়োগ করুন'
+                      : 'Apply'}
+                </button>
+              </div>
+            )}
 
             {/* Optional Coupon Row (editable while on form step) */}
             {step === 'form' && (
@@ -620,6 +1064,67 @@ export function CheckoutPage() {
                     {couponErrorText}
                   </p>
                 )}
+
+                {/* Optional Referral Code Input */}
+                <div className="mt-3.5">
+                  <label
+                    htmlFor="checkout-referral"
+                    className="mb-1.5 block text-[12.5px] font-medium text-[#9AA7B0]"
+                  >
+                    {lang === 'bn' ? 'রেফারেল কোড (ঐচ্ছিক)' : 'Referral Code (Optional)'}
+                  </label>
+                  {appliedAffiliate && (explicitReferral || referralDiscountAmount > 0) ? (
+                    <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-3.5 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Users className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+                        <span className="truncate font-mono text-[12.5px] font-bold text-[#2DD4BF]">
+                          {appliedAffiliate.code}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveReferral}
+                        aria-label="Remove referral"
+                        className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#2DD4BF] hover:bg-[#2DD4BF]/20"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : !appliedAffiliate ? (
+                    <div className="flex items-stretch gap-2">
+                      <input
+                        id="checkout-referral"
+                        type="text"
+                        value={referralInput}
+                        onChange={(e) => {
+                          setReferralInput(e.target.value.toUpperCase());
+                          if (referralError) setReferralError(null);
+                        }}
+                        placeholder={lang === 'bn' ? 'যেমন: XDX8K2A' : 'e.g. XDX8K2A'}
+                        className="min-h-[40px] min-w-0 flex-1 rounded-[12px] border border-white/[0.10] bg-[#0B0F14] px-3 py-2 font-mono text-[13px] uppercase text-[#F4F1EA] placeholder:font-sans placeholder:normal-case placeholder:text-[#9AA7B0]/50 focus:border-[#2DD4BF] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={applyingReferral || !referralInput.trim()}
+                        onClick={() => void handleApplyReferral()}
+                        className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.14] bg-[#0B0F14] px-3 py-1.5 text-[12.5px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
+                      >
+                        {applyingReferral
+                          ? lang === 'bn'
+                            ? 'যাচাই...'
+                            : 'Checking...'
+                          : lang === 'bn'
+                            ? 'যুক্ত করুন'
+                            : 'Apply'}
+                      </button>
+                    </div>
+                  ) : null}
+                  {referralError && (
+                    <p role="alert" className="mt-1 text-[12.5px] text-[#F87171]">
+                      {referralError}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
@@ -641,6 +1146,18 @@ export function CheckoutPage() {
                   <span className="font-semibold text-[#F4F1EA]">{formattedPrice}</span>
                 </div>
               </div>
+
+              {referralDiscountAmount > 0 && (
+                <div className="flex items-center justify-between gap-3 text-[14px]">
+                  <span className="text-[#2DD4BF]">
+                    {lang === 'bn' ? 'রেফারেল ছাড়' : 'Referral Discount'}
+                    {appliedAffiliate ? ` (${appliedAffiliate.code})` : ''}
+                  </span>
+                  <span className="font-bold text-[#2DD4BF] tabular-nums">
+                    -{formatTaka(referralDiscountAmount)}
+                  </span>
+                </div>
+              )}
 
               {couponDiscount > 0 && (
                 <div className="flex items-center justify-between gap-3 text-[14px]">
@@ -694,6 +1211,16 @@ export function CheckoutPage() {
           <div className="order-2 min-w-0 min-[860px]:order-1">
             {step === 'form' && (
               <div className="rounded-[20px] border border-white/[0.06] bg-[#12181F] px-5 py-6 sm:px-6 sm:py-7">
+                {renewFromOrderId && (
+                  <div className="mb-4 flex items-center gap-2 rounded-[12px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-3.5 py-2.5 text-[13px] font-medium text-[#2DD4BF]">
+                    <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'bn'
+                        ? `রিনিউয়াল চেকআউট (পূর্ববর্তী অর্ডার #${renewFromOrderId}) — বর্তমান মূল্য প্রযোজ্য`
+                        : `Renewal checkout for #${renewFromOrderId} — billed at current live price`}
+                    </span>
+                  </div>
+                )}
                 <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
                   {t.checkout.form.sectionTitle}
                 </h2>
@@ -774,6 +1301,20 @@ export function CheckoutPage() {
                         {t.checkout.form.errors[errors.phone]}
                       </p>
                     )}
+
+                    <label className="mt-2.5 flex cursor-pointer items-start gap-2.5 text-[12.5px] text-[#9AA7B0]">
+                      <input
+                        type="checkbox"
+                        checked={abandonedConsent}
+                        onChange={(e) => setAbandonedConsent(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#2DD4BF]"
+                      />
+                      <span>
+                        {lang === 'bn'
+                          ? 'অর্ডার সম্পন্ন না হলে WhatsApp-এ সাহায্য/রিমাইন্ডার পেতে চাই (ঐচ্ছিক)'
+                          : 'Send me an optional WhatsApp reminder if I leave before finishing'}
+                      </span>
+                    </label>
                   </div>
 
                   {/* Email */}

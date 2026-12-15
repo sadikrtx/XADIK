@@ -34,6 +34,11 @@ import {
 } from '../../services/adminService';
 import type { MediaItem } from '../../types/adminGrowth';
 import {
+  EXAMPLE_ONBOARDING_STEPS,
+  normalizeOnboardingSteps,
+  type OnboardingStep,
+} from '../../types/portal';
+import {
   getProductCategoryLabel,
   PRODUCT_CATEGORIES,
   type DeliveryType,
@@ -92,6 +97,9 @@ interface ProductFormState {
   accountType: string;
   deliveryMethod: string;
   warranty: string;
+  demoUrl: string;
+  demoPosterUrl: string;
+  onboardingSteps: OnboardingStep[];
 }
 
 type ProductStatusFilter = 'all' | 'priced' | 'unpriced' | 'active' | 'inactive';
@@ -133,6 +141,9 @@ function emptyProductForm(): ProductFormState {
     accountType: '',
     deliveryMethod: '',
     warranty: '',
+    demoUrl: '',
+    demoPosterUrl: '',
+    onboardingSteps: [],
   };
 }
 
@@ -163,6 +174,9 @@ function productToForm(p: Product): ProductFormState {
     accountType: p.accountType ?? '',
     deliveryMethod: p.deliveryMethod ?? '',
     warranty: p.warranty ?? '',
+    demoUrl: p.demoUrl ?? '',
+    demoPosterUrl: p.demoPosterUrl ?? '',
+    onboardingSteps: normalizeOnboardingSteps(p.onboardingSteps),
   };
 }
 
@@ -193,7 +207,9 @@ export function AdminProducts({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
-  const [pickerImageIndex, setPickerImageIndex] = useState<number | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<
+    { kind: 'gallery'; idx: number } | { kind: 'demoPoster' } | null
+  >(null);
 
   // List controls: view mode, search, filters, pagination, inline price edit, bulk select, drag
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -469,6 +485,9 @@ export function AdminProducts({
           accountType: form.accountType,
           deliveryMethod: form.deliveryMethod,
           warranty: form.warranty,
+          demoUrl: form.demoUrl,
+          demoPosterUrl: form.demoPosterUrl,
+          onboardingSteps: normalizeOnboardingSteps(form.onboardingSteps),
         },
         isNew
       );
@@ -1044,7 +1063,7 @@ export function AdminProducts({
                     />
                     <button
                       type="button"
-                      onClick={() => setPickerImageIndex(idx)}
+                      onClick={() => setPickerTarget({ kind: 'gallery', idx })}
                       className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
                     >
                       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1077,6 +1096,272 @@ export function AdminProducts({
               </div>
             </div>
           </div>
+
+          {/* Live Demo Phone Frame Settings — COLLAPSED BY DEFAULT */}
+          <AdminCollapsible
+            storageKey="xadik_admin_prod_demo"
+            defaultOpen={false}
+            title="লাইভ ডেমো সেটিংস (ঐচ্ছিক)"
+            subtitle="ফোন ফ্রেমের ভেতর লাইভ ডেমো URL ও পোস্টার ছবি — খালি রাখলে পোস্টার + ডেমো বুক বাটন দেখাবে"
+            badge={form.demoUrl.trim() ? 'ডেমো যুক্ত' : 'খালি'}
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label htmlFor="prod-demo-url" className={adminLabelClass}>
+                  ডেমো URL (https://...)
+                </label>
+                <input
+                  id="prod-demo-url"
+                  type="url"
+                  value={form.demoUrl}
+                  onChange={(e) => setForm((prev) => ({ ...prev, demoUrl: e.target.value }))}
+                  placeholder="https://demo.xadik.com/..."
+                  className={adminInputClass}
+                />
+                <p className="mt-1.5 text-[12px] text-[#9AA7B0]">
+                  পাবলিক ভিজিটর “ডেমো চালু করুন” ট্যাপ করলেই কেবল এই URL লোড হবে।
+                </p>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="prod-demo-poster" className={adminLabelClass}>
+                  ডেমো পোস্টার ছবি (ঐচ্ছিক — খালি রাখলে প্রোডাক্টের প্রথম ছবি দেখাবে)
+                </label>
+                <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                  <input
+                    id="prod-demo-poster"
+                    type="url"
+                    value={form.demoPosterUrl}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, demoPosterUrl: e.target.value }))
+                    }
+                    placeholder="https://.../demo-poster.png"
+                    className={`${adminInputClass} min-w-0 flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget({ kind: 'demoPoster' })}
+                    className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>মিডিয়া</span>
+                  </button>
+                </div>
+                {sanitizeExternalUrl(form.demoPosterUrl) && (
+                  <div className="mt-2.5 h-24 w-16 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#0B0F14]">
+                    <img
+                      src={sanitizeExternalUrl(form.demoPosterUrl) || ''}
+                      alt="ডেমো পোস্টার প্রিভিউ"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </AdminCollapsible>
+
+          {/* Onboarding Steps — COLLAPSED BY DEFAULT */}
+          <AdminCollapsible
+            storageKey="xadik_admin_prod_onboarding"
+            defaultOpen={false}
+            title="অনবোর্ডিং ধাপ (ঐচ্ছিক)"
+            subtitle="অর্ডার ডেলিভারির পর কাস্টমার পোর্টালে দেখানো সেটআপ চেকলিস্ট, গাইড লিংক ও ভিডিও"
+            badge={
+              form.onboardingSteps.length > 0
+                ? `${form.onboardingSteps.length}টি ধাপ`
+                : 'খালি'
+            }
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => {
+                      if (prev.onboardingSteps.length >= 12) return prev;
+                      const nextIdx = prev.onboardingSteps.length + 1;
+                      return {
+                        ...prev,
+                        onboardingSteps: [
+                          ...prev.onboardingSteps,
+                          {
+                            id: `step-${Date.now().toString(36)}-${nextIdx}`,
+                            titleBn: '',
+                            titleEn: '',
+                          },
+                        ],
+                      };
+                    })
+                  }
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-1.5 text-[13px] font-bold text-[#2DD4BF] hover:bg-[#2DD4BF]/20"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>নতুন ধাপ যোগ</span>
+                </button>
+
+                {form.onboardingSteps.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        onboardingSteps: EXAMPLE_ONBOARDING_STEPS.map((s) => ({ ...s })),
+                      }))
+                    }
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                  >
+                    <span>উদাহরণ ধাপ লোড করুন (পরিবর্তনযোগ্য)</span>
+                  </button>
+                )}
+              </div>
+
+              {form.onboardingSteps.length === 0 ? (
+                <p className="rounded-[12px] border border-white/[0.06] bg-[#0B0F14] px-4 py-3 text-[13px] text-[#9AA7B0]">
+                  কোনো অনবোর্ডিং ধাপ নেই — খালি রাখলে কাস্টমার পোর্টালে সাধারণ অ্যাক্সেস কার্ড দেখাবে।
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {form.onboardingSteps.map((step, idx) => (
+                    <div
+                      key={step.id}
+                      className="rounded-[14px] border border-white/[0.08] bg-[#0B0F14] p-3.5"
+                    >
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[12px] font-bold text-[#2DD4BF]">
+                          ধাপ #{idx + 1}
+                          {step.isExample && (
+                            <span className="ml-2 rounded-full bg-[#E9A426]/15 px-2 py-0.5 text-[10px] text-[#E9A426]">
+                              উদাহরণ — এডিট করুন
+                            </span>
+                          )}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                if (idx <= 0) return prev;
+                                const [moved] = list.splice(idx, 1);
+                                list.splice(idx - 1, 0, moved);
+                                return { ...prev, onboardingSteps: list };
+                              })
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
+                          >
+                            উপরে
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === form.onboardingSteps.length - 1}
+                            onClick={() =>
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                if (idx >= list.length - 1) return prev;
+                                const [moved] = list.splice(idx, 1);
+                                list.splice(idx + 1, 0, moved);
+                                return { ...prev, onboardingSteps: list };
+                              })
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-white/[0.1] px-2 text-[11px] font-semibold text-[#9AA7B0] hover:text-[#F4F1EA] disabled:opacity-35"
+                          >
+                            নিচে
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="ধাপ মুছুন"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                onboardingSteps: prev.onboardingSteps.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] border border-white/[0.1] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className={adminLabelClass}>ধাপের শিরোনাম (বাংলা) *</label>
+                          <input
+                            type="text"
+                            value={step.titleBn}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                list[idx] = { ...list[idx], titleBn: val, isExample: false };
+                                return { ...prev, onboardingSteps: list };
+                              });
+                            }}
+                            placeholder="যেমন: ডোমেইন ও SSL যুক্ত করুন"
+                            className={adminInputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className={adminLabelClass}>Step Title (English)</label>
+                          <input
+                            type="text"
+                            value={step.titleEn}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                list[idx] = { ...list[idx], titleEn: val, isExample: false };
+                                return { ...prev, onboardingSteps: list };
+                              });
+                            }}
+                            placeholder="e.g. Connect domain & SSL"
+                            className={adminInputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className={adminLabelClass}>গাইড / অ্যাকশন লিংক (ঐচ্ছিক)</label>
+                          <input
+                            type="url"
+                            value={step.linkUrl ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                list[idx] = { ...list[idx], linkUrl: val };
+                                return { ...prev, onboardingSteps: list };
+                              });
+                            }}
+                            placeholder="https://docs..."
+                            className={adminInputClass}
+                          />
+                        </div>
+                        <div>
+                          <label className={adminLabelClass}>ভিডিও টিউটোরিয়াল URL (ঐচ্ছিক)</label>
+                          <input
+                            type="url"
+                            value={step.videoUrl ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setForm((prev) => {
+                                const list = [...prev.onboardingSteps];
+                                list[idx] = { ...list[idx], videoUrl: val };
+                                return { ...prev, onboardingSteps: list };
+                              });
+                            }}
+                            placeholder="https://youtube.com/..."
+                            className={adminInputClass}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </AdminCollapsible>
 
           {errorMsg && (
             <p
@@ -1258,17 +1543,21 @@ export function AdminProducts({
         />
 
         <MediaPickerModal
-          open={pickerImageIndex !== null}
+          open={pickerTarget !== null}
           items={mediaItems}
           onSelect={(pickedUrl) => {
-            if (pickerImageIndex === null) return;
+            if (!pickerTarget) return;
+            if (pickerTarget.kind === 'demoPoster') {
+              setForm((prev) => ({ ...prev, demoPosterUrl: pickedUrl }));
+              return;
+            }
             setForm((prev) => {
               const next = [...prev.images];
-              next[pickerImageIndex] = pickedUrl;
+              next[pickerTarget.idx] = pickedUrl;
               return { ...prev, images: next };
             });
           }}
-          onClose={() => setPickerImageIndex(null)}
+          onClose={() => setPickerTarget(null)}
         />
       </div>
     );

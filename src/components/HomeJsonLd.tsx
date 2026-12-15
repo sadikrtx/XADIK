@@ -22,6 +22,10 @@ export function HomeJsonLd() {
       .map((raw) => sanitizeExternalUrl(raw))
       .filter((url): url is string => Boolean(url));
 
+    const logoUrl = sanitizeExternalUrl(settings.siteLogoUrl);
+    const contactEmail = settings.contactEmail?.trim();
+    const contactPhone = settings.contactPhone?.trim();
+
     const payload = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -30,6 +34,23 @@ export function HomeJsonLd() {
           name: siteName,
           url: origin,
           description: settings.heroSubtitle.en || settings.footerAbout.en,
+        },
+        {
+          '@type': 'Organization',
+          name: siteName,
+          url: origin,
+          ...(logoUrl ? { logo: logoUrl } : {}),
+          ...(sameAs.length > 0 ? { sameAs } : {}),
+          ...(contactEmail || contactPhone
+            ? {
+                contactPoint: {
+                  '@type': 'ContactPoint',
+                  contactType: 'customer support',
+                  ...(contactEmail ? { email: contactEmail } : {}),
+                  ...(contactPhone ? { telephone: contactPhone } : {}),
+                },
+              }
+            : {}),
         },
         {
           '@type': 'Person',

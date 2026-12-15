@@ -38,6 +38,35 @@ import { subscribeToMedia } from '../services/mediaService';
 import { subscribeToAllPosts } from '../services/postsService';
 import { subscribeToAllQuestions } from '../services/questionsService';
 import {
+  subscribeToAllPaymentProofsAdmin,
+  updatePublicMetricsDirect,
+} from '../services/proofMetricsService';
+import {
+  subscribeToServiceStatuses,
+  subscribeToStatusIncidents,
+} from '../services/statusService';
+import {
+  subscribeAllAbandonedCheckoutsAdmin,
+  subscribeAllAffiliateProfilesAdmin,
+  subscribeAllCampaignsAdmin,
+  subscribeAllCommissionsAdmin,
+  subscribeAllPayoutsAdmin,
+} from '../services/growthService';
+import {
+  subscribeAllCustomersAdmin,
+  subscribeAllSupportTicketsAdmin,
+} from '../services/portalService';
+import {
+  subscribeToChangelog,
+  subscribeToRoadmap,
+} from '../services/updatesService';
+import {
+  subscribeAdminAuditLogs,
+  subscribeAllLandingPagesAdmin,
+  subscribeAnalyticsEventsAdmin,
+  subscribeNewsletterAdmin,
+} from '../services/brandSeoService';
+import {
   DEFAULT_ALERT_SETTINGS,
   type AdminNotificationItem,
   type AlertSettings,
@@ -45,19 +74,47 @@ import {
   type MediaItem,
 } from '../types/adminGrowth';
 import type { BlogPost } from '../types/blog';
+import type {
+  AbandonedCheckout,
+  AffiliateProfile,
+  Campaign,
+  PayoutRequest,
+  ReferralCommission,
+} from '../types/growthCampaigns';
 import type { Order } from '../types/order';
 import { DEFAULT_PAYVERIFY_SETTINGS, type PayVerifySettings } from '../types/payverify';
+import type { CustomerProfile, SupportTicket } from '../types/portal';
 import type { Product } from '../types/product';
 import type { PortfolioProject } from '../types/project';
+import type {
+  ChangelogEntry,
+  PaymentProof,
+  RoadmapItem,
+} from '../types/proofAndUpdates';
 import type { ProductQuestion } from '../types/question';
 import type { Review } from '../types/review';
+import {
+  DEFAULT_OWN_SERVICES,
+  type ServiceStatusRecord,
+  type StatusIncident,
+} from '../types/status';
+import {
+  isAbVariantBReady,
+  type AdminAuditEntry,
+  type AnalyticsEventRecord,
+  type LandingPage,
+  type NewsletterSubscriber,
+} from '../types/brandSeoAnalytics';
 import { getAbandonedFollowUpOrders, getAgingProcessingOrders } from '../utils/adminGrowth';
 import { AdminAlerts } from './admin/AdminAlerts';
 import { AdminAnalytics } from './admin/AdminAnalytics';
+import { AdminAuditLog } from './admin/AdminAuditLog';
 import { AdminBlog } from './admin/AdminBlog';
+import { AdminCampaigns } from './admin/AdminCampaigns';
 import { AdminCoupons } from './admin/AdminCoupons';
-import { AdminCustomers } from './admin/AdminCustomers';
+import { AdminCustomers, type CustomerBoardTab } from './admin/AdminCustomers';
 import { AdminDashboard, type AdminNavOptions } from './admin/AdminDashboard';
+import { AdminLandingPages } from './admin/AdminLandingPages';
 import { AdminLayout } from './admin/AdminLayout';
 import { AdminLicensesDelivery } from './admin/AdminLicensesDelivery';
 import { AdminLogin } from './admin/AdminLogin';
@@ -67,9 +124,13 @@ import { AdminOrders, type OrderFilter } from './admin/AdminOrders';
 import { AdminPayVerifySettings } from './admin/AdminPayVerifySettings';
 import { AdminProducts } from './admin/AdminProducts';
 import { AdminProjects } from './admin/AdminProjects';
+import { AdminProofWall } from './admin/AdminProofWall';
 import { AdminQuestions } from './admin/AdminQuestions';
 import { AdminReviews } from './admin/AdminReviews';
 import { AdminSiteSettings } from './admin/AdminSiteSettings';
+import { AdminStatus } from './admin/AdminStatus';
+import { AdminStory } from './admin/AdminStory';
+import { AdminUpdates } from './admin/AdminUpdates';
 import {
   AdminToast,
   type AdminTabId,
@@ -116,7 +177,10 @@ export default function AdminPage() {
   // Deep-link & unsaved-changes state
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [settingsFocusSection, setSettingsFocusSection] = useState<string | null>(null);
-  const [openCreateTab, setOpenCreateTab] = useState<'products' | 'coupons' | 'blog' | null>(null);
+  const [openCreateTab, setOpenCreateTab] = useState<
+    'products' | 'coupons' | 'blog' | 'campaigns' | null
+  >(null);
+  const [customersInitialTab, setCustomersInitialTab] = useState<CustomerBoardTab | null>(null);
 
   // Live collections — ONLY subscribed when accessState === 'authorized'
   const [products, setProducts] = useState<Product[]>([]);
@@ -134,6 +198,25 @@ export default function AdminPage() {
   );
   const [customerNotes, setCustomerNotes] = useState<Record<string, string>>({});
   const [licenseStockMap, setLicenseStockMap] = useState<Record<string, number>>({});
+  const [serviceStatuses, setServiceStatuses] = useState<ServiceStatusRecord[]>(() =>
+    DEFAULT_OWN_SERVICES.map((s) => ({ ...s }))
+  );
+  const [statusIncidents, setStatusIncidents] = useState<StatusIncident[]>([]);
+  const [paymentProofs, setPaymentProofs] = useState<PaymentProof[]>([]);
+  const [changelogEntries, setChangelogEntries] = useState<ChangelogEntry[]>([]);
+  const [roadmapItems, setRoadmapItems] = useState<RoadmapItem[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [customerProfiles, setCustomerProfiles] = useState<CustomerProfile[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [affiliateProfiles, setAffiliateProfiles] = useState<AffiliateProfile[]>([]);
+  const [commissions, setCommissions] = useState<ReferralCommission[]>([]);
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [abandonedCheckouts, setAbandonedCheckouts] = useState<AbandonedCheckout[]>([]);
+  const [landingPages, setLandingPages] = useState<LandingPage[]>([]);
+  const [newsletterSubscribers, setNewsletterSubscribers] = useState<NewsletterSubscriber[]>([]);
+  const [analyticsEvents, setAnalyticsEvents] = useState<AnalyticsEventRecord[]>([]);
+  const [adminAuditLogs, setAdminAuditLogs] = useState<AdminAuditEntry[]>([]);
+  const lastSyncedMetricsRef = useRef<string>('');
 
   const [toastState, setToastState] = useState<{
     message: string;
@@ -224,6 +307,23 @@ export default function AdminPage() {
       setPayverifySettings(DEFAULT_PAYVERIFY_SETTINGS);
       setCustomerNotes({});
       setLicenseStockMap({});
+      setServiceStatuses(DEFAULT_OWN_SERVICES.map((s) => ({ ...s })));
+      setStatusIncidents([]);
+      setPaymentProofs([]);
+      setChangelogEntries([]);
+      setRoadmapItems([]);
+      setSupportTickets([]);
+      setCustomerProfiles([]);
+      setCampaigns([]);
+      setAffiliateProfiles([]);
+      setCommissions([]);
+      setPayouts([]);
+      setAbandonedCheckouts([]);
+      setLandingPages([]);
+      setNewsletterSubscribers([]);
+      setAnalyticsEvents([]);
+      setAdminAuditLogs([]);
+      lastSyncedMetricsRef.current = '';
       setHasUnsavedChanges(false);
       return;
     }
@@ -252,6 +352,22 @@ export default function AdminPage() {
       subscribeToMedia(setMediaItems),
       subscribeToAlertSettings(setAlertSettings),
       subscribeToCustomerNotes(setCustomerNotes),
+      subscribeToServiceStatuses(setServiceStatuses),
+      subscribeToStatusIncidents(setStatusIncidents),
+      subscribeToAllPaymentProofsAdmin(setPaymentProofs),
+      subscribeToChangelog(setChangelogEntries),
+      subscribeToRoadmap(setRoadmapItems),
+      subscribeAllSupportTicketsAdmin(setSupportTickets),
+      subscribeAllCustomersAdmin(setCustomerProfiles),
+      subscribeAllCampaignsAdmin(setCampaigns),
+      subscribeAllAffiliateProfilesAdmin(setAffiliateProfiles),
+      subscribeAllCommissionsAdmin(setCommissions),
+      subscribeAllPayoutsAdmin(setPayouts),
+      subscribeAllAbandonedCheckoutsAdmin(setAbandonedCheckouts),
+      subscribeAllLandingPagesAdmin(setLandingPages),
+      subscribeNewsletterAdmin(setNewsletterSubscribers),
+      subscribeAnalyticsEventsAdmin(setAnalyticsEvents),
+      subscribeAdminAuditLogs(setAdminAuditLogs),
     ];
     adminUnsubsRef.current = unsubs;
 
@@ -260,6 +376,17 @@ export default function AdminPage() {
       detachAdminListeners();
     };
   }, [accessState]);
+
+  // Keep publicStats/metrics silently synced with real Firestore orders count while Admin is active
+  useEffect(() => {
+    if (accessState !== 'authorized') return;
+    const total = orders.length;
+    const delivered = orders.filter((o) => o.status === 'delivered').length;
+    const sig = `${total}:${delivered}`;
+    if (lastSyncedMetricsRef.current === sig) return;
+    lastSyncedMetricsRef.current = sig;
+    void updatePublicMetricsDirect(total, delivered);
+  }, [accessState, orders]);
 
   // Subscribe to unused license key stock for ALL license-type products when authorized
   const licenseProductIdsKey = useMemo(
@@ -333,7 +460,9 @@ export default function AdminPage() {
   const pendingOrdersCount = orders.filter((o) => o.status === 'paid').length;
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
   const pendingQuestionsCount = questions.filter((q) => q.status === 'pending').length;
-  const unreadMessagesCount = messages.filter((m) => m.status === 'unread').length;
+  const unreadMessagesCount =
+    messages.filter((m) => m.status === 'unread').length +
+    supportTickets.filter((t) => t.unreadByAdmin).length;
   const followUpCount = useMemo(() => getAbandonedFollowUpOrders(orders, 60).length, [orders]);
 
   const notifications = useMemo<AdminNotificationItem[]>(() => {
@@ -373,6 +502,18 @@ export default function AdminPage() {
       });
     }
 
+    const unreadTickets = supportTickets.filter((t) => t.unreadByAdmin);
+    for (const tk of unreadTickets.slice(0, 5)) {
+      list.push({
+        id: `support-${tk.id}`,
+        kind: 'unread-message',
+        title: `সাপোর্ট টিকেট: ${tk.subject}`,
+        subtitle: `${tk.customerName || 'ক্রেতা'} · ${tk.productName || 'General'}`,
+        targetTab: 'messages',
+        messageId: `support-${tk.id}`,
+      });
+    }
+
     if (pendingReviewsCount > 0) {
       list.push({
         id: 'pending-reviews',
@@ -384,7 +525,7 @@ export default function AdminPage() {
     }
 
     return list;
-  }, [agingOrders, lowStockProducts, messages, pendingReviewsCount]);
+  }, [agingOrders, lowStockProducts, messages, supportTickets, pendingReviewsCount]);
 
   const handleEmailLogin = async (email: string, password: string) => {
     if (activeAuthMethod !== null) return;
@@ -606,7 +747,13 @@ export default function AdminPage() {
     if (tab === 'site-settings' && options?.section) {
       setSettingsFocusSection(options.section);
     }
-    if (options?.openCreate && (tab === 'products' || tab === 'coupons' || tab === 'blog')) {
+    if (tab === 'customers' && options?.openAffiliates) {
+      setCustomersInitialTab('affiliates');
+    }
+    if (
+      options?.openCreate &&
+      (tab === 'products' || tab === 'coupons' || tab === 'blog' || tab === 'campaigns')
+    ) {
       setOpenCreateTab(tab);
     }
   }, []);
@@ -796,6 +943,14 @@ export default function AdminPage() {
             lowStockProducts={lowStockProducts}
             followUpCount={followUpCount}
             pendingQuestionsCount={pendingQuestionsCount}
+            configuredHealthUrlsCount={
+              serviceStatuses.filter((s) => s.healthUrl.trim().length > 0).length
+            }
+            updatesCount={changelogEntries.length + roadmapItems.length}
+            pendingPayoutsCount={payouts.filter((p) => p.status === 'pending').length}
+            campaignsCount={campaigns.length}
+            landingPagesCount={landingPages.length}
+            abTestEnabled={isAbVariantBReady(settings.abHeroConfig)}
             onNavigate={handleNavigateTab}
             onOpenOrder={handleOpenOrder}
             onOpenFollowUpOrders={handleOpenFollowUpOrders}
@@ -845,8 +1000,18 @@ export default function AdminPage() {
         {activeTab === 'customers' && (
           <AdminCustomers
             orders={orders}
+            products={products}
             messages={messages}
             customerNotes={customerNotes}
+            customerProfiles={customerProfiles}
+            supportTickets={supportTickets}
+            renewalSettings={settings.renewalSettings}
+            affiliateProfiles={affiliateProfiles}
+            commissions={commissions}
+            payouts={payouts}
+            referralSettings={settings.referralSettings}
+            initialBoardTab={customersInitialTab}
+            onConsumeInitialBoardTab={() => setCustomersInitialTab(null)}
             onOpenOrder={handleOpenOrder}
             onToast={showToast}
           />
@@ -863,9 +1028,23 @@ export default function AdminPage() {
           />
         )}
 
+        {activeTab === 'campaigns' && (
+          <AdminCampaigns
+            campaigns={campaigns}
+            products={products}
+            abandonedCheckouts={abandonedCheckouts}
+            settings={settings}
+            initialOpenCreate={openCreateTab === 'campaigns'}
+            onConsumeInitialCreate={() => setOpenCreateTab(null)}
+            onToast={showToast}
+          />
+        )}
+
         {activeTab === 'analytics' && (
           <AdminAnalytics
             orders={orders}
+            events={analyticsEvents}
+            settings={settings}
             googleAnalyticsId={settings.googleAnalyticsId}
             onOpenGaSettings={() => handleNavigateTab('site-settings', { section: 'analytics' })}
             onToast={showToast}
@@ -912,11 +1091,15 @@ export default function AdminPage() {
           />
         )}
 
-        {activeTab === 'reviews' && <AdminReviews reviews={reviews} onToast={showToast} />}
+        {activeTab === 'reviews' && (
+          <AdminReviews reviews={reviews} orders={orders} onToast={showToast} />
+        )}
 
         {activeTab === 'messages' && (
           <AdminMessages
             messages={messages}
+            supportTickets={supportTickets}
+            whatsappUrl={settings.socials.whatsapp}
             selectedMessageId={selectedMessageId}
             onSelectMessage={setSelectedMessageId}
             onToast={showToast}
@@ -930,6 +1113,48 @@ export default function AdminPage() {
             onToast={showToast}
           />
         )}
+
+        {activeTab === 'status' && (
+          <AdminStatus
+            services={serviceStatuses}
+            incidents={statusIncidents}
+            payverify={payverifySettings}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'proof-wall' && (
+          <AdminProofWall
+            orders={orders}
+            proofs={paymentProofs}
+            settings={settings}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'updates' && (
+          <AdminUpdates
+            changelog={changelogEntries}
+            roadmap={roadmapItems}
+            products={products}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'story' && (
+          <AdminStory settings={settings} mediaItems={mediaItems} onToast={showToast} />
+        )}
+
+        {activeTab === 'landing-pages' && (
+          <AdminLandingPages
+            landingPages={landingPages}
+            products={products}
+            subscribers={newsletterSubscribers}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'audit-log' && <AdminAuditLog logs={adminAuditLogs} />}
 
         {activeTab === 'site-settings' && (
           <AdminSiteSettings

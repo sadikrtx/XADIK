@@ -1,12 +1,17 @@
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarCheck,
   Check,
+  CheckCircle2,
   ChevronRight,
   Clock,
+  Flame,
   Headphones,
+  Layers,
   MessageCircle,
   PackageCheck,
+  Scale,
   ShieldCheck,
   ShoppingBag,
   Star,
@@ -14,22 +19,33 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { LiveDemoPhoneFrame } from '../components/LiveDemoPhoneFrame';
 import { ProductCard } from '../components/ProductCard';
 import { ProductQaSection } from '../components/ProductQaSection';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
+import { RoiCalculator, type RoiCalculatorMode } from '../components/RoiCalculator';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildProductJsonLd, StructuredData } from '../components/StructuredData';
 import { WishlistHeartButton } from '../components/WishlistHeartButton';
+import { XonaVoiceDemo } from '../components/XonaVoiceDemo';
 import { useDemoBooking } from '../context/DemoBookingContext';
+import { useGrowth } from '../context/GrowthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useWishlist } from '../context/WishlistContext';
 import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
+import { trackPublicEvent } from '../services/brandSeoService';
 import { getProductBySlugFresh, getSeedProductBySlug } from '../services/productsService';
 import { subscribeToProductApprovedReviews } from '../services/reviewsService';
+import {
+  formatFlashCountdown,
+  getActiveBundles,
+  getActiveFlashSaleForProduct,
+  getRatingForProduct,
+} from '../types/growthCampaigns';
 import { getProductCategoryLabel, type Product } from '../types/product';
 import type { Review } from '../types/review';
 import { buildWhatsAppLink, computeDiscountPercent, formatTaka } from '../utils/format';
@@ -42,6 +58,7 @@ export function ProductDetailPage() {
   const { payverify } = usePayVerifySettings();
   const { recordRecentlyViewed } = useWishlist();
   const { openDemoModal } = useDemoBooking();
+  const { campaigns, ratingsMap, now } = useGrowth();
 
   const liveMatch = useMemo(
     () => products.find((p) => p.slug === slug || p.id === slug) ?? null,
@@ -96,8 +113,15 @@ export function ProductDetailPage() {
   useEffect(() => {
     if (product?.slug && product.active) {
       recordRecentlyViewed(product.slug);
+      void trackPublicEvent({
+        eventType: 'view',
+        pagePath: `/product/${product.slug}`,
+        targetId: product.slug,
+        targetLabel: product.name,
+        dedupeSessionKey: `prod-${product.slug}`,
+      });
     }
-  }, [product?.slug, product?.active, recordRecentlyViewed]);
+  }, [product?.slug, product?.name, product?.active, recordRecentlyViewed]);
 
   useEffect(() => {
     if (!product) {
@@ -119,10 +143,11 @@ export function ProductDetailPage() {
     return sum / productReviews.length;
   }, [productReviews]);
 
+  const realRatingSummary = product ? getRatingForProduct(product, ratingsMap) : null;
   const effectiveRatingCount =
-    productReviews.length > 0 ? productReviews.length : product?.ratingCount ?? 0;
+    productReviews.length > 0 ? productReviews.length : realRatingSummary?.count ?? 0;
   const effectiveRatingAvg =
-    productReviews.length > 0 ? approvedReviewAvg : product?.ratingAvg ?? 0;
+    productReviews.length > 0 ? approvedReviewAvg : realRatingSummary?.avg ?? 0;
 
   useSeo({
     title: product ? `${product.name} — ${siteName}` : `${t.productDetail.notFoundTitle} — ${siteName}`,
@@ -158,6 +183,13 @@ export function ProductDetailPage() {
       .filter((p) => p.active && p.slug !== product.slug && p.category === product.category)
       .slice(0, 3);
   }, [products, product]);
+
+  const matchingBundles = useMemo(() => {
+    if (!product) return [];
+    return getActiveBundles(campaigns, products, now).filter((b) =>
+      b.products.some((p) => p.slug === product.slug)
+    );
+  }, [campaigns, products, now, product]);
 
   const whatsappBase = sanitizeExternalUrl(settings.socials.whatsapp);
 
@@ -233,8 +265,19 @@ export function ProductDetailPage() {
       ].filter((row) => row.value.length > 0)
     : [];
 
-  const hasOldPrice = hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price;
-  const discountPercent = hasOldPrice ? computeDiscountPercent(product.price, product.oldPrice) : 0;
+  const flashMatch = hasPrice ? getActiveFlashSaleForProduct(product, campaigns, now) : null;
+  const effectivePrice = flashMatch ? flashMatch.effectivePrice : product.price;
+  const compareOldPrice = flashMatch
+    ? product.price
+    : hasPrice && Number.isFinite(product.oldPrice) && product.oldPrice > product.price
+      ? product.oldPrice
+      : 0;
+  const hasOldPrice = hasPrice && compareOldPrice > effectivePrice;
+  const discountPercent = flashMatch
+    ? flashMatch.discountPercent
+    : hasOldPrice
+      ? computeDiscountPercent(effectivePrice, compareOldPrice)
+      : 0;
 
   const whatsappHref = whatsappBase
     ? buildWhatsAppLink(
@@ -242,6 +285,39 @@ export function ProductDetailPage() {
         t.store.whatsappPricePrefillTemplate.replace('{productName}', product.name)
       )
     : null;
+
+  const slugLower = product.slug.toLowerCase();
+  const nameLower = product.name.toLowerCase();
+  const isOwnProduct =
+    product.category === 'own' ||
+    ['payverify-bd', 'xadik-ai', 'kenax-bd', 'shromik-sathi', 'garmex-bd'].includes(slugLower);
+  const showXonaVoice = slugLower === 'xadik-ai';
+  const productRoiMode: RoiCalculatorMode | null =
+    slugLower === 'payverify-bd'
+      ? 'payverify'
+      : slugLower === 'xadik-ai'
+        ? 'xadik-ai'
+        : slugLower.includes('sendx') || slugLower.includes('sms') || nameLower.includes('sendx')
+          ? 'sms'
+          : null;
+  const compareInfo =
+    slugLower === 'payverify-bd'
+      ? {
+          to: '/compare/payverify',
+          titleBn: 'ম্যানুয়াল পেমেন্ট চেক বনাম PayVerify BD',
+          titleEn: 'Manual Payment Check vs PayVerify BD',
+          subtitleBn: 'সময়, ভুল TrxID, রাতের অর্ডার ও খরচ পাশাপাশি তুলনা করে দেখুন।',
+          subtitleEn: 'Compare verification time, wrong TrxIDs, night orders, and cost side by side.',
+        }
+      : slugLower === 'xadik-ai'
+        ? {
+            to: '/compare/xadik-ai',
+            titleBn: 'হিউম্যান মডারেটর বনাম XADIK AI',
+            titleEn: 'Human Moderator vs XADIK AI',
+            subtitleBn: '২৪/৭ সাপোর্ট, বেতন খরচ, উত্তর দেওয়ার গতি ও ছুটি পাশাপাশি দেখুন।',
+            subtitleEn: 'Compare 24/7 coverage, monthly salary cost, response speed, and leave.',
+          }
+        : null;
 
   return (
     <article className="relative min-h-screen bg-[#0B0F14] pt-[84px] pb-0 sm:pt-[96px]">
@@ -366,14 +442,32 @@ export function ProductDetailPage() {
 
             {/* Price Block */}
             <div className="mt-5 rounded-[16px] border border-white/[0.06] bg-[#12181F] p-4 sm:p-5">
+              {flashMatch && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#E9A426]/35 bg-[#E9A426]/10 px-3 py-2 text-[12.5px] font-bold text-[#E9A426]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flame className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {(lang === 'bn'
+                        ? flashMatch.campaign.titleBn || flashMatch.campaign.titleEn
+                        : flashMatch.campaign.titleEn || flashMatch.campaign.titleBn) ||
+                        (lang === 'bn' ? 'ফ্ল্যাশ সেল' : 'Flash Sale')}
+                    </span>
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {lang === 'bn' ? 'শেষ হতে বাকি ' : 'Ends in '}
+                    {formatFlashCountdown(flashMatch.endsAt, now)}
+                  </span>
+                </div>
+              )}
+
               {hasPrice ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-display text-[30px] font-extrabold leading-none text-[#E9A426] tabular-nums sm:text-[34px]">
-                    {formatTaka(product.price)}
+                    {formatTaka(effectivePrice)}
                   </span>
                   {hasOldPrice && (
                     <span className="text-[17px] text-[#9AA7B0]/75 line-through tabular-nums">
-                      {formatTaka(product.oldPrice)}
+                      {formatTaka(compareOldPrice)}
                     </span>
                   )}
                   {discountPercent > 0 && (
@@ -394,6 +488,14 @@ export function ProductDetailPage() {
                 {hasPrice ? (
                   <Link
                     to={`/checkout/${product.slug}`}
+                    onClick={() => {
+                      void trackPublicEvent({
+                        eventType: 'cta_click',
+                        pagePath: `/product/${product.slug}`,
+                        targetId: product.slug,
+                        targetLabel: product.name,
+                      });
+                    }}
                     className="bg-gradient-accent inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[16px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
                   >
                     <ShoppingBag className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -404,6 +506,14 @@ export function ProductDetailPage() {
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      void trackPublicEvent({
+                        eventType: 'whatsapp_click',
+                        pagePath: `/product/${product.slug}`,
+                        targetId: product.slug,
+                        targetLabel: product.name,
+                      });
+                    }}
                     className="bg-gradient-accent inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-full px-6 py-3.5 text-[15.5px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
                   >
                     <WhatsAppIcon className="h-5 w-5 shrink-0" />
@@ -414,7 +524,15 @@ export function ProductDetailPage() {
                 {product.category === 'own' && (
                   <button
                     type="button"
-                    onClick={() => openDemoModal(product.name)}
+                    onClick={() => {
+                      void trackPublicEvent({
+                        eventType: 'cta_click',
+                        pagePath: `/product/${product.slug}`,
+                        targetId: `demo-${product.slug}`,
+                        targetLabel: product.name,
+                      });
+                      openDemoModal(product.name);
+                    }}
                     className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#2DD4BF]/40 bg-[#0B0F14]/80 px-5 py-2.5 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:bg-[#2DD4BF]/10 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
                   >
                     <CalendarCheck className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
@@ -504,6 +622,61 @@ export function ProductDetailPage() {
               </div>
             </div>
 
+            {/* Active Bundle Upsell Card */}
+            {matchingBundles.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {matchingBundles.map((bundle) => {
+                  const title =
+                    lang === 'bn'
+                      ? bundle.campaign.titleBn || bundle.campaign.titleEn
+                      : bundle.campaign.titleEn || bundle.campaign.titleBn;
+                  return (
+                    <div
+                      key={bundle.campaign.id}
+                      className="rounded-[16px] border border-[#E9A426]/30 bg-[#12181F] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#E9A426]">
+                          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offer'}</span>
+                        </span>
+                        {bundle.savingsPercent > 0 && (
+                          <span className="rounded-[8px] bg-[#E9A426] px-2 py-0.5 text-[11px] font-extrabold text-[#0B0F14] tabular-nums">
+                            -{bundle.savingsPercent}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-display mt-1.5 text-[15px] font-bold text-[#F4F1EA]">
+                        {title || bundle.products.map((p) => p.name).join(' + ')}
+                      </p>
+                      <p className="mt-1 text-[12.5px] text-[#9AA7B0]">
+                        {bundle.products.map((p) => p.name).join(' + ')}
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 tabular-nums">
+                          <span className="font-display text-[18px] font-extrabold text-[#E9A426]">
+                            {formatTaka(bundle.bundlePrice)}
+                          </span>
+                          {bundle.originalTotal > bundle.bundlePrice && (
+                            <span className="text-[12.5px] text-[#9AA7B0] line-through">
+                              {formatTaka(bundle.originalTotal)}
+                            </span>
+                          )}
+                        </div>
+                        <Link
+                          to={`/checkout/${bundle.products[0].slug}?bundle=${encodeURIComponent(bundle.campaign.id)}`}
+                          className="bg-gradient-accent inline-flex min-h-[38px] items-center gap-1.5 rounded-[12px] px-3.5 py-1.5 text-[12.5px] font-bold text-[#0B0F14]"
+                        >
+                          <span>{lang === 'bn' ? 'বান্ডেল কিনুন' : 'Buy Bundle'}</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {/* 4 Features List */}
             {features.length > 0 && (
               <div className="mt-6">
@@ -539,6 +712,105 @@ export function ProductDetailPage() {
             <p className="mt-3 max-w-[78ch] whitespace-pre-line text-[15.5px] leading-[1.78] text-[#9AA7B0]">
               {description}
             </p>
+          </section>
+        )}
+
+        {/* Interactive Live Demo inside Phone Frame (own products) */}
+        {isOwnProduct && (
+          <section
+            aria-label={lang === 'bn' ? 'লাইভ ডেমো' : 'Live Demo'}
+            className="mt-10 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8"
+          >
+            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:gap-10">
+              <div className="min-w-0">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+                  {lang === 'bn' ? 'ইন্টারঅ্যাক্টিভ লাইভ ডেমো' : 'INTERACTIVE LIVE DEMO'}
+                </p>
+                <h2 className="font-display mt-2 text-[22px] font-extrabold leading-tight text-[#F4F1EA] sm:text-[26px]">
+                  {lang === 'bn'
+                    ? `${product.name} সরাসরি ব্যবহার করে দেখুন`
+                    : `Try ${product.name} directly`}
+                </h2>
+                <p className="mt-2.5 max-w-[54ch] text-[14.5px] leading-[1.7] text-[#9AA7B0]">
+                  {lang === 'bn'
+                    ? 'কেনার আগে মোবাইল ফ্রেমে বাস্তব ইন্টারফেস যাচাই করুন। ট্যাপ করার আগে কোনো ভারী ফ্রেম লোড হয় না।'
+                    : 'Inspect the real interface inside a phone frame before buying. Nothing loads until you tap.'}
+                </p>
+                {features.length > 0 && (
+                  <ul className="mt-4 space-y-2">
+                    {features.slice(0, 3).map((feat, idx) => (
+                      <li
+                        key={`demo-feat-${idx}`}
+                        className="flex items-start gap-2 text-[13.5px] text-[#F4F1EA]/90"
+                      >
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#2DD4BF]"
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex justify-center">
+                <LiveDemoPhoneFrame
+                  productName={product.name}
+                  tagline={tagline}
+                  demoUrl={product.demoUrl}
+                  posterUrl={product.demoPosterUrl}
+                  fallbackImageUrl={activeImageUrl}
+                  compact
+                />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Xona AI Voice Demo Card (on XADIK AI product page) */}
+        {showXonaVoice && (
+          <div className="mt-10">
+            <XonaVoiceDemo variant="card" />
+          </div>
+        )}
+
+        {/* Honest ROI Calculator Card (PayVerify, XADIK AI, or SendX/SMS) */}
+        {productRoiMode && (
+          <div className="mt-10">
+            <RoiCalculator variant="card" mode={productRoiMode} />
+          </div>
+        )}
+
+        {/* Side-by-Side Comparison Link Card (PayVerify BD & XADIK AI) */}
+        {compareInfo && (
+          <section className="mt-8 rounded-[20px] border border-[#2DD4BF]/25 bg-[#12181F] p-5 sm:p-6">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3.5">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 text-[#2DD4BF]">
+                  <Scale className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#2DD4BF]">
+                    {lang === 'bn' ? 'পাশাপাশি তুলনা' : 'SIDE-BY-SIDE COMPARISON'}
+                  </p>
+                  <h2 className="font-display mt-1 text-[17px] font-extrabold text-[#F4F1EA] sm:text-[18.5px]">
+                    {lang === 'bn' ? compareInfo.titleBn : compareInfo.titleEn}
+                  </h2>
+                  <p className="mt-1 text-[13.5px] text-[#9AA7B0]">
+                    {lang === 'bn' ? compareInfo.subtitleBn : compareInfo.subtitleEn}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to={compareInfo.to}
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-[14px] border border-[#2DD4BF]/45 bg-[#2DD4BF]/12 px-5 py-2.5 text-[14px] font-semibold text-[#2DD4BF] transition-colors hover:bg-[#2DD4BF]/20 sm:w-auto"
+              >
+                <span>{lang === 'bn' ? 'তুলনা দেখুন' : 'View Comparison'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </section>
         )}
 
@@ -592,14 +864,43 @@ export function ProductDetailPage() {
                       “{rev.text}”
                     </p>
                   </div>
-                  <p className="font-display mt-4 border-t border-white/[0.06] pt-3 text-[13.5px] font-semibold text-[#F4F1EA]">
-                    {rev.name}
-                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                    <p className="font-display text-[13.5px] font-semibold text-[#F4F1EA]">
+                      {rev.name}
+                    </p>
+                    {rev.verifiedPurchase && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{lang === 'bn' ? 'যাচাইকৃত ক্রেতা' : 'Verified Buyer'}</span>
+                      </span>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
           </section>
         )}
+
+        {/* Product Changelog & Roadmap Link */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/[0.06] bg-[#12181F] px-5 py-4">
+          <div>
+            <p className="font-display text-[15px] font-bold text-[#F4F1EA]">
+              {lang === 'bn' ? 'নতুন যা এলো' : "What's New"}
+            </p>
+            <p className="mt-0.5 text-[13px] text-[#9AA7B0]">
+              {lang === 'bn'
+                ? `${product.name}-এর সর্বশেষ আপডেট, ফিক্স ও রোডম্যাপ দেখুন।`
+                : `View the latest updates, fixes, and roadmap for ${product.name}.`}
+            </p>
+          </div>
+          <Link
+            to={`/changelog?product=${encodeURIComponent(product.slug)}`}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-4 py-2 text-[13px] font-semibold text-[#2DD4BF] transition-colors hover:bg-[#2DD4BF]/15"
+          >
+            <span>{lang === 'bn' ? 'আপডেট দেখুন' : 'View Updates'}</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
 
         {/* Product Questions & Answers */}
         <ProductQaSection productSlug={product.slug} />
@@ -631,11 +932,11 @@ export function ProductDetailPage() {
               {hasPrice ? (
                 <div className="flex items-baseline gap-2">
                   <span className="font-display text-[19px] font-extrabold text-[#E9A426] tabular-nums">
-                    {formatTaka(product.price)}
+                    {formatTaka(effectivePrice)}
                   </span>
                   {hasOldPrice && (
                     <span className="text-[12px] text-[#9AA7B0]/70 line-through tabular-nums">
-                      {formatTaka(product.oldPrice)}
+                      {formatTaka(compareOldPrice)}
                     </span>
                   )}
                 </div>
@@ -649,6 +950,14 @@ export function ProductDetailPage() {
             {hasPrice ? (
               <Link
                 to={`/checkout/${product.slug}`}
+                onClick={() => {
+                  void trackPublicEvent({
+                    eventType: 'cta_click',
+                    pagePath: `/product/${product.slug}`,
+                    targetId: product.slug,
+                    targetLabel: product.name,
+                  });
+                }}
                 className="bg-gradient-accent inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[14px] font-semibold text-[#0B0F14] shadow-[0_6px_22px_rgba(45,212,191,0.28)]"
               >
                 <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -659,6 +968,14 @@ export function ProductDetailPage() {
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => {
+                  void trackPublicEvent({
+                    eventType: 'whatsapp_click',
+                    pagePath: `/product/${product.slug}`,
+                    targetId: product.slug,
+                    targetLabel: product.name,
+                  });
+                }}
                 className="bg-gradient-accent inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[13.5px] font-semibold text-[#0B0F14]"
               >
                 <WhatsAppIcon className="h-4 w-4 shrink-0" />

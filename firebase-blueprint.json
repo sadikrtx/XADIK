@@ -130,6 +130,67 @@
         "servicePackages": {
           "type": "array",
           "description": "Optional owner-managed list of up to 6 service pricing packages (empty by default)"
+        },
+        "faviconUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional custom favicon URL"
+        },
+        "ogImageUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional custom OG share image URL"
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "Optional maintenance mode toggle"
+        },
+        "voiceDemoUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional Xona live voice demo endpoint URL (empty opens Demo Booking popup)"
+        },
+        "calcHourlyValue": {
+          "type": "number",
+          "description": "Optional owner-configured hourly value in BDT for PayVerify ROI calculator (0 hides taka claim)"
+        },
+        "calcAiAutomationPercent": {
+          "type": "number",
+          "description": "Optional owner-configured AI automation percentage (0-100) for XADIK AI ROI calculator (0 hides percent claim)"
+        },
+        "aiChatEndpoint": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional public XADIK AI chat endpoint URL (empty runs honest FAQ mode from live Firestore data)"
+        },
+        "aiChatWidgetKey": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional public XADIK AI widget identifier (never store server secrets here)"
+        },
+        "quoteSettings": {
+          "type": "object",
+          "description": "Optional owner-configured base prices, feature add-ons, and urgent multiplier for Instant Quote Builder"
+        },
+        "paymentProofWallEnabled": {
+          "type": "boolean",
+          "description": "Optional owner toggle to show or hide the Payment Proof Wall globally"
+        },
+        "metricsConfig": {
+          "type": "object",
+          "description": "Optional visibility toggles for live Home metrics counters (totalOrders, deliveredOrders, products, projects, hideZeroSales)"
+        },
+        "renewalSettings": {
+          "type": "object",
+          "description": "Optional renewal reminder channel configuration (WhatsApp manual queue, optional SMS/Email webhook endpoints)"
+        },
+        "referralSettings": {
+          "type": "object",
+          "description": "Optional owner-controlled referral/affiliate commission rates, buyer discount, and minimum payout settings"
+        },
+        "firstOrderCouponSettings": {
+          "type": "object",
+          "description": "Optional first-order auto-coupon generator settings controlled by owner"
         }
       },
       "required": [
@@ -237,9 +298,9 @@
         },
         "type": {
           "type": "string",
-          "enum": ["contact", "demo"],
+          "enum": ["contact", "demo", "ai-chat", "quote"],
           "maxLength": 16,
-          "description": "Optional message type: standard contact or free demo booking"
+          "description": "Optional message type: standard contact, free demo booking, AI chat lead, or instant project quote"
         },
         "demoProduct": {
           "type": "string",
@@ -328,7 +389,10 @@
         "duration": { "type": "string", "maxLength": 160 },
         "accountType": { "type": "string", "maxLength": 160 },
         "deliveryMethod": { "type": "string", "maxLength": 160 },
-        "warranty": { "type": "string", "maxLength": 160 }
+        "warranty": { "type": "string", "maxLength": 160 },
+        "demoUrl": { "type": "string", "maxLength": 1000, "description": "Optional live interactive demo URL embedded inside phone frame" },
+        "demoPosterUrl": { "type": "string", "maxLength": 1000, "description": "Optional poster preview image URL for phone demo frame" },
+        "onboardingSteps": { "type": "array", "description": "Optional list of up to 12 post-purchase onboarding checklist steps" }
       },
       "required": ["slug", "name", "price", "deliveryType", "active"]
     },
@@ -384,6 +448,21 @@
         "sender": { "type": "string", "maxLength": 40 },
         "deliveryInfo": { "type": "string", "maxLength": 2000 },
         "manualOrder": { "type": "boolean" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "renewedFromOrderId": { "type": "string", "maxLength": 20 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "lastReminderMilestone": { "type": "string", "maxLength": 20 },
+        "renewalReminderSentAt": { "type": "string", "format": "date-time" },
+        "renewalReminderCount": { "type": "number" },
+        "referrerUid": { "type": "string", "maxLength": 128 },
+        "referralDiscountAmount": { "type": "number" },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "campaignDiscountAmount": { "type": "number" },
+        "bundleProductSlugs": { "type": "array", "description": "Optional product slugs included in a bundle purchase" },
+        "bundleProductNames": { "type": "array", "description": "Optional product names included in a bundle purchase" },
+        "reviewSubmittedAt": { "type": "string", "format": "date-time" },
+        "reviewReminderSentAt": { "type": "string", "format": "date-time" },
+        "reviewReminderCount": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "paidAt": { "type": "string", "format": "date-time" },
         "deliveredAt": { "type": "string", "format": "date-time" },
@@ -435,6 +514,10 @@
         },
         "featured": { "type": "boolean" },
         "reply": { "type": "string", "maxLength": 1000 },
+        "verifiedPurchase": { "type": "boolean" },
+        "orderId": { "type": "string", "maxLength": 24 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "source": { "type": "string", "enum": ["portal", "public"], "maxLength": 16 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "productId", "productName", "rating", "text", "status", "createdAt"]
@@ -549,6 +632,346 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["note", "updatedAt"]
+    },
+    "ServiceStatus": {
+      "title": "ServiceStatus",
+      "description": "Real server-checked uptime and health configuration for an own XADIK product",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "healthUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["unchecked", "up", "slow", "down"], "maxLength": 16 },
+        "latencyMs": { "type": "number" },
+        "lastCheckedAt": { "type": "string", "format": "date-time" },
+        "totalChecks30d": { "type": "number" },
+        "upChecks30d": { "type": "number" },
+        "uptime30d": { "type": "number" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "status", "totalChecks30d", "upChecks30d", "sortOrder"]
+    },
+    "StatusIncident": {
+      "title": "StatusIncident",
+      "description": "Owner-managed service status incident entry shown on /status",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "noteBn": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "noteEn": { "type": "string", "maxLength": 1000 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productName", "date", "noteBn", "resolved", "createdAt"]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Strictly masked public payment proof projection derived from real paid/delivered orders (never contains full phone or full name)",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "productSlug": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["", "bkash", "nagad", "rocket", "upay"], "maxLength": 20 },
+        "maskedBuyer": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "hidden": { "type": "boolean" }
+      },
+      "required": ["orderId", "productName", "amount", "paymentMethod", "maskedBuyer", "paidAt", "hidden"]
+    },
+    "PublicMetrics": {
+      "title": "PublicMetrics",
+      "description": "Public aggregate order and delivery counters synced from real orders",
+      "type": "object",
+      "properties": {
+        "totalOrders": { "type": "number" },
+        "deliveredOrders": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalOrders", "deliveredOrders", "updatedAt"]
+    },
+    "ChangelogEntry": {
+      "title": "ChangelogEntry",
+      "description": "Per-product public update entry displayed on /changelog",
+      "type": "object",
+      "properties": {
+        "productSlug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "type": { "type": "string", "enum": ["new", "improvement", "fix"], "maxLength": 20 },
+        "titleBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "linesBn": { "type": "array" },
+        "linesEn": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productSlug", "productName", "date", "type", "titleBn", "linesBn", "createdAt"]
+    },
+    "RoadmapItem": {
+      "title": "RoadmapItem",
+      "description": "Public roadmap feature item with atomic one-vote-per-device support",
+      "type": "object",
+      "properties": {
+        "productSlug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titleBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "descriptionBn": { "type": "string", "maxLength": 500 },
+        "descriptionEn": { "type": "string", "maxLength": 500 },
+        "column": { "type": "string", "enum": ["in-progress", "soon", "considering"], "maxLength": 20 },
+        "votes": { "type": "number" },
+        "lastVoterId": { "type": "string", "maxLength": 64 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productSlug", "productName", "titleBn", "column", "votes", "sortOrder", "createdAt"]
+    },
+    "RoadmapVoter": {
+      "title": "RoadmapVoter",
+      "description": "Device voter sentinel preventing duplicate votes on a roadmap item",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 12, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "createdAt"]
+    },
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Authenticated customer portal profile, notification channel preferences, linked guest orders, and per-product onboarding step progress",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "linkedOrderIds": { "type": "array" },
+        "notifyChannels": { "type": "object" },
+        "onboardingProgress": { "type": "object" },
+        "affiliateCode": { "type": "string", "maxLength": 24 },
+        "referredByCode": { "type": "string", "maxLength": 24 },
+        "referredByUid": { "type": "string", "maxLength": 128 },
+        "referredAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "phone", "linkedOrderIds", "notifyChannels", "onboardingProgress"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Authenticated customer support ticket with conversation thread synced with Admin Inbox",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "productSlug": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "orderId": { "type": "string", "maxLength": 24 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "screenshotUrl": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "answered", "closed"], "maxLength": 20 },
+        "messages": { "type": "array" },
+        "unreadByAdmin": { "type": "boolean" },
+        "unreadByCustomer": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerUid", "customerName", "customerEmail", "customerPhone", "productSlug", "productName", "subject", "description", "status", "messages", "unreadByAdmin", "unreadByCustomer", "createdAt", "updatedAt"]
+    },
+    "AffiliateProfile": {
+      "title": "AffiliateProfile",
+      "description": "Publicly resolvable customer affiliate code & real aggregated click/signup/order stats (no private phone PII)",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "clicks": { "type": "number" },
+        "signups": { "type": "number" },
+        "paidOrders": { "type": "number" },
+        "totalEarned": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "clicks", "signups", "paidOrders", "totalEarned", "createdAt", "updatedAt"]
+    },
+    "ReferralCommission": {
+      "title": "ReferralCommission",
+      "description": "Per-order referral commission ledger entry keyed by orderId",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 24 },
+        "referrerUid": { "type": "string", "maxLength": 128 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "buyerPhone": { "type": "string", "maxLength": 20 },
+        "buyerEmail": { "type": "string", "maxLength": 160 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productSlug": { "type": "string", "maxLength": 100 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 40 },
+        "orderAmount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "reversed"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "referrerUid", "referralCode", "productId", "orderAmount", "commissionAmount", "status", "createdAt", "updatedAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Customer affiliate payout request (bKash/Nagad)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "affiliateCode": { "type": "string", "maxLength": 24 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "method": { "type": "string", "enum": ["bkash", "nagad"], "maxLength": 16 },
+        "accountNumber": { "type": "string", "minLength": 11, "maxLength": 20 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "rejected"], "maxLength": 16 },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "affiliateCode", "method", "accountNumber", "amount", "status", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Owner-configured Flash Sale or Bundle Offer campaign",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["flash_sale", "bundle"], "maxLength": 20 },
+        "titleBn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleEn": { "type": "string", "maxLength": 140 },
+        "active": { "type": "boolean" },
+        "targetScope": { "type": "string", "enum": ["product", "category", "all"], "maxLength": 20 },
+        "productSlug": { "type": "string", "maxLength": 100 },
+        "productCategory": { "type": "string", "maxLength": 40 },
+        "discountPercent": { "type": "number" },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "bundleProductSlugs": { "type": "array" },
+        "bundlePrice": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "titleBn", "active", "createdAt", "updatedAt"]
+    },
+    "AbandonedCheckout": {
+      "title": "AbandonedCheckout",
+      "description": "Opt-in abandoned checkout recovery record (created only when valid phone + explicit WhatsApp reminder consent)",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "productSlug": { "type": "string", "maxLength": 100 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "amount": { "type": "number" },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "buyerPhone": { "type": "string", "maxLength": 20 },
+        "buyerEmail": { "type": "string", "maxLength": 160 },
+        "consent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "reminded", "converted", "dismissed"], "maxLength": 20 },
+        "remindedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productSlug", "productName", "amount", "buyerPhone", "consent", "status", "createdAt", "updatedAt"]
+    },
+    "FirstOrderClaim": {
+      "title": "FirstOrderClaim",
+      "description": "Single-use sentinel keyed by normalized phone preventing duplicate first-order coupon claims",
+      "type": "object",
+      "properties": {
+        "claimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimed", "createdAt"]
+    },
+    "LandingPage": {
+      "title": "LandingPage",
+      "description": "Audience-specific SEO landing page published at /lp/:slug",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "published": { "type": "boolean" },
+        "audienceTagBn": { "type": "string", "maxLength": 120 },
+        "audienceTagEn": { "type": "string", "maxLength": 120 },
+        "heroTitleBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "heroTitleEn": { "type": "string", "maxLength": 200 },
+        "heroSubtitleBn": { "type": "string", "maxLength": 500 },
+        "heroSubtitleEn": { "type": "string", "maxLength": 500 },
+        "problemTitleBn": { "type": "string", "maxLength": 140 },
+        "problemTitleEn": { "type": "string", "maxLength": 140 },
+        "problemTextBn": { "type": "string", "maxLength": 1500 },
+        "problemTextEn": { "type": "string", "maxLength": 1500 },
+        "solutionTitleBn": { "type": "string", "maxLength": 140 },
+        "solutionTitleEn": { "type": "string", "maxLength": 140 },
+        "solutionTextBn": { "type": "string", "maxLength": 1500 },
+        "solutionTextEn": { "type": "string", "maxLength": 1500 },
+        "linkedProductSlug": { "type": "string", "maxLength": 100 },
+        "ctaLabelBn": { "type": "string", "maxLength": 80 },
+        "ctaLabelEn": { "type": "string", "maxLength": 80 },
+        "faqs": { "type": "array" },
+        "seoDescriptionBn": { "type": "string", "maxLength": 320 },
+        "seoDescriptionEn": { "type": "string", "maxLength": 320 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "published", "audienceTagBn", "audienceTagEn", "heroTitleBn", "heroTitleEn", "heroSubtitleBn", "heroSubtitleEn", "problemTitleBn", "problemTitleEn", "problemTextBn", "problemTextEn", "solutionTitleBn", "solutionTitleEn", "solutionTextBn", "solutionTextEn", "ctaLabelBn", "ctaLabelEn", "faqs", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Double-opt-in blog newsletter subscriber (admin-only reads)",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "sourcePath": { "type": "string", "maxLength": 160 },
+        "lang": { "type": "string", "enum": ["bn", "en"], "maxLength": 8 },
+        "doubleOptInConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["subscribed", "unsubscribed"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "sourcePath", "lang", "doubleOptInConsent", "status", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Zero-PII anonymous event for conversion funnel, A/B testing, and click analytics",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["view", "cta_click", "whatsapp_click", "demo_book", "quote_submit", "checkout_start", "purchase"], "maxLength": 32 },
+        "variant": { "type": "string", "enum": ["A", "B"], "maxLength": 4 },
+        "pagePath": { "type": "string", "maxLength": 160 },
+        "targetId": { "type": "string", "maxLength": 120 },
+        "targetLabel": { "type": "string", "maxLength": 140 },
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "variant", "pagePath", "targetId", "targetLabel", "dateKey", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable owner action log for Admin mutations",
+      "type": "object",
+      "properties": {
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
     }
   },
   "firestore": {
@@ -616,9 +1039,85 @@
       "schema": { "$ref": "#/entities/CustomerNote" },
       "description": "Admin-only internal customer notes keyed by normalized phone"
     },
+    "/serviceStatus/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceStatus" },
+      "description": "Real server-checked product uptime and health status readable publicly and managed by admin/worker"
+    },
+    "/statusIncidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/StatusIncident" },
+      "description": "Publicly readable status incident history managed by verified owners"
+    },
+    "/paymentProofs/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentProof" },
+      "description": "Strictly masked public payment proofs (hidden == false readable publicly; managed by admin/worker)"
+    },
+    "/publicStats/{docId}": {
+      "schema": { "$ref": "#/entities/PublicMetrics" },
+      "description": "Public live order/delivery aggregate counters at /publicStats/metrics"
+    },
+    "/changelog/{entryId}": {
+      "schema": { "$ref": "#/entities/ChangelogEntry" },
+      "description": "Publicly readable product changelog timeline managed by verified owners"
+    },
+    "/roadmap/{itemId}": {
+      "schema": { "$ref": "#/entities/RoadmapItem" },
+      "description": "Publicly readable roadmap board with atomic one-vote-per-device counter updates"
+    },
+    "/roadmap/{itemId}/voters/{deviceId}": {
+      "schema": { "$ref": "#/entities/RoadmapVoter" },
+      "description": "One-vote-per-device sentinel documents enforcing atomic voting on roadmap items"
+    },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Trusted admin role lookup collection"
+    },
+    "/customers/{uid}": {
+      "schema": { "$ref": "#/entities/CustomerProfile" },
+      "description": "Authenticated customer portal profiles keyed by Firebase Auth uid"
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer portal support tickets and threads synced with Admin Inbox"
+    },
+    "/affiliateProfiles/{code}": {
+      "schema": { "$ref": "#/entities/AffiliateProfile" },
+      "description": "Customer referral codes & real tracking counters"
+    },
+    "/referralCommissions/{orderId}": {
+      "schema": { "$ref": "#/entities/ReferralCommission" },
+      "description": "Commission ledger records created on paid/delivered orders and reversed on refund"
+    },
+    "/payoutRequests/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "Affiliate payout withdrawal requests managed by owner"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Flash sales and bundle offer campaigns"
+    },
+    "/abandonedCheckouts/{checkoutId}": {
+      "schema": { "$ref": "#/entities/AbandonedCheckout" },
+      "description": "Opt-in abandoned checkout queue for WhatsApp follow-up"
+    },
+    "/firstOrderClaims/{phone}": {
+      "schema": { "$ref": "#/entities/FirstOrderClaim" },
+      "description": "First-order coupon single-claim guard keyed by 11-digit phone"
+    },
+    "/landingPages/{slug}": {
+      "schema": { "$ref": "#/entities/LandingPage" },
+      "description": "Owner-authored audience SEO landing pages at /lp/:slug"
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Blog newsletter double-opt-in subscribers (admin-only reads)"
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Zero-PII anonymous funnel and Hero A/B click events"
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable audit trail of key Admin mutations"
     }
   }
 }

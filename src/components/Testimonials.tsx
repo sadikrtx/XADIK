@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Loader2, Quote, Star, X } from 'lucide-react';
+import { Check, CheckCircle2, Loader2, Quote, Star, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -269,10 +269,18 @@ export function Testimonials() {
                 >
                   {getInitials(review.name)}
                 </div>
-                <div className="min-w-0">
-                  <p className="font-display truncate text-[14px] font-semibold text-[#F4F1EA]">
-                    {review.name}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-display truncate text-[14px] font-semibold text-[#F4F1EA]">
+                      {review.name}
+                    </p>
+                    {review.verifiedPurchase && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#2DD4BF]">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>যাচাইকৃত ক্রেতা</span>
+                      </span>
+                    )}
+                  </div>
                   {review.productName && (
                     <p className="mt-0.5 truncate text-[12px] font-medium text-[#2DD4BF]">
                       {review.productName}
@@ -310,10 +318,18 @@ export function Testimonials() {
                 >
                   {getInitials(displayedReviews[0].name)}
                 </div>
-                <div className="min-w-0">
-                  <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
-                    {displayedReviews[0].name}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                      {displayedReviews[0].name}
+                    </p>
+                    {displayedReviews[0].verifiedPurchase && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>যাচাইকৃত ক্রেতা</span>
+                      </span>
+                    )}
+                  </div>
                   {displayedReviews[0].productName && (
                     <p className="mt-0.5 truncate text-[13px] font-medium text-[#2DD4BF]">
                       {displayedReviews[0].productName}
@@ -349,10 +365,18 @@ export function Testimonials() {
                   >
                     {getInitials(displayedReviews[0].name)}
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
-                      {displayedReviews[0].name}
-                    </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display truncate text-[15px] font-bold text-[#F4F1EA]">
+                        {displayedReviews[0].name}
+                      </p>
+                      {displayedReviews[0].verifiedPurchase && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
+                          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>যাচাইকৃত ক্রেতা</span>
+                        </span>
+                      )}
+                    </div>
                     {displayedReviews[0].productName && (
                       <p className="mt-0.5 truncate text-[13px] font-medium text-[#2DD4BF]">
                         {displayedReviews[0].productName}
@@ -394,10 +418,18 @@ export function Testimonials() {
                       >
                         {getInitials(review.name)}
                       </div>
-                      <div className="min-w-0">
-                        <p className="font-display truncate text-[13.5px] font-semibold text-[#F4F1EA]">
-                          {review.name}
-                        </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-display truncate text-[13.5px] font-semibold text-[#F4F1EA]">
+                            {review.name}
+                          </p>
+                          {review.verifiedPurchase && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#2DD4BF]">
+                              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>যাচাইকৃত ক্রেতা</span>
+                            </span>
+                          )}
+                        </div>
                         {review.productName && (
                           <p className="mt-0.5 truncate text-[12px] font-medium text-[#2DD4BF]">
                             {review.productName}

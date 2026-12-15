@@ -89,3 +89,64 @@ export async function submitDemoBooking(input: DemoBookingInput): Promise<string
     handleFirestoreError(error, OperationType.CREATE, MESSAGES_COLLECTION);
   }
 }
+
+export interface LeadSubmissionInput {
+  name: string;
+  phone: string;
+  message: string;
+}
+
+/**
+ * Saves a lead captured inside the XADIK AI chat widget with `type: 'ai-chat'`.
+ */
+export async function submitAiChatLead(input: LeadSubmissionInput): Promise<string> {
+  const sanitizedName = input.name.trim().slice(0, 120);
+  const sanitizedPhone = normalizeBdMobile(input.phone).slice(0, 20);
+  const sanitizedMessage = input.message.trim().slice(0, 2000);
+
+  if (!sanitizedName || !BD_MOBILE_PATTERN.test(sanitizedPhone)) {
+    throw new Error('Invalid AI chat lead payload.');
+  }
+
+  try {
+    const docRef = await addDoc(collection(db, MESSAGES_COLLECTION), {
+      name: sanitizedName,
+      phone: sanitizedPhone,
+      message: sanitizedMessage,
+      type: 'ai-chat',
+      status: 'unread',
+      createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, MESSAGES_COLLECTION);
+  }
+}
+
+/**
+ * Saves a custom project quote request with full breakdown and `type: 'quote'`.
+ */
+export async function submitQuoteRequest(input: LeadSubmissionInput): Promise<string> {
+  const sanitizedName = input.name.trim().slice(0, 120);
+  const sanitizedPhone = normalizeBdMobile(input.phone).slice(0, 20);
+  const sanitizedMessage = input.message.trim().slice(0, 2000);
+
+  if (!sanitizedName || !BD_MOBILE_PATTERN.test(sanitizedPhone)) {
+    throw new Error('Invalid quote request payload.');
+  }
+
+  try {
+    const docRef = await addDoc(collection(db, MESSAGES_COLLECTION), {
+      name: sanitizedName,
+      phone: sanitizedPhone,
+      message: sanitizedMessage,
+      type: 'quote',
+      status: 'unread',
+      createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, MESSAGES_COLLECTION);
+  }
+}
+

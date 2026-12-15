@@ -123,10 +123,49 @@ function buildCorsHeaders(allowedOrigin) {
   return {
     'Access-Control-Allow-Origin': clean,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
+}
+
+function maskBuyerNamePhoneServer(buyerName, buyerPhone) {
+  const firstToken = typeof buyerName === 'string' ? buyerName.trim().split(/\s+/)[0] || '' : '';
+  const safeFirstName = firstToken.replace(/[0-9০-৯+@]/g, '').trim().slice(0, 24) || 'ক্রেতা';
+  const digits = typeof buyerPhone === 'string' ? buyerPhone.replace(/\D/g, '') : '';
+  const last4 = digits.length >= 4 ? digits.slice(-4) : '';
+  return last4 ? `${safeFirstName} ••••${last4}` : `${safeFirstName} ••••`;
+}
+
+function isSafePublicHealthUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === '::1' ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    host.startsWith('169.254.') ||
+    host.startsWith('0.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^\[?(fc|fd|fe80)/i.test(host)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function timingSafeEqual(a, b) {
@@ -758,6 +797,42 @@ async function handleWebhook(request, env) {
           }
         }
 
+        // Sync strictly masked Payment Proof projection (never exposes full phone or full name)
+        try {
+          const existingProof = await firestoreGetDoc(
+            env,
+            token,
+            `paymentProofs/${encodeURIComponent(orderId)}`
+          );
+          const preserveHidden = existingProof?.data?.hidden === true;
+          const proofAmount = Math.max(1, Math.round(Number(order.amount) || 0));
+          await firestorePatchFields(env, token, `paymentProofs/${encodeURIComponent(orderId)}`, {
+            orderId,
+            productName: typeof order.productName === 'string' ? order.productName.slice(0, 140) : '',
+            productSlug: typeof order.productSlug === 'string' ? order.productSlug.slice(0, 100) : '',
+            amount: proofAmount,
+            paymentMethod: resolvedMethod,
+            maskedBuyer: maskBuyerNamePhoneServer(order.buyerName, order.buyerPhone),
+            paidAt: webhookPaidAt,
+            hidden: preserveHidden,
+          });
+          if (nextStatus === 'delivered') {
+            const metricsDoc = await firestoreGetDoc(env, token, 'publicStats/metrics');
+            const prevTotal = Math.max(0, Math.floor(Number(metricsDoc?.data?.totalOrders) || 0));
+            const prevDelivered = Math.max(
+              0,
+              Math.floor(Number(metricsDoc?.data?.deliveredOrders) || 0)
+            );
+            await firestorePatchFields(env, token, 'publicStats/metrics', {
+              totalOrders: Math.max(prevTotal, prevDelivered + 1),
+              deliveredOrders: prevDelivered + 1,
+              updatedAt: new Date(),
+            });
+          }
+        } catch {
+          // Non-fatal proof wall / metrics sync
+        }
+
         // Fire-and-forget optional owner alert webhook when enabled in settings/alerts
         try {
           const alertsDoc = await firestoreGetDoc(env, token, 'settings/alerts');
@@ -789,12 +864,133 @@ async function handleWebhook(request, env) {
   }
 }
 
+async function firestoreListCollection(env, token, collectionName) {
+  const { baseUrl } = getFirestoreRoot(env);
+  const res = await fetch(`${baseUrl}/${encodeURIComponent(collectionName)}?pageSize=50`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Firestore list failed (${res.status})`);
+  }
+  const json = await res.json();
+  const docs = Array.isArray(json.documents) ? json.documents : [];
+  return docs.map((doc) => ({
+    id: String(doc.name || '').split('/').pop() || '',
+    data: fromFirestoreFields(doc.fields || {}),
+  }));
+}
+
+async function pingServiceUrl(healthUrl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(healthUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'XADIK-StatusMonitor/1.0' },
+    });
+    const latencyMs = Math.max(0, Date.now() - startedAt);
+    if (res.status >= 200 && res.status < 400) {
+      return {
+        status: latencyMs > 2500 ? 'slow' : 'up',
+        latencyMs,
+      };
+    }
+    return { status: 'down', latencyMs };
+  } catch {
+    return { status: 'down', latencyMs: Math.max(0, Date.now() - startedAt) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runScheduledHealthChecks(env) {
+  const token = await getGoogleAccessToken(env);
+  const docs = await firestoreListCollection(env, token, 'serviceStatus');
+  let checkedCount = 0;
+
+  for (const item of docs) {
+    const healthUrl = typeof item.data.healthUrl === 'string' ? item.data.healthUrl.trim() : '';
+    if (!item.id || !SAFE_DOC_ID_REGEX.test(item.id) || !isSafePublicHealthUrl(healthUrl)) {
+      continue;
+    }
+    const result = await pingServiceUrl(healthUrl);
+    const prevTotal = Math.max(0, Math.floor(Number(item.data.totalChecks30d) || 0));
+    const prevUp = Math.max(0, Math.min(prevTotal, Math.floor(Number(item.data.upChecks30d) || 0)));
+    // Rolling 30-day cap (8640 checks at 5-minute intervals)
+    const maxWindow = 8640;
+    const isReachable = result.status === 'up' || result.status === 'slow';
+    let nextTotal = prevTotal + 1;
+    let nextUp = prevUp + (isReachable ? 1 : 0);
+    if (nextTotal > maxWindow) {
+      const ratio = prevUp / Math.max(1, prevTotal);
+      nextTotal = maxWindow;
+      nextUp = Math.max(0, Math.min(maxWindow, Math.round(ratio * (maxWindow - 1)) + (isReachable ? 1 : 0)));
+    }
+    const uptime30d = Math.round((nextUp / Math.max(1, nextTotal)) * 10000) / 100;
+
+    await firestorePatchFields(env, token, `serviceStatus/${encodeURIComponent(item.id)}`, {
+      status: result.status,
+      latencyMs: result.latencyMs,
+      lastCheckedAt: new Date(),
+      totalChecks30d: nextTotal,
+      upChecks30d: nextUp,
+      uptime30d,
+    });
+    checkedCount += 1;
+  }
+
+  return checkedCount;
+}
+
+async function verifyAdminBearerToken(env, bearerToken) {
+  if (!bearerToken || bearerToken.length < 20) return false;
+  try {
+    const { baseUrl } = getFirestoreRoot(env);
+    // Firestore verifies the Firebase ID token signature AND evaluates settings/admin allow get: if isAdmin()
+    const res = await fetch(`${baseUrl}/settings/admin`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function handleManualHealthCheck(request, env) {
+  const allowedOrigin = normalizeOrigin(env.ALLOWED_ORIGIN);
+  const requestOrigin = normalizeOrigin(request.headers.get('Origin') || '');
+  const corsHeaders = buildCorsHeaders(allowedOrigin);
+
+  if (!allowedOrigin || (requestOrigin && requestOrigin !== allowedOrigin)) {
+    return jsonResponse({ error: 'Origin not allowed' }, 403, corsHeaders);
+  }
+
+  const authHeader = (request.headers.get('Authorization') || '').trim();
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const isAuthorized = await verifyAdminBearerToken(env, bearer);
+  if (!isAuthorized) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, corsHeaders);
+  }
+
+  try {
+    const checked = await runScheduledHealthChecks(env);
+    return jsonResponse({ ok: true, checked }, 200, corsHeaders);
+  } catch {
+    return jsonResponse({ error: 'Health check failed' }, 502, corsHeaders);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
-    if (request.method === 'OPTIONS' && path === '/create-session') {
+    if (request.method === 'OPTIONS' && (path === '/create-session' || path === '/health-check')) {
       const allowedOrigin = normalizeOrigin(env.ALLOWED_ORIGIN);
       const requestOrigin = normalizeOrigin(request.headers.get('Origin') || '');
       if (!allowedOrigin || requestOrigin !== allowedOrigin) {
@@ -818,6 +1014,14 @@ export default {
       return handleWebhook(request, env);
     }
 
+    if (request.method === 'POST' && path === '/health-check') {
+      return handleManualHealthCheck(request, env);
+    }
+
     return jsonResponse({ error: 'Not found' }, 404);
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runScheduledHealthChecks(env));
   },
 };
