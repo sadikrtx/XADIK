@@ -11,16 +11,28 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { normalizeOrder, type Order, type PaymentMethod } from '../types/order';
 import type { Product } from '../types/product';
 import { isValidEmail, isValidOrderPhone, normalizeOrderPhone } from '../utils/format';
+import { getCouponByCode } from './couponsService';
 import { getProductBySlugFresh } from './productsService';
+import { normalizeCouponCode, validateCouponForAmount } from '../types/adminGrowth';
 
 const ORDERS_COLLECTION = 'orders';
 const ORDER_ID_PATTERN = /^XD-[0-9]{6}$/;
 
 export class CheckoutOrderError extends Error {
-  code: 'PRODUCT_UNAVAILABLE' | 'PRICE_NOT_SET' | 'INVALID_INPUT' | 'ORDER_CREATE_FAILED';
+  code:
+    | 'PRODUCT_UNAVAILABLE'
+    | 'PRICE_NOT_SET'
+    | 'INVALID_INPUT'
+    | 'INVALID_COUPON'
+    | 'ORDER_CREATE_FAILED';
 
   constructor(
-    code: 'PRODUCT_UNAVAILABLE' | 'PRICE_NOT_SET' | 'INVALID_INPUT' | 'ORDER_CREATE_FAILED',
+    code:
+      | 'PRODUCT_UNAVAILABLE'
+      | 'PRICE_NOT_SET'
+      | 'INVALID_INPUT'
+      | 'INVALID_COUPON'
+      | 'ORDER_CREATE_FAILED',
     message: string
   ) {
     super(message);
@@ -34,12 +46,16 @@ export interface CreatePendingOrderInput {
   buyerName: string;
   buyerPhone: string;
   buyerEmail: string;
+  couponCode?: string;
 }
 
 export interface CreatedOrderResult {
   orderId: string;
   product: Product;
   amount: number;
+  couponCode: string;
+  discountAmount: number;
+  referralCode: string;
 }
 
 function randomSixDigits(): string {
@@ -77,7 +93,7 @@ export async function generateUniqueOrderId(): Promise<string> {
 
 /**
  * Creates ONE pending order document in Firestore BEFORE any payment step.
- * Always reads the product FRESH from Firestore and blocks inactive or price-0 products.
+ * Always reads the product (and optional coupon) FRESH from Firestore and recomputes price safely.
  */
 export async function createPendingOrder(
   input: CreatePendingOrderInput
@@ -99,6 +115,26 @@ export async function createPendingOrder(
     throw new CheckoutOrderError('PRICE_NOT_SET', 'Product price is not set.');
   }
 
+  let appliedCouponCode = '';
+  let appliedReferralCode = '';
+  let discountAmount = 0;
+  let finalAmount = freshProduct.price;
+
+  const rawCoupon = input.couponCode ? normalizeCouponCode(input.couponCode) : '';
+  if (rawCoupon) {
+    const freshCoupon = await getCouponByCode(rawCoupon);
+    const check = validateCouponForAmount(freshCoupon, freshProduct.price, new Date(), buyerPhone);
+    if (!check.ok) {
+      throw new CheckoutOrderError('INVALID_COUPON', check.reason);
+    }
+    appliedCouponCode = check.coupon.code;
+    if (check.coupon.isReferral) {
+      appliedReferralCode = check.coupon.code;
+    }
+    discountAmount = check.discountAmount;
+    finalAmount = check.finalAmount;
+  }
+
   const orderId = await generateUniqueOrderId();
   const orderPath = `${ORDERS_COLLECTION}/${orderId}`;
   const orderRef = doc(db, ORDERS_COLLECTION, orderId);
@@ -110,7 +146,10 @@ export async function createPendingOrder(
     buyerName,
     buyerPhone,
     buyerEmail,
-    amount: freshProduct.price,
+    amount: finalAmount,
+    couponCode: appliedCouponCode,
+    discountAmount,
+    referralCode: appliedReferralCode,
     deliveryType: freshProduct.deliveryType,
     status: 'pending' as const,
     payverifySessionId: '',
@@ -129,7 +168,10 @@ export async function createPendingOrder(
   return {
     orderId,
     product: freshProduct,
-    amount: freshProduct.price,
+    amount: finalAmount,
+    couponCode: appliedCouponCode,
+    discountAmount,
+    referralCode: appliedReferralCode,
   };
 }
 
@@ -200,3 +242,45 @@ export function subscribeToOrder(
     return () => {};
   }
 }
+
+/**
+ * Looks up an order for the `/my-purchases` form.
+ * Returns the order ONLY when BOTH the normalized Order ID (`XD-######`) and
+ * normalized Bangladesh mobile number match the exact same order document.
+ * Returns `null` on any format mismatch, missing doc, or phone mismatch so callers
+ * can display a single generic not-found message without revealing which field failed.
+ */
+export async function lookupBuyerOrder(
+  rawOrderId: string,
+  rawPhone: string
+): Promise<Order | null> {
+  const cleanOrderId = rawOrderId.trim().toUpperCase();
+  const normalizedPhone = normalizeOrderPhone(rawPhone);
+
+  if (!ORDER_ID_PATTERN.test(cleanOrderId) || !isValidOrderPhone(normalizedPhone)) {
+    return null;
+  }
+
+  const orderPath = `${ORDERS_COLLECTION}/${cleanOrderId}`;
+  try {
+    const snapshot = await getDoc(doc(db, ORDERS_COLLECTION, cleanOrderId));
+    if (!snapshot.exists()) {
+      return null;
+    }
+    const order = normalizeOrder(snapshot.id, snapshot.data());
+    if (!order) {
+      return null;
+    }
+    if (normalizeOrderPhone(order.buyerPhone) !== normalizedPhone) {
+      return null;
+    }
+    return order;
+  } catch (error) {
+    try {
+      handleFirestoreError(error, OperationType.GET, orderPath);
+    } catch {
+      return null;
+    }
+  }
+}
+

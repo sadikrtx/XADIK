@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Check, Clock, Copy, Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ReferralShareCard } from '../components/ReferralShareCard';
 import { sanitizeExternalUrl } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -388,6 +389,11 @@ export function OrderSuccessPage() {
               </div>
             )}
           </div>
+        )}
+
+        {/* Referral Share Card — shown ONLY after order is delivered */}
+        {order.status === 'delivered' && (
+          <ReferralShareCard order={order} onCopied={showToast} />
         )}
 
         {/* Bottom Buttons Row */}

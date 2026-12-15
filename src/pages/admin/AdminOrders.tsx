@@ -1,12 +1,20 @@
-import { ArrowLeft, CheckCircle2, Phone, Search, Send, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, CheckCircle2, Download, Phone, Search, Send, Tag, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { WhatsAppIcon } from '../../components/SocialIcons';
 import {
   completeOrderDelivery,
   markOrderFailed,
   markOrderPaidManual,
   updateOrderDeliveryInfo,
 } from '../../services/adminService';
+import type { AlertSettings } from '../../types/adminGrowth';
 import { getPaymentMethodLabel, type Order, type OrderStatus } from '../../types/order';
+import {
+  buildFollowUpWhatsAppUrl,
+  buildOrdersCsv,
+  buildOrdersCsvFilename,
+  getAbandonedFollowUpOrders,
+} from '../../utils/adminGrowth';
 import { formatOrderDate, formatTaka, normalizeOrderPhone } from '../../utils/format';
 import {
   AdminCopyChip,
@@ -17,7 +25,7 @@ import {
   OrderStatusPill,
 } from './adminUi';
 
-type OrderFilter = 'all' | OrderStatus;
+export type OrderFilter = 'all' | OrderStatus | 'follow-up';
 
 type PendingOwnerAction =
   | { type: 'deliver' }
@@ -29,6 +37,9 @@ type PendingOwnerAction =
 interface AdminOrdersProps {
   orders: Order[];
   selectedOrderId: string | null;
+  alertSettings?: AlertSettings;
+  externalFilter?: OrderFilter | null;
+  onConsumeExternalFilter?: () => void;
   onSelectOrder: (orderId: string | null) => void;
   onToast: (message: string) => void;
 }
@@ -36,6 +47,9 @@ interface AdminOrdersProps {
 export function AdminOrders({
   orders,
   selectedOrderId,
+  alertSettings,
+  externalFilter,
+  onConsumeExternalFilter,
   onSelectOrder,
   onToast,
 }: AdminOrdersProps) {
@@ -44,6 +58,19 @@ export function AdminOrders({
   const [deliveryDraft, setDeliveryDraft] = useState('');
   const [pendingAction, setPendingAction] = useState<PendingOwnerAction>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (externalFilter) {
+      setFilter(externalFilter);
+      onConsumeExternalFilter?.();
+    }
+  }, [externalFilter, onConsumeExternalFilter]);
+
+  const followUpOrders = useMemo(() => getAbandonedFollowUpOrders(orders, 60), [orders]);
+  const followUpIdSet = useMemo(
+    () => new Set(followUpOrders.map((item) => item.order.orderId)),
+    [followUpOrders]
+  );
 
   const selectedOrder = selectedOrderId
     ? orders.find((o) => o.orderId === selectedOrderId) ?? null
@@ -66,7 +93,12 @@ export function AdminOrders({
         await updateOrderDeliveryInfo(selectedOrder.orderId, deliveryDraft);
         onToast('ডেলিভারি তথ্য আপডেট হয়েছে');
       } else if (pendingAction.type === 'mark-paid') {
-        await markOrderPaidManual(selectedOrder.orderId);
+        await markOrderPaidManual(
+          selectedOrder.orderId,
+          alertSettings
+            ? { newOrder: alertSettings.newOrder, webhookUrl: alertSettings.webhookUrl }
+            : undefined
+        );
         onToast('অর্ডার পেইড হিসেবে মার্ক হয়েছে');
       } else if (pendingAction.type === 'mark-failed') {
         await markOrderFailed(selectedOrder.orderId);
@@ -133,6 +165,12 @@ export function AdminOrders({
                   {selectedOrder.orderId}
                 </h1>
                 <OrderStatusPill status={selectedOrder.status} />
+                {selectedOrder.referralCode && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/35 bg-[#2DD4BF]/12 px-2.5 py-1 text-[11px] font-bold leading-none text-[#2DD4BF]">
+                    <Tag className="h-3 w-3" aria-hidden="true" />
+                    <span>রেফারেল</span>
+                  </span>
+                )}
                 <AdminCopyChip
                   value={selectedOrder.orderId}
                   onCopied={() => onToast('অর্ডার আইডি কপি হয়েছে')}
@@ -193,6 +231,31 @@ export function AdminOrders({
                   : '—'}
               </dd>
             </div>
+
+            {(selectedOrder.couponCode || selectedOrder.discountAmount > 0 || selectedOrder.referralCode) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <dt className="text-[#9AA7B0]">
+                  {selectedOrder.referralCode ? 'রেফারেল ও ছাড়' : 'কুপন ও ছাড়'}
+                </dt>
+                <dd className="flex flex-wrap items-center gap-2">
+                  {selectedOrder.referralCode && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/35 bg-[#2DD4BF]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
+                      রেফারেল
+                    </span>
+                  )}
+                  {(selectedOrder.referralCode || selectedOrder.couponCode) && (
+                    <span className="rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2.5 py-0.5 font-mono text-[12px] font-bold text-[#E9A426]">
+                      {selectedOrder.referralCode || selectedOrder.couponCode}
+                    </span>
+                  )}
+                  {selectedOrder.discountAmount > 0 && (
+                    <span className="font-display font-bold text-[#E9A426] tabular-nums">
+                      -{formatTaka(selectedOrder.discountAmount)}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
               <dt className="text-[#9AA7B0]">PayVerify সেশন আইডি</dt>
@@ -295,6 +358,18 @@ export function AdminOrders({
 
             {selectedOrder.status === 'pending' && (
               <>
+                {followUpIdSet.has(selectedOrder.orderId) && buildFollowUpWhatsAppUrl(selectedOrder) && (
+                  <a
+                    href={buildFollowUpWhatsAppUrl(selectedOrder)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border border-[#2DD4BF]/45 bg-[#2DD4BF]/12 px-4 py-2.5 text-[14px] font-semibold text-[#2DD4BF] transition-colors hover:bg-[#2DD4BF]/20 sm:w-auto"
+                  >
+                    <WhatsAppIcon className="h-4 w-4" />
+                    <span>WhatsApp ফলো-আপ</span>
+                  </a>
+                )}
+
                 <button
                   type="button"
                   disabled={busy}
@@ -338,7 +413,11 @@ export function AdminOrders({
   const normalizedPhoneQuery = rawQuery ? normalizeOrderPhone(rawQuery).toLowerCase() : '';
 
   const filteredOrders = orders.filter((o) => {
-    if (filter !== 'all' && o.status !== filter) return false;
+    if (filter === 'follow-up') {
+      if (!followUpIdSet.has(o.orderId)) return false;
+    } else if (filter !== 'all' && o.status !== filter) {
+      return false;
+    }
     if (!rawQuery) return true;
     const matchId = o.orderId.toLowerCase().includes(rawQuery);
     const matchName = o.buyerName.toLowerCase().includes(rawQuery);
@@ -348,21 +427,50 @@ export function AdminOrders({
     return matchId || matchName || matchPhone;
   });
 
-  const filterChips: { id: OrderFilter; label: string }[] = [
+  const filterChips: { id: OrderFilter; label: string; count?: number }[] = [
     { id: 'all', label: 'সব' },
     { id: 'pending', label: 'পেন্ডিং' },
+    { id: 'follow-up', label: 'ফলো-আপ', count: followUpOrders.length },
     { id: 'paid', label: 'পেইড-প্রসেসিং' },
     { id: 'delivered', label: 'ডেলিভার্ড' },
     { id: 'failed', label: 'ফেইলড' },
   ];
 
+  const handleExportCsv = () => {
+    if (filteredOrders.length === 0) return;
+    const csv = buildOrdersCsv(filteredOrders);
+    const filename = buildOrdersCsvFilename();
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onToast(`${filteredOrders.length}টি অর্ডার CSV ডাউনলোড হয়েছে`);
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">অর্ডার</h1>
-        <p className="mt-1 text-[14px] text-[#9AA7B0]">
-          সব অর্ডার দেখুন, পেমেন্ট যাচাই করুন এবং ডেলিভারি সম্পন্ন করুন
-        </p>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-[24px] font-extrabold text-[#F4F1EA]">অর্ডার</h1>
+          <p className="mt-1 text-[14px] text-[#9AA7B0]">
+            সব অর্ডার দেখুন, পেমেন্ট যাচাই করুন এবং ডেলিভারি সম্পন্ন করুন
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={filteredOrders.length === 0}
+          className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 self-start rounded-[14px] border border-white/[0.10] bg-[#12181F] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF] disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+        >
+          <Download className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+          <span>CSV ডাউনলোড</span>
+        </button>
       </div>
 
       {/* Filter Chips + Search */}
@@ -375,13 +483,22 @@ export function AdminOrders({
                 key={chip.id}
                 type="button"
                 onClick={() => setFilter(chip.id)}
-                className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
                   active
                     ? 'bg-gradient-accent text-[#0B0F14]'
                     : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F4F1EA]'
                 }`}
               >
-                {chip.label}
+                <span>{chip.label}</span>
+                {chip.count && chip.count > 0 ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums ${
+                      active ? 'bg-[#0B0F14]/20 text-[#0B0F14]' : 'bg-[#E9A426]/20 text-[#E9A426]'
+                    }`}
+                  >
+                    {chip.count}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -408,39 +525,70 @@ export function AdminOrders({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredOrders.map((order) => (
-            <button
-              key={order.orderId}
-              type="button"
-              onClick={() => onSelectOrder(order.orderId)}
-              className="flex w-full cursor-pointer flex-col gap-3 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 text-left transition-colors hover:border-[#2DD4BF]/35 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-[15px] font-bold text-[#F4F1EA] tabular-nums">
-                    {order.orderId}
-                  </span>
-                  <OrderStatusPill status={order.status} />
-                  <DeliveryTypeLabel type={order.deliveryType} />
-                </div>
-                <p className="mt-1.5 text-[14px] font-medium text-[#F4F1EA]/90">
-                  {order.productName}
-                </p>
-                <p className="mt-0.5 text-[13px] text-[#9AA7B0]">
-                  {order.buyerName} · <span className="tabular-nums">{order.buyerPhone}</span>
-                </p>
-              </div>
+          {filteredOrders.map((order) => {
+            const isFollowUp = followUpIdSet.has(order.orderId);
+            const followUpWaHref = isFollowUp ? buildFollowUpWhatsAppUrl(order) : '';
 
-              <div className="flex items-baseline justify-between border-t border-white/[0.06] pt-2.5 text-left sm:block sm:border-0 sm:pt-0 sm:text-right">
-                <p className="font-display text-[17px] font-extrabold text-[#E9A426] tabular-nums">
-                  {formatTaka(order.amount)}
-                </p>
-                <p className="mt-0.5 text-[12px] text-[#9AA7B0] tabular-nums">
-                  {formatOrderDate(order.createdAt)}
-                </p>
+            return (
+              <div
+                key={order.orderId}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectOrder(order.orderId)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectOrder(order.orderId);
+                  }
+                }}
+                className="flex w-full cursor-pointer flex-col gap-3 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-4 text-left transition-colors hover:border-[#2DD4BF]/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:flex-row sm:items-center sm:justify-between sm:p-5"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-[15px] font-bold text-[#F4F1EA] tabular-nums">
+                      {order.orderId}
+                    </span>
+                    <OrderStatusPill status={order.status} />
+                    <DeliveryTypeLabel type={order.deliveryType} />
+                    {order.referralCode && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#2DD4BF]/35 bg-[#2DD4BF]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#2DD4BF]">
+                        রেফারেল
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-[14px] font-medium text-[#F4F1EA]/90">
+                    {order.productName}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-[#9AA7B0]">
+                    {order.buyerName} · <span className="tabular-nums">{order.buyerPhone}</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-2.5 text-left sm:flex-nowrap sm:justify-end sm:border-0 sm:pt-0 sm:text-right">
+                  {followUpWaHref && (
+                    <a
+                      href={followUpWaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-1.5 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:bg-[#2DD4BF]/22"
+                    >
+                      <WhatsAppIcon className="h-3.5 w-3.5" />
+                      <span>WhatsApp ফলো-আপ</span>
+                    </a>
+                  )}
+                  <div>
+                    <p className="font-display text-[17px] font-extrabold text-[#E9A426] tabular-nums">
+                      {formatTaka(order.amount)}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#9AA7B0] tabular-nums">
+                      {formatOrderDate(order.createdAt)}
+                    </p>
+                  </div>
+                </div>
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

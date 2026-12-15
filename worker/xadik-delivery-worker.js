@@ -15,6 +15,80 @@
 const VALID_METHODS = new Set(['bkash', 'nagad', 'rocket', 'upay']);
 const ORDER_ID_REGEX = /^XD-[0-9]{6}$/;
 const SAFE_DOC_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+const COUPON_CODE_REGEX = /^[A-Z0-9_-]{2,40}$/;
+
+function isCouponExpiredServer(expiresAt) {
+  if (typeof expiresAt !== 'string') return false;
+  const clean = expiresAt.trim();
+  if (!clean) return false;
+  const target = /^\d{4}-\d{2}-\d{2}$/.test(clean)
+    ? new Date(`${clean}T23:59:59.999+06:00`)
+    : new Date(clean);
+  if (Number.isNaN(target.getTime())) return false;
+  return Date.now() > target.getTime();
+}
+
+const REFERRAL_CODE_REGEX = /^REF-[0-9]{4}$/;
+
+function isSelfReferralServer(code, buyerPhone) {
+  if (typeof code !== 'string' || typeof buyerPhone !== 'string') return false;
+  const cleanCode = code.trim().toUpperCase();
+  if (!REFERRAL_CODE_REGEX.test(cleanCode)) return false;
+  const digits = buyerPhone.replace(/\D/g, '');
+  if (digits.length < 4) return false;
+  return digits.slice(-4) === cleanCode.slice(4);
+}
+
+function getReferralCodeForPhoneServer(buyerPhone) {
+  if (typeof buyerPhone !== 'string') return '';
+  const digits = buyerPhone.replace(/\D/g, '');
+  if (digits.length < 4) return '';
+  return `REF-${digits.slice(-4)}`;
+}
+
+/**
+ * Computes trusted server-side discount & final BDT price from Firestore coupon + product price.
+ * Never trusts browser-supplied amount or discountAmount.
+ */
+function computeServerCouponDiscount(couponData, basePrice, buyerPhone = '') {
+  if (!couponData || couponData.active !== true) {
+    return { valid: false, discountAmount: 0, finalPrice: basePrice };
+  }
+  const code = typeof couponData.code === 'string' ? couponData.code.trim().toUpperCase() : '';
+  if ((couponData.isReferral === true || REFERRAL_CODE_REGEX.test(code)) && buyerPhone) {
+    if (isSelfReferralServer(code, buyerPhone)) {
+      return { valid: false, discountAmount: 0, finalPrice: basePrice };
+    }
+  }
+  const value = Number(couponData.value);
+  const type = couponData.type === 'fixed' ? 'fixed' : 'percent';
+  const minAmount = Math.max(0, Math.floor(Number(couponData.minAmount) || 0));
+  const maxUses = Math.max(0, Math.floor(Number(couponData.maxUses) || 0));
+  const usedCount = Math.max(0, Math.floor(Number(couponData.usedCount) || 0));
+
+  if (!Number.isFinite(value) || value < 1) {
+    return { valid: false, discountAmount: 0, finalPrice: basePrice };
+  }
+  if (isCouponExpiredServer(couponData.expiresAt)) {
+    return { valid: false, discountAmount: 0, finalPrice: basePrice };
+  }
+  if (maxUses > 0 && usedCount >= maxUses) {
+    return { valid: false, discountAmount: 0, finalPrice: basePrice };
+  }
+  if (minAmount > 0 && basePrice < minAmount) {
+    return { valid: false, discountAmount: 0, finalPrice: basePrice };
+  }
+
+  const rawDiscount =
+    type === 'percent'
+      ? Math.round((basePrice * Math.min(100, value)) / 100)
+      : Math.round(value);
+  const maxDiscount = Math.max(0, Math.floor(basePrice) - 1);
+  const discountAmount = Math.min(Math.max(0, rawDiscount), maxDiscount);
+  const finalPrice = Math.max(1, basePrice - discountAmount);
+
+  return { valid: true, discountAmount, finalPrice };
+}
 
 /**
  * Single constant matching the website's `account` product auto-delivery text.
@@ -392,7 +466,42 @@ async function handleCreateSession(request, env) {
       return jsonResponse({ error: 'Product price is not set' }, 400, corsHeaders);
     }
 
-    const amountPaisa = Math.round(price * 100);
+    // 2b. Recompute coupon discount server-side from Firestore (NEVER trust browser discount/amount)
+    let appliedCouponCode = '';
+    let discountAmount = 0;
+    let finalPrice = price;
+
+    const rawCouponCode =
+      typeof orderDoc.data.couponCode === 'string'
+        ? orderDoc.data.couponCode.trim().toUpperCase()
+        : '';
+
+    if (rawCouponCode) {
+      if (!COUPON_CODE_REGEX.test(rawCouponCode)) {
+        return jsonResponse({ error: 'Invalid coupon on order' }, 400, corsHeaders);
+      }
+      const couponDoc = await firestoreGetDoc(
+        env,
+        token,
+        `coupons/${encodeURIComponent(rawCouponCode)}`
+      );
+      if (!couponDoc) {
+        return jsonResponse({ error: 'Coupon no longer valid' }, 400, corsHeaders);
+      }
+      const computed = computeServerCouponDiscount(
+        couponDoc.data,
+        price,
+        typeof orderDoc.data.buyerPhone === 'string' ? orderDoc.data.buyerPhone : ''
+      );
+      if (!computed.valid) {
+        return jsonResponse({ error: 'Coupon validation failed' }, 400, corsHeaders);
+      }
+      appliedCouponCode = rawCouponCode;
+      discountAmount = computed.discountAmount;
+      finalPrice = computed.finalPrice;
+    }
+
+    const amountPaisa = Math.round(finalPrice * 100);
 
     // 3. Create session server-to-server with PayVerify using Worker secret storeKey
     const pvRes = await fetch(`${payBaseUrl}/session/create`, {
@@ -423,10 +532,13 @@ async function handleCreateSession(request, env) {
       return jsonResponse({ error: 'Invalid response from payment gateway' }, 502, corsHeaders);
     }
 
-    // 4. Persist sessionId + method onto the order
+    // 4. Persist sessionId, method, and server-verified amount/discount onto the order
     await firestorePatchFields(env, token, `orders/${encodeURIComponent(orderId)}`, {
       payverifySessionId: sessionId,
       paymentMethod: method,
+      amount: finalPrice,
+      couponCode: appliedCouponCode,
+      discountAmount,
     });
 
     return jsonResponse(
@@ -590,8 +702,83 @@ async function handleWebhook(request, env) {
         });
       }
 
+      const orderCouponCode =
+        typeof order.couponCode === 'string' ? order.couponCode.trim().toUpperCase() : '';
+      if (orderCouponCode && COUPON_CODE_REGEX.test(orderCouponCode)) {
+        const couponDoc = await firestoreGetDoc(
+          env,
+          token,
+          `coupons/${encodeURIComponent(orderCouponCode)}`
+        );
+        if (couponDoc) {
+          writes.push({
+            transform: {
+              document: `${dbPath}/coupons/${encodeURIComponent(orderCouponCode)}`,
+              fieldTransforms: [
+                {
+                  fieldPath: 'usedCount',
+                  increment: { integerValue: '1' },
+                },
+              ],
+            },
+          });
+        }
+      }
+
       const commitResult = await firestoreCommitWrites(env, token, writes);
       if (!commitResult.conflict) {
+        // Idempotently ensure buyer's personal 5% referral coupon exists on delivery
+        if (nextStatus === 'delivered' && typeof order.buyerPhone === 'string') {
+          try {
+            const refCode = getReferralCodeForPhoneServer(order.buyerPhone);
+            if (refCode) {
+              const existingRef = await firestoreGetDoc(
+                env,
+                token,
+                `coupons/${encodeURIComponent(refCode)}`
+              );
+              if (!existingRef) {
+                await firestorePatchFields(env, token, `coupons/${encodeURIComponent(refCode)}`, {
+                  code: refCode,
+                  type: 'percent',
+                  value: 5,
+                  minAmount: 0,
+                  maxUses: 0,
+                  usedCount: 0,
+                  expiresAt: '',
+                  active: true,
+                  isReferral: true,
+                  ownerOrderId: orderId,
+                  createdAt: new Date(),
+                });
+              }
+            }
+          } catch {
+            // Non-fatal
+          }
+        }
+
+        // Fire-and-forget optional owner alert webhook when enabled in settings/alerts
+        try {
+          const alertsDoc = await firestoreGetDoc(env, token, 'settings/alerts');
+          const alerts = alertsDoc?.data;
+          const webhookUrl = typeof alerts?.webhookUrl === 'string' ? alerts.webhookUrl.trim() : '';
+          if (alerts?.newOrder === true && /^https?:\/\//i.test(webhookUrl)) {
+            await fetch(webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                type: 'new_order',
+                orderId,
+                productName: typeof order.productName === 'string' ? order.productName : '',
+                amount: Number(order.amount) || 0,
+                buyerPhone: typeof order.buyerPhone === 'string' ? order.buyerPhone : '',
+              }),
+            });
+          }
+        } catch {
+          // Never fail payment delivery if owner's optional alert webhook is unreachable
+        }
         return jsonResponse({ ok: true }, 200);
       }
     }

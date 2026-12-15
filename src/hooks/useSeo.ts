@@ -4,6 +4,7 @@ export interface SeoConfig {
   title: string;
   description?: string;
   image?: string;
+  ogType?: 'website' | 'article' | 'product';
   noindex?: boolean;
 }
 
@@ -35,24 +36,36 @@ function upsertCanonical(href: string): void {
   link.setAttribute('href', href);
 }
 
+export function getCanonicalUrl(): string {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
 /**
  * Dynamically updates document title, description, OpenGraph, Twitter, canonical URL,
  * and robots meta per route (setting `noindex, nofollow` strictly on `/admin`).
  */
-export function useSeo({ title, description, image, noindex = false }: SeoConfig): void {
+export function useSeo({
+  title,
+  description,
+  image,
+  ogType = 'website',
+  noindex = false,
+}: SeoConfig): void {
   useEffect(() => {
     const cleanTitle = title.trim() || 'XADIK — AI Tools & Web Apps';
     const cleanDescription = (description || DEFAULT_DESCRIPTION).trim().slice(0, 260);
-    const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const canonicalUrl = getCanonicalUrl();
 
     document.title = cleanTitle;
     upsertMeta('name', 'description', cleanDescription);
     upsertMeta('property', 'og:title', cleanTitle);
     upsertMeta('property', 'og:description', cleanDescription);
-    upsertMeta('property', 'og:type', 'website');
-    if (currentUrl) {
-      upsertMeta('property', 'og:url', currentUrl);
-      upsertCanonical(currentUrl);
+    upsertMeta('property', 'og:type', ogType);
+
+    if (canonicalUrl) {
+      upsertMeta('property', 'og:url', canonicalUrl);
+      upsertCanonical(canonicalUrl);
     }
 
     upsertMeta('name', 'twitter:card', 'summary_large_image');
@@ -62,6 +75,9 @@ export function useSeo({ title, description, image, noindex = false }: SeoConfig
     if (image && image.trim()) {
       upsertMeta('property', 'og:image', image.trim());
       upsertMeta('name', 'twitter:image', image.trim());
+    } else {
+      removeMeta('property', 'og:image');
+      removeMeta('name', 'twitter:image');
     }
 
     if (noindex) {
@@ -75,5 +91,5 @@ export function useSeo({ title, description, image, noindex = false }: SeoConfig
         removeMeta('name', 'robots');
       }
     };
-  }, [title, description, image, noindex]);
+  }, [title, description, image, ogType, noindex]);
 }

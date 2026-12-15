@@ -3,11 +3,18 @@ import type { OrderStatus } from '../../types/order';
 
 export type AdminTabId =
   | 'dashboard'
-  | 'products'
   | 'orders'
+  | 'products'
+  | 'customers'
+  | 'coupons'
+  | 'analytics'
   | 'projects'
+  | 'blog'
+  | 'questions'
+  | 'media'
   | 'reviews'
   | 'messages'
+  | 'alerts'
   | 'site-settings'
   | 'payverify-settings';
 

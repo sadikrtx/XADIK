@@ -40,6 +40,9 @@ export interface Order {
   buyerPhone: string;
   buyerEmail: string;
   amount: number;
+  couponCode: string;
+  discountAmount: number;
+  referralCode: string;
   deliveryType: DeliveryType;
   status: OrderStatus;
   payverifySessionId: string;
@@ -115,6 +118,15 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
       ? deliveryRaw
       : 'manual';
 
+  const couponCode =
+    typeof data.couponCode === 'string' ? data.couponCode.trim().toUpperCase() : '';
+  const referralCode =
+    typeof data.referralCode === 'string'
+      ? data.referralCode.trim().toUpperCase()
+      : /^REF-[0-9]{4}$/.test(couponCode)
+      ? couponCode
+      : '';
+
   return {
     orderId,
     productId: typeof data.productId === 'string' ? data.productId : '',
@@ -124,6 +136,14 @@ export function normalizeOrder(orderId: string, raw: unknown): Order | null {
     buyerPhone: typeof data.buyerPhone === 'string' ? data.buyerPhone : '',
     buyerEmail: typeof data.buyerEmail === 'string' ? data.buyerEmail : '',
     amount: typeof data.amount === 'number' && Number.isFinite(data.amount) ? data.amount : 0,
+    couponCode,
+    discountAmount:
+      typeof data.discountAmount === 'number' &&
+      Number.isFinite(data.discountAmount) &&
+      data.discountAmount > 0
+        ? data.discountAmount
+        : 0,
+    referralCode,
     deliveryType,
     status,
     payverifySessionId:

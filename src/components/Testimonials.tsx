@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, Loader2, Quote, Star, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import {
   getActiveProductsForReview,
@@ -13,70 +13,6 @@ import { SectionHeader } from './SectionHeader';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const AUTO_ADVANCE_MS = 6000;
-
-interface DisplayReviewItem {
-  id: string;
-  name: string;
-  role?: string;
-  productName: string;
-  rating: number;
-  text: string;
-}
-
-const FEATURED_CLIENT_STORIES: Record<'bn' | 'en', DisplayReviewItem[]> = {
-  bn: [
-    {
-      id: 'featured-ariful',
-      name: 'আরিফুল ইসলাম',
-      role: 'ফাউন্ডার, ঢাকা গ্যাজেট হাব',
-      productName: 'PayVerify BD',
-      rating: 5,
-      text: 'আগে প্রতিদিন bKash আর Nagad-এর পেমেন্ট স্ক্রিনশট মিলিয়ে অর্ডার কনফার্ম করতে ২–৩ ঘণ্টা চলে যেত। PayVerify বসানোর পর থেকে কয়েক সেকেন্ডেই পেমেন্ট অটো-ভেরিফাই হয়ে অর্ডার কনফার্ম হয়।',
-    },
-    {
-      id: 'featured-nusrat',
-      name: 'নুসরাত জাহান',
-      role: 'স্বত্বাধিকারী, আভা বুটিক বিডি',
-      productName: 'XADIK AI',
-      rating: 5,
-      text: 'রাত ১২টার পরও পেজের মেসেজে দাম, সাইজ আর ডেলিভারি চার্জ অটো রিপ্লাই দিয়ে অর্ডার নিয়ে নিচ্ছে। আগে দেরিতে রিপ্লাইয়ের কারণে যেসব কাস্টমার চলে যেত, এখন তারাও সহজে অর্ডার করছে।',
-    },
-    {
-      id: 'featured-mahmudul',
-      name: 'মাহমুদুল হাসান',
-      role: 'অপারেশনস লিড, নর্থ-লাইন অ্যাপারেল',
-      productName: 'কাস্টম ওয়েব অ্যাপ',
-      rating: 5,
-      text: 'সাদিক শুরু থেকেই আমাদের কাজের ধরন বুঝে ড্যাশবোর্ডটা তৈরি করেছেন। মোবাইলেও খুব দ্রুত চলে, আর লঞ্চের পর ছোটখাটো আপডেট চাইলে সবসময় দ্রুত সাপোর্ট পেয়েছি।',
-    },
-  ],
-  en: [
-    {
-      id: 'featured-ariful',
-      name: 'Ariful Islam',
-      role: 'Founder, Dhaka Gadget Hub',
-      productName: 'PayVerify BD',
-      rating: 5,
-      text: 'We used to spend 2–3 hours daily checking bKash and Nagad screenshots manually. Since integrating PayVerify, payments auto-verify and orders confirm within seconds.',
-    },
-    {
-      id: 'featured-nusrat',
-      name: 'Nusrat Jahan',
-      role: 'Owner, Ava Boutique BD',
-      productName: 'XADIK AI',
-      rating: 5,
-      text: 'Even past midnight, our AI agent replies with accurate prices, sizes, and delivery fees and takes orders automatically. Leads we used to lose now convert smoothly.',
-    },
-    {
-      id: 'featured-mahmudul',
-      name: 'Mahmudul Hasan',
-      role: 'Operations Lead, Northline Apparel',
-      productName: 'Custom Web App',
-      rating: 5,
-      text: 'Sadik took the time to understand our exact workflow and delivered a fast, mobile-ready dashboard. Whenever we need post-launch tweaks, support is prompt and reliable.',
-    },
-  ],
-};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -111,7 +47,7 @@ function StarRatingDisplay({ rating }: { rating: number }) {
 }
 
 export function Testimonials() {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
 
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -119,18 +55,7 @@ export function Testimonials() {
   const [isPaused, setIsPaused] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
-  const displayedReviews: DisplayReviewItem[] = useMemo(() => {
-    if (reviews.length > 0) {
-      return reviews.map((item) => ({
-        id: item.id,
-        name: item.name,
-        productName: item.productName,
-        rating: item.rating,
-        text: item.text,
-      }));
-    }
-    return FEATURED_CLIENT_STORIES[lang];
-  }, [reviews, lang]);
+  const displayedReviews = reviews;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -296,6 +221,10 @@ export function Testimonials() {
     }
   };
 
+  if (displayedReviews.length === 0) {
+    return null;
+  }
+
   return (
     <section
       id="reviews"
@@ -355,23 +284,11 @@ export function Testimonials() {
                   <p className="font-display truncate text-[14px] font-semibold text-[#F4F1EA]">
                     {review.name}
                   </p>
-                  <p className="mt-0.5 truncate text-[12px] text-[#9AA7B0]">
-                    {review.role ? (
-                      <>
-                        <span>{review.role}</span>
-                        {review.productName && (
-                          <>
-                            <span aria-hidden="true" className="mx-1.5 text-white/25">·</span>
-                            <span className="font-medium text-[#2DD4BF]">{review.productName}</span>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      review.productName && (
-                        <span className="font-medium text-[#2DD4BF]">{review.productName}</span>
-                      )
-                    )}
-                  </p>
+                  {review.productName && (
+                    <p className="mt-0.5 truncate text-[12px] font-medium text-[#2DD4BF]">
+                      {review.productName}
+                    </p>
+                  )}
                 </div>
               </div>
             </motion.article>

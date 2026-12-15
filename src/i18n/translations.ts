@@ -25,6 +25,8 @@ export interface TranslationDictionary {
     services: string;
     portfolio: string;
     store: string;
+    blog: string;
+    wishlist: string;
     about: string;
     contact: string;
     whatsapp: string;
@@ -158,13 +160,101 @@ export interface TranslationDictionary {
     legalTitle: string;
     contact: string;
     reviewsLink: string;
+    myPurchasesLink: string;
     locationNote: string;
     whatsappCta: string;
     allRightsReserved: string;
     payWithPayVerify: string;
     privacy: string;
     terms: string;
+    blogLink: string;
+    sitemapLink: string;
     closeModal: string;
+  };
+  store: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    viewAllButton: string;
+    pageTitle: string;
+    pageSubtitle: string;
+    searchPlaceholder: string;
+    categoryAll: string;
+    categoryOwn: string;
+    categorySubscription: string;
+    sortLabel: string;
+    sortPopular: string;
+    sortPriceAsc: string;
+    sortPriceDesc: string;
+    sortNewest: string;
+    resultsCountTemplate: string;
+    myPurchasesLink: string;
+    priceComingSoon: string;
+    messageForPrice: string;
+    whatsappPricePrefillTemplate: string;
+    buyButton: string;
+    salesSuffix: string;
+    discountOffSuffix: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    resetFilters: string;
+    deliveryBadges: {
+      download: string;
+      license: string;
+      account: string;
+      manual: string;
+    };
+  };
+  productDetail: {
+    breadcrumbStore: string;
+    notFoundTitle: string;
+    notFoundSubtitle: string;
+    backToStore: string;
+    featuresTitle: string;
+    descriptionTitle: string;
+    deliveryBoxTitle: string;
+    deliveryNotes: {
+      download: string;
+      license: string;
+      account: string;
+      manual: string;
+    };
+    buyNowButton: string;
+    trustPayVerify: string;
+    trustAutoDelivery: string;
+    trustWhatsappSupport: string;
+    relatedTitle: string;
+  };
+  myPurchases: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    orderIdLabel: string;
+    orderIdPlaceholder: string;
+    submitButton: string;
+    searchingButton: string;
+    notFoundError: string;
+    resultTitle: string;
+    productLabel: string;
+    dateLabel: string;
+    amountLabel: string;
+    statusLabel: string;
+    statusLabels: {
+      pending: string;
+      paid: string;
+      delivered: string;
+      failed: string;
+    };
+    deliveryLabel: string;
+    copyButton: string;
+    copiedToast: string;
+    downloadButton: string;
+    processingNote: string;
+    pendingNote: string;
+    failedNote: string;
+    backToStore: string;
   };
   checkout: {
     pageTitle: string;
@@ -176,7 +266,22 @@ export interface TranslationDictionary {
     whatsappMessageCta: string;
     summaryTitle: string;
     priceLabel: string;
+    discountLabel: string;
     totalLabel: string;
+    coupon: {
+      label: string;
+      placeholder: string;
+      applyButton: string;
+      applyingButton: string;
+      removeAria: string;
+      errors: {
+        invalid: string;
+        expired: string;
+        minAmountTemplate: string;
+        exhausted: string;
+        selfReferral: string;
+      };
+    };
     deliveryTypeLabel: string;
     deliveryDescriptions: {
       download: string;
@@ -269,6 +374,83 @@ export interface TranslationDictionary {
     viewMyPurchases: string;
     moreProducts: string;
   };
+  blog: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    categoryAll: string;
+    categoryCaseStudy: string;
+    categoryGuide: string;
+    categoryNews: string;
+    featuredLabel: string;
+    readArticle: string;
+    backToBlog: string;
+    relatedProjectTitle: string;
+    viewProjectButton: string;
+    readMoreTitle: string;
+    shareWhatsapp: string;
+    copyLink: string;
+    linkCopied: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    emptyCategoryNote: string;
+    notFoundTitle: string;
+    notFoundSubtitle: string;
+  };
+  wishlist: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    addAria: string;
+    removeAria: string;
+    removeButton: string;
+    unavailableLabel: string;
+    unavailableNote: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    browseStore: string;
+    recentlyViewedTitle: string;
+  };
+  productQa: {
+    title: string;
+    subtitle: string;
+    emptyNote: string;
+    answerBadge: string;
+    formTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    phonePrivateHint: string;
+    questionLabel: string;
+    questionPlaceholder: string;
+    submitButton: string;
+    submittingButton: string;
+    successToast: string;
+    errorGeneric: string;
+    errors: {
+      nameRequired: string;
+      questionRequired: string;
+    };
+  };
+  referral: {
+    title: string;
+    subtitle: string;
+    codeLabel: string;
+    copyButton: string;
+    copiedToast: string;
+    shareWhatsapp: string;
+  };
+  sitemap: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    mainPagesTitle: string;
+    productsTitle: string;
+    projectsTitle: string;
+    blogTitle: string;
+    emptyBlog: string;
+  };
 }
 
 export const translations: Record<Language, TranslationDictionary> = {
@@ -278,6 +460,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       services: 'সার্ভিস',
       portfolio: 'পোর্টফোলিও',
       store: 'স্টোর',
+      blog: 'ব্লগ',
+      wishlist: 'পছন্দের তালিকা',
       about: 'আমার সম্পর্কে',
       contact: 'যোগাযোগ',
       whatsapp: 'WhatsApp',
@@ -497,13 +681,103 @@ export const translations: Record<Language, TranslationDictionary> = {
       legalTitle: 'পলিসি ও তথ্য',
       contact: 'যোগাযোগ',
       reviewsLink: 'ক্লায়েন্ট রিভিউ',
+      myPurchasesLink: 'আমার ক্রয়',
       locationNote: 'বাংলাদেশ · সারা দেশে রিমোট সার্ভিস',
       whatsappCta: 'WhatsApp-এ কথা বলুন',
       allRightsReserved: 'সর্বস্বত্ব সংরক্ষিত।',
       payWithPayVerify: 'PayVerify অটো-পেমেন্ট সমর্থিত',
       privacy: 'প্রাইভেসি পলিসি',
       terms: 'শর্তাবলি (Terms)',
+      blogLink: 'ব্লগ ও কেস স্টাডি',
+      sitemapLink: 'সাইটম্যাপ',
       closeModal: 'বন্ধ করুন',
+    },
+    store: {
+      eyebrow: 'স্টোর',
+      title: 'ডিজিটাল প্রোডাক্ট স্টোর',
+      subtitle: 'নিজস্ব তৈরি সফটওয়্যার, AI টুলস এবং প্রিমিয়াম সাবস্ক্রিপশন — এক জায়গায়।',
+      viewAllButton: 'সব প্রোডাক্ট দেখুন',
+      pageTitle: 'ডিজিটাল প্রোডাক্ট স্টোর',
+      pageSubtitle: 'আমার নিজস্ব তৈরি ডিজিটাল প্রোডাক্ট এবং জনপ্রিয় AI ও ক্রিয়েটিভ সাবস্ক্রিপশন।',
+      searchPlaceholder: 'প্রোডাক্ট খুঁজুন (যেমন: PayVerify, Gemini, CapCut)…',
+      categoryAll: 'সব',
+      categoryOwn: 'আমার প্রোডাক্ট',
+      categorySubscription: 'AI ও টুলস সাবস্ক্রিপশন',
+      sortLabel: 'সাজান',
+      sortPopular: 'জনপ্রিয়',
+      sortPriceAsc: 'দাম কম→বেশি',
+      sortPriceDesc: 'দাম বেশি→কম',
+      sortNewest: 'নতুন আগে',
+      resultsCountTemplate: '{count}টি প্রোডাক্ট পাওয়া গেছে',
+      myPurchasesLink: 'আমার ক্রয়',
+      priceComingSoon: 'দাম শীঘ্রই আসছে',
+      messageForPrice: 'দাম জানতে মেসেজ করুন',
+      whatsappPricePrefillTemplate:
+        'আসসালামু আলাইকুম! আমি "{productName}" প্রোডাক্টটির দাম ও বিস্তারিত জানতে চাই।',
+      buyButton: 'এখনই কিনুন',
+      salesSuffix: 'বিক্রি',
+      discountOffSuffix: '% ছাড়',
+      emptyTitle: 'কোনো প্রোডাক্ট পাওয়া যায়নি',
+      emptySubtitle: 'অন্য কোনো শব্দ দিয়ে খুঁজে দেখো অথবা ফিল্টার রিসেট করো।',
+      resetFilters: 'ফিল্টার রিসেট করো',
+      deliveryBadges: {
+        download: 'অটো ডাউনলোড',
+        license: 'অটো লাইসেন্স',
+        account: 'অটো অ্যাকাউন্ট',
+        manual: 'ম্যানুয়াল প্রসেসিং',
+      },
+    },
+    productDetail: {
+      breadcrumbStore: 'স্টোর',
+      notFoundTitle: 'প্রোডাক্টটি পাওয়া যায়নি',
+      notFoundSubtitle: 'তুমি যে প্রোডাক্টটি খুঁজছো তা এখন স্টোরে উপলব্ধ নয়।',
+      backToStore: 'স্টোরে ফিরে যাও',
+      featuresTitle: 'যা থাকছে এই প্রোডাক্টে',
+      descriptionTitle: 'বিস্তারিত',
+      deliveryBoxTitle: 'ডেলিভারি তথ্য',
+      deliveryNotes: {
+        download: 'তাৎক্ষণিক অটো ডেলিভারি — পেমেন্ট কনফার্ম হলেই ডাউনলোড লিংক সাথে সাথে আনলক হবে।',
+        license: 'তাৎক্ষণিক অটো ডেলিভারি — পেমেন্ট কনফার্ম হলেই ইউনিক লাইসেন্স কী সাথে সাথে পাবে।',
+        account: 'তাৎক্ষণিক অটো ডেলিভারি — পেমেন্ট কনফার্ম হলেই অ্যাকাউন্ট অ্যাক্টিভেশন সম্পন্ন হবে।',
+        manual: 'পেমেন্ট কনফার্মের পর অর্ডারটি প্রসেসিং অবস্থায় থাকবে এবং দ্রুত ম্যানুয়ালি ডেলিভারি সম্পন্ন করে জানানো হবে।',
+      },
+      buyNowButton: 'এখনই কিনুন',
+      trustPayVerify: 'PayVerify নিরাপদ পেমেন্ট',
+      trustAutoDelivery: 'অটো ডেলিভারি সিস্টেম',
+      trustWhatsappSupport: 'সরাসরি WhatsApp সাপোর্ট',
+      relatedTitle: 'একই ক্যাটাগরির আরও প্রোডাক্ট',
+    },
+    myPurchases: {
+      eyebrow: 'অর্ডার ট্র্যাকিং',
+      title: 'আমার ক্রয়',
+      subtitle: 'অর্ডারের সময় দেওয়া মোবাইল নম্বর এবং অর্ডার আইডি দিয়ে তোমার ডেলিভারি ও স্ট্যাটাস দেখো।',
+      phoneLabel: 'মোবাইল নম্বর',
+      phonePlaceholder: '01XXXXXXXXX',
+      orderIdLabel: 'অর্ডার আইডি',
+      orderIdPlaceholder: 'XD-123456',
+      submitButton: 'অর্ডার খুঁজুন',
+      searchingButton: 'খোঁজা হচ্ছে…',
+      notFoundError: 'এই মোবাইল নম্বর ও অর্ডার আইডির সাথে মিলে এমন কোনো অর্ডার পাওয়া যায়নি। তথ্য যাচাই করে আবার চেষ্টা করো।',
+      resultTitle: 'তোমার অর্ডার তথ্য',
+      productLabel: 'প্রোডাক্ট',
+      dateLabel: 'তারিখ',
+      amountLabel: 'পরিমাণ',
+      statusLabel: 'স্ট্যাটাস',
+      statusLabels: {
+        pending: 'পেমেন্ট অপেক্ষমান',
+        paid: 'পেমেন্ট সম্পন্ন (প্রসেসিং)',
+        delivered: 'ডেলিভারি সম্পন্ন',
+        failed: 'পেমেন্ট ব্যর্থ',
+      },
+      deliveryLabel: 'ডেলিভারি তথ্য',
+      copyButton: 'কপি',
+      copiedToast: 'কপি হয়েছে',
+      downloadButton: 'ডাউনলোড করুন',
+      processingNote:
+        'তোমার পেমেন্ট কনফার্ম হয়েছে! ডেলিভারি প্রসেসিং চলছে — সম্পন্ন হলেই এখানে দেখতে পারবে এবং WhatsApp-এ জানানো হবে।',
+      pendingNote: 'এই অর্ডারের পেমেন্ট এখনো কনফার্ম হয়নি।',
+      failedNote: 'এই অর্ডারের পেমেন্ট সম্পন্ন হয়নি। চাইলে স্টোর থেকে নতুন করে অর্ডার করতে পারো।',
+      backToStore: 'স্টোরে ফিরে যাও',
     },
     checkout: {
       pageTitle: 'চেকআউট',
@@ -515,7 +789,22 @@ export const translations: Record<Language, TranslationDictionary> = {
       whatsappMessageCta: 'WhatsApp-এ মেসেজ করো',
       summaryTitle: 'অর্ডার সামারি',
       priceLabel: 'মূল্য',
+      discountLabel: 'কুপন ছাড়',
       totalLabel: 'মোট',
+      coupon: {
+        label: 'কুপন কোড (ঐচ্ছিক)',
+        placeholder: 'কুপন কোড লিখুন',
+        applyButton: 'প্রয়োগ করুন',
+        applyingButton: 'যাচাই…',
+        removeAria: 'কুপন সরান',
+        errors: {
+          invalid: 'ভুল কোড',
+          expired: 'মেয়াদ শেষ',
+          minAmountTemplate: 'ন্যূনতম ৳{n} অর্ডারে প্রযোজ্য',
+          exhausted: 'ব্যবহার শেষ',
+          selfReferral: 'নিজের রেফারেল কোড নিজে ব্যবহার করা যাবে না',
+        },
+      },
       deliveryTypeLabel: 'ডেলিভারি',
       deliveryDescriptions: {
         download: 'অটো ডাউনলোড — পেমেন্ট কনফার্ম হলেই ডাউনলোড লিংক পাবে',
@@ -611,6 +900,83 @@ export const translations: Record<Language, TranslationDictionary> = {
       viewMyPurchases: 'আমার ক্রয় দেখুন',
       moreProducts: 'আরও প্রোডাক্ট',
     },
+    blog: {
+      eyebrow: 'ব্লগ ও কেস স্টাডি',
+      title: 'লেখা ও কেস স্টাডি',
+      subtitle: 'বাস্তব প্রজেক্টের গল্প, টেকনিক্যাল গাইড এবং নতুন আপডেট — সরাসরি অভিজ্ঞতা থেকে।',
+      categoryAll: 'সব',
+      categoryCaseStudy: 'কেস স্টাডি',
+      categoryGuide: 'গাইড',
+      categoryNews: 'খবর',
+      featuredLabel: 'বিশেষ লেখা',
+      readArticle: 'পড়ুন',
+      backToBlog: '← সব লেখা',
+      relatedProjectTitle: 'সম্পর্কিত প্রজেক্ট',
+      viewProjectButton: 'প্রজেক্ট দেখুন',
+      readMoreTitle: 'আরও পড়ুন',
+      shareWhatsapp: 'WhatsApp-এ শেয়ার',
+      copyLink: 'লিংক কপি',
+      linkCopied: 'লিংক কপি হয়েছে',
+      emptyTitle: 'এখনো কোনো লেখা প্রকাশিত হয়নি',
+      emptySubtitle: 'নতুন কেস স্টাডি ও গাইড প্রকাশিত হলে এখানেই দেখতে পাবে।',
+      emptyCategoryNote: 'এই ক্যাটাগরিতে এখনো কোনো লেখা নেই।',
+      notFoundTitle: 'লেখাটি পাওয়া যায়নি',
+      notFoundSubtitle: 'তুমি যে লেখাটি খুঁজছো তা এখনো প্রকাশিত হয়নি বা সরিয়ে নেওয়া হয়েছে।',
+    },
+    wishlist: {
+      eyebrow: 'সেভ করা প্রোডাক্ট',
+      title: 'পছন্দের তালিকা',
+      subtitle: 'তোমার ব্রাউজারে সেভ করা প্রোডাক্টগুলো — বর্তমান দাম ও স্ট্যাটাসসহ।',
+      addAria: 'পছন্দের তালিকায় যোগ করো',
+      removeAria: 'পছন্দের তালিকা থেকে সরাও',
+      removeButton: 'সরাও',
+      unavailableLabel: 'এখন পাওয়া যাচ্ছে না',
+      unavailableNote: 'এই প্রোডাক্টটি বর্তমানে স্টোরে উপলব্ধ নয়।',
+      emptyTitle: 'পছন্দের তালিকা এখনো খালি',
+      emptySubtitle: 'স্টোর থেকে যেকোনো প্রোডাক্টের হার্ট আইকনে ট্যাপ করে এখানে সেভ করে রাখো।',
+      browseStore: 'স্টোর দেখুন',
+      recentlyViewedTitle: 'সদ্য দেখেছেন',
+    },
+    productQa: {
+      title: 'প্রশ্ন ও উত্তর',
+      subtitle: 'এই প্রোডাক্ট নিয়ে কোনো প্রশ্ন থাকলে সরাসরি জিজ্ঞাসা করো।',
+      emptyNote: 'এই প্রোডাক্ট নিয়ে এখনো কোনো প্রশ্ন নেই — নিচে তোমার প্রশ্নটি করো।',
+      answerBadge: 'XADIK উত্তর',
+      formTitle: 'নতুন প্রশ্ন করো',
+      nameLabel: 'তোমার নাম',
+      namePlaceholder: 'যেমন: নাফিস আহমেদ',
+      phoneLabel: 'ফোন নম্বর (ঐচ্ছিক)',
+      phonePlaceholder: '01XXXXXXXXX',
+      phonePrivateHint: 'নম্বরটি কখনোই পাবলিক পেজে দেখানো হবে না।',
+      questionLabel: 'তোমার প্রশ্ন',
+      questionPlaceholder: 'প্রোডাক্ট, ডেলিভারি বা ব্যবহারের নিয়ম নিয়ে যা জানতে চাও লেখো…',
+      submitButton: 'প্রশ্ন পাঠাও',
+      submittingButton: 'পাঠানো হচ্ছে…',
+      successToast: 'প্রশ্ন পাওয়া গেছে, উত্তর দিলে এখানেই দেখাবে',
+      errorGeneric: 'প্রশ্ন পাঠানো যায়নি — একটু পরে আবার চেষ্টা করো।',
+      errors: {
+        nameRequired: 'অনুগ্রহ করে তোমার নাম লেখো।',
+        questionRequired: 'অনুগ্রহ করে তোমার প্রশ্ন লেখো।',
+      },
+    },
+    referral: {
+      title: 'বন্ধুকে শেয়ার করুন — বন্ধু ৫% ছাড় পাবে',
+      subtitle: 'চেকআউটে কুপন কোডের ঘরে নিচের কোডটি ব্যবহার করলেই তোমার বন্ধু ৫% ছাড় পাবে।',
+      codeLabel: 'তোমার রেফারেল কোড',
+      copyButton: 'কোড কপি',
+      copiedToast: 'কপি হয়েছে',
+      shareWhatsapp: 'WhatsApp-এ শেয়ার',
+    },
+    sitemap: {
+      eyebrow: 'সাইটম্যাপ',
+      title: 'সাইটের সব পেজ',
+      subtitle: 'XADIK-এর সব পাবলিক পেজ, ডিজিটাল প্রোডাক্ট, পোর্টফোলিও প্রজেক্ট এবং প্রকাশিত লেখা এক নজরে।',
+      mainPagesTitle: 'মূল পেজসমূহ',
+      productsTitle: 'ডিজিটাল প্রোডাক্ট',
+      projectsTitle: 'পোর্টফোলিও প্রজেক্ট',
+      blogTitle: 'ব্লগ ও কেস স্টাডি',
+      emptyBlog: 'এখনো কোনো প্রকাশিত লেখা নেই।',
+    },
   },
   en: {
     nav: {
@@ -618,6 +984,8 @@ export const translations: Record<Language, TranslationDictionary> = {
       services: 'Services',
       portfolio: 'Portfolio',
       store: 'Store',
+      blog: 'Blog',
+      wishlist: 'Wishlist',
       about: 'About',
       contact: 'Contact',
       whatsapp: 'WhatsApp',
@@ -840,13 +1208,103 @@ export const translations: Record<Language, TranslationDictionary> = {
       legalTitle: 'Legal & Info',
       contact: 'Contact',
       reviewsLink: 'Client Reviews',
+      myPurchasesLink: 'My Purchases',
       locationNote: 'Bangladesh · Serving Clients Remotely',
       whatsappCta: 'Chat on WhatsApp',
       allRightsReserved: 'All rights reserved.',
       payWithPayVerify: 'Auto-Verified by PayVerify',
       privacy: 'Privacy Policy',
       terms: 'Terms & Conditions',
+      blogLink: 'Blog & Case Studies',
+      sitemapLink: 'Sitemap',
       closeModal: 'Close',
+    },
+    store: {
+      eyebrow: 'Store',
+      title: 'Digital Product Store',
+      subtitle: 'In-house software products, AI tools, and curated subscriptions — all in one place.',
+      viewAllButton: 'View All Products',
+      pageTitle: 'Digital Product Store',
+      pageSubtitle: 'Explore my own digital products alongside popular AI and creator subscriptions.',
+      searchPlaceholder: 'Search products (e.g. PayVerify, Gemini, CapCut)…',
+      categoryAll: 'All',
+      categoryOwn: 'My Products',
+      categorySubscription: 'AI & Tools Subscriptions',
+      sortLabel: 'Sort by',
+      sortPopular: 'Popular',
+      sortPriceAsc: 'Price: Low to High',
+      sortPriceDesc: 'Price: High to Low',
+      sortNewest: 'Newest First',
+      resultsCountTemplate: '{count} products found',
+      myPurchasesLink: 'My Purchases',
+      priceComingSoon: 'Price Coming Soon',
+      messageForPrice: 'Message for Price',
+      whatsappPricePrefillTemplate:
+        'Hi! I would like to know the price and details for "{productName}".',
+      buyButton: 'Buy Now',
+      salesSuffix: 'sold',
+      discountOffSuffix: '% OFF',
+      emptyTitle: 'No products found',
+      emptySubtitle: 'Try a different search keyword or reset your filters.',
+      resetFilters: 'Reset Filters',
+      deliveryBadges: {
+        download: 'Auto Download',
+        license: 'Auto License',
+        account: 'Auto Account',
+        manual: 'Manual Processing',
+      },
+    },
+    productDetail: {
+      breadcrumbStore: 'Store',
+      notFoundTitle: 'Product not found',
+      notFoundSubtitle: 'The product you are looking for is currently unavailable.',
+      backToStore: 'Back to Store',
+      featuresTitle: "What's Included",
+      descriptionTitle: 'Details',
+      deliveryBoxTitle: 'Delivery Information',
+      deliveryNotes: {
+        download: 'Instant auto-delivery — your download link unlocks right after payment confirms.',
+        license: 'Instant auto-delivery — your unique license key is issued right after payment confirms.',
+        account: 'Instant auto-delivery — account activation completes right after payment confirms.',
+        manual: 'After payment confirms, your order enters processing and is delivered quickly by hand.',
+      },
+      buyNowButton: 'Buy Now',
+      trustPayVerify: 'PayVerify Secure Payment',
+      trustAutoDelivery: 'Auto Delivery System',
+      trustWhatsappSupport: 'Direct WhatsApp Support',
+      relatedTitle: 'Related Products',
+    },
+    myPurchases: {
+      eyebrow: 'Order Lookup',
+      title: 'My Purchases',
+      subtitle: 'Enter the mobile number and Order ID from your purchase to check delivery details and status.',
+      phoneLabel: 'Mobile Number',
+      phonePlaceholder: '01XXXXXXXXX',
+      orderIdLabel: 'Order ID',
+      orderIdPlaceholder: 'XD-123456',
+      submitButton: 'Find Order',
+      searchingButton: 'Searching…',
+      notFoundError: 'No matching order was found for that mobile number and Order ID. Please double-check and try again.',
+      resultTitle: 'Order Summary',
+      productLabel: 'Product',
+      dateLabel: 'Date',
+      amountLabel: 'Amount',
+      statusLabel: 'Status',
+      statusLabels: {
+        pending: 'Payment Pending',
+        paid: 'Paid (Processing)',
+        delivered: 'Delivered',
+        failed: 'Payment Failed',
+      },
+      deliveryLabel: 'Delivery Details',
+      copyButton: 'Copy',
+      copiedToast: 'Copied',
+      downloadButton: 'Download Now',
+      processingNote:
+        'Your payment is confirmed! Delivery is currently processing — once ready it will appear here and you will be notified on WhatsApp.',
+      pendingNote: 'Payment for this order has not been confirmed yet.',
+      failedNote: 'Payment for this order did not complete. You can place a new order from the Store anytime.',
+      backToStore: 'Back to Store',
     },
     checkout: {
       pageTitle: 'Checkout',
@@ -858,7 +1316,22 @@ export const translations: Record<Language, TranslationDictionary> = {
       whatsappMessageCta: 'Message on WhatsApp',
       summaryTitle: 'Order Summary',
       priceLabel: 'Price',
+      discountLabel: 'Coupon Discount',
       totalLabel: 'Total',
+      coupon: {
+        label: 'Coupon Code (optional)',
+        placeholder: 'Enter coupon code',
+        applyButton: 'Apply',
+        applyingButton: 'Checking…',
+        removeAria: 'Remove coupon',
+        errors: {
+          invalid: 'Invalid code',
+          expired: 'Coupon expired',
+          minAmountTemplate: 'Minimum order ৳{n} required',
+          exhausted: 'Coupon usage limit reached',
+          selfReferral: 'You cannot use your own referral code',
+        },
+      },
       deliveryTypeLabel: 'Delivery',
       deliveryDescriptions: {
         download: 'Instant download — link unlocks right after payment confirms',
@@ -953,6 +1426,83 @@ export const translations: Record<Language, TranslationDictionary> = {
         "Your payment is received! Delivery is processing — once done it will appear here and in My Purchases, and you'll be notified on WhatsApp.",
       viewMyPurchases: 'View My Purchases',
       moreProducts: 'More Products',
+    },
+    blog: {
+      eyebrow: 'Blog & Case Studies',
+      title: 'Articles & Case Studies',
+      subtitle: 'Real project breakdowns, practical guides, and updates from building digital products.',
+      categoryAll: 'All',
+      categoryCaseStudy: 'Case Study',
+      categoryGuide: 'Guide',
+      categoryNews: 'News',
+      featuredLabel: 'Featured',
+      readArticle: 'Read article',
+      backToBlog: '← All Articles',
+      relatedProjectTitle: 'Related Project',
+      viewProjectButton: 'View Project',
+      readMoreTitle: 'Read More',
+      shareWhatsapp: 'Share on WhatsApp',
+      copyLink: 'Copy link',
+      linkCopied: 'Link copied',
+      emptyTitle: 'No articles published yet',
+      emptySubtitle: 'New case studies and practical guides will appear here once published.',
+      emptyCategoryNote: 'No articles in this category yet.',
+      notFoundTitle: 'Article not found',
+      notFoundSubtitle: 'The article you are looking for is not published or no longer available.',
+    },
+    wishlist: {
+      eyebrow: 'Saved Items',
+      title: 'Wishlist',
+      subtitle: 'Products saved in this browser with live prices and availability.',
+      addAria: 'Add to wishlist',
+      removeAria: 'Remove from wishlist',
+      removeButton: 'Remove',
+      unavailableLabel: 'Currently unavailable',
+      unavailableNote: 'This product is no longer available in the store.',
+      emptyTitle: 'Your wishlist is empty',
+      emptySubtitle: 'Tap the heart icon on any store product to save it here for later.',
+      browseStore: 'Browse Store',
+      recentlyViewedTitle: 'Recently Viewed',
+    },
+    productQa: {
+      title: 'Questions & Answers',
+      subtitle: 'Have a question about this product? Ask directly below.',
+      emptyNote: 'No questions on this product yet — ask the first one below.',
+      answerBadge: 'XADIK Answer',
+      formTitle: 'Ask a Question',
+      nameLabel: 'Your Name',
+      namePlaceholder: 'e.g. Nafis Ahmed',
+      phoneLabel: 'Phone Number (optional)',
+      phonePlaceholder: '01XXXXXXXXX',
+      phonePrivateHint: 'Your phone number is never shown publicly.',
+      questionLabel: 'Your Question',
+      questionPlaceholder: 'Ask about features, delivery, or how it works…',
+      submitButton: 'Submit Question',
+      submittingButton: 'Submitting…',
+      successToast: 'Question received — the answer will appear right here once posted.',
+      errorGeneric: 'Could not submit your question — please try again shortly.',
+      errors: {
+        nameRequired: 'Please enter your name.',
+        questionRequired: 'Please enter your question.',
+      },
+    },
+    referral: {
+      title: 'Share with a friend — they get 5% off',
+      subtitle: 'Your friend can enter this code in the coupon box at checkout for 5% off.',
+      codeLabel: 'Your Referral Code',
+      copyButton: 'Copy Code',
+      copiedToast: 'Copied',
+      shareWhatsapp: 'Share on WhatsApp',
+    },
+    sitemap: {
+      eyebrow: 'Sitemap',
+      title: 'All Site Pages',
+      subtitle: 'Browse all public XADIK pages, digital products, portfolio projects, and published articles.',
+      mainPagesTitle: 'Main Pages',
+      productsTitle: 'Digital Products',
+      projectsTitle: 'Portfolio Projects',
+      blogTitle: 'Blog & Case Studies',
+      emptyBlog: 'No published articles yet.',
     },
   },
 };

@@ -197,7 +197,7 @@ export function Hero() {
               className="relative w-[min(420px,88vw)]"
             >
               {/* True-transparent portrait directly over the live Hero grid & teal glow (zero border, zero dark shadow) */}
-              <div className="relative aspect-[3/4] w-full max-w-[430px] mx-auto">
+              <div className="relative mx-auto aspect-[3/4] w-full max-w-[430px]">
                 {/* Soft luminous teal rim-aura directly behind shoulders so dark hair/shirt separates cleanly from #0B0F14 */}
                 <div
                   aria-hidden="true"

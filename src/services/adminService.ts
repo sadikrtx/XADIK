@@ -27,6 +27,8 @@ import { normalizeProduct, type LicenseKeyDoc, type Product } from '../types/pro
 import { normalizeProject, type PortfolioProject } from '../types/project';
 import { normalizeReview, type Review, type ReviewStatus } from '../types/review';
 import { normalizeSiteSettings, type SiteSettings } from '../types/settings';
+import { fireAlertWebhook } from './alertsService';
+import { ensureReferralCouponForDeliveredOrder } from './couponsService';
 
 export const DEFAULT_OWNER_EMAILS: readonly string[] = [
   'sadikrtx3060@gmail.com',
@@ -256,6 +258,54 @@ export async function toggleProductActive(id: string, active: boolean): Promise<
   }
 }
 
+export function buildDuplicateProductPayload(
+  product: Product,
+  existingSlugs: string[]
+): SaveProductPayload {
+  const existingSet = new Set(existingSlugs.map((s) => s.trim().toLowerCase()));
+  const baseSlug = product.slug.replace(/-copy(?:-\d+)?$/, '').slice(0, 88) || 'product';
+  let candidate = `${baseSlug}-copy`;
+  let suffix = 2;
+  while (existingSet.has(candidate)) {
+    candidate = `${baseSlug}-copy-${suffix}`;
+    suffix += 1;
+  }
+
+  return {
+    id: candidate,
+    slug: candidate,
+    name: `${product.name} (Copy)`.slice(0, 140),
+    taglineBn: product.taglineBn,
+    taglineEn: product.taglineEn,
+    descriptionBn: product.descriptionBn,
+    descriptionEn: product.descriptionEn,
+    featuresBn: [...product.featuresBn],
+    featuresEn: [...product.featuresEn],
+    category: product.category,
+    price: product.price,
+    oldPrice: product.oldPrice,
+    images: [...product.images],
+    deliveryType: product.deliveryType,
+    deliveryFileUrl: product.deliveryFileUrl,
+    featured: product.featured,
+    sortOrder: product.sortOrder + 1,
+    active: false,
+    salesCount: 0,
+  };
+}
+
+/**
+ * Duplicates a product into a new inactive draft (`-copy` slug, `active: false`, `salesCount: 0`).
+ * Never copies license keys from the source product.
+ */
+export async function duplicateProduct(
+  product: Product,
+  existingSlugs: string[]
+): Promise<Product> {
+  const payload = buildDuplicateProductPayload(product, existingSlugs);
+  return saveProduct(payload, true);
+}
+
 export async function deleteProduct(id: string): Promise<void> {
   const path = `products/${id}`;
   try {
@@ -263,6 +313,47 @@ export async function deleteProduct(id: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+export function subscribeToLicenseProductsStock(
+  licenseProductIds: string[],
+  onUpdate: (unusedCounts: Record<string, number>) => void
+): Unsubscribe {
+  if (!auth.currentUser || licenseProductIds.length === 0) {
+    onUpdate({});
+    return () => {};
+  }
+
+  const counts: Record<string, number> = {};
+  for (const id of licenseProductIds) {
+    counts[id] = 0;
+  }
+
+  const unsubs = licenseProductIds.map((productId) =>
+    onSnapshot(
+      collection(db, 'products', productId, 'licenseKeys'),
+      (snap) => {
+        let unused = 0;
+        snap.forEach((docSnap) => {
+          const d = docSnap.data() as Record<string, unknown>;
+          const keyStr = typeof d.key === 'string' ? d.key.trim() : '';
+          const usedBy = typeof d.usedBy === 'string' ? d.usedBy.trim() : '';
+          if (keyStr && usedBy === '') unused += 1;
+        });
+        counts[productId] = unused;
+        onUpdate({ ...counts });
+      },
+      () => {
+        // Ignore transient permission errors on logout
+      }
+    )
+  );
+
+  return () => {
+    for (const unsub of unsubs) {
+      unsub();
+    }
+  };
 }
 
 export function subscribeToLicenseKeys(
@@ -390,12 +481,25 @@ export function subscribeToAllOrders(
 
 export async function completeOrderDelivery(orderId: string, deliveryInfo: string): Promise<void> {
   const path = `orders/${orderId}`;
+  const orderRef = doc(db, 'orders', orderId);
   try {
-    await updateDoc(doc(db, 'orders', orderId), {
+    await updateDoc(orderRef, {
       deliveryInfo: deliveryInfo.trim().slice(0, 2000),
       status: 'delivered',
       deliveredAt: serverTimestamp(),
     });
+    const snap = await getDoc(orderRef);
+    if (snap.exists()) {
+      const data = snap.data() as Record<string, unknown>;
+      const buyerPhone = typeof data.buyerPhone === 'string' ? data.buyerPhone : '';
+      if (buyerPhone) {
+        void ensureReferralCouponForDeliveredOrder({
+          orderId,
+          buyerPhone,
+          status: 'delivered',
+        });
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -414,11 +518,17 @@ export async function updateOrderDeliveryInfo(orderId: string, deliveryInfo: str
 
 /**
  * Manually marks a `pending` order as `paid` inside a Firestore transaction,
- * setting `paidAt` and incrementing the product's `salesCount` by +1 ONCE.
+ * setting `paidAt`, incrementing the product's `salesCount` by +1 ONCE,
+ * and incrementing `coupons/{couponCode}.usedCount` by +1 ONCE if a coupon was applied.
  */
-export async function markOrderPaidManual(orderId: string): Promise<void> {
+export async function markOrderPaidManual(
+  orderId: string,
+  alertConfig?: { newOrder: boolean; webhookUrl: string }
+): Promise<void> {
   const path = `orders/${orderId}`;
   const orderRef = doc(db, 'orders', orderId);
+  let paidSummary: { productName: string; amount: number; buyerPhone: string } | null = null;
+
   try {
     await runTransaction(db, async (tx) => {
       const orderSnap = await tx.get(orderRef);
@@ -437,6 +547,11 @@ export async function markOrderPaidManual(orderId: string): Promise<void> {
         productSnap = await tx.get(productRef);
       }
 
+      const couponCode =
+        typeof orderData.couponCode === 'string' ? orderData.couponCode.trim().toUpperCase() : '';
+      const couponRef = couponCode ? doc(db, 'coupons', couponCode) : null;
+      const couponSnap = couponRef ? await tx.get(couponRef) : null;
+
       tx.update(orderRef, {
         status: 'paid',
         paidAt: serverTimestamp(),
@@ -452,7 +567,34 @@ export async function markOrderPaidManual(orderId: string): Promise<void> {
           salesCount: currentSales + 1,
         });
       }
+
+      if (couponRef && couponSnap && couponSnap.exists()) {
+        const currentUsed =
+          typeof couponSnap.data().usedCount === 'number' &&
+          Number.isFinite(couponSnap.data().usedCount)
+            ? Math.floor(couponSnap.data().usedCount)
+            : 0;
+        tx.update(couponRef, {
+          usedCount: currentUsed + 1,
+        });
+      }
+
+      paidSummary = {
+        productName: typeof orderData.productName === 'string' ? orderData.productName : '',
+        amount: typeof orderData.amount === 'number' ? orderData.amount : 0,
+        buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
+      };
     });
+
+    if (paidSummary && alertConfig?.newOrder && alertConfig.webhookUrl.trim()) {
+      void fireAlertWebhook(alertConfig.webhookUrl, {
+        type: 'new_order',
+        orderId,
+        productName: (paidSummary as { productName: string }).productName,
+        amount: (paidSummary as { amount: number }).amount,
+        buyerPhone: (paidSummary as { buyerPhone: string }).buyerPhone,
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -740,7 +882,10 @@ export async function getSiteSettingsFresh(): Promise<SiteSettings> {
 
 export async function saveSiteSettings(next: SiteSettings): Promise<SiteSettings> {
   const path = 'settings/site';
-  const payload = normalizeSiteSettings(next);
+  const normalized = normalizeSiteSettings(next);
+  const payload = Object.fromEntries(
+    Object.entries(normalized).filter(([, value]) => value !== undefined)
+  );
   try {
     await setDoc(doc(db, 'settings', 'site'), payload);
     return await getSiteSettingsFresh();

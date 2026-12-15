@@ -1,14 +1,16 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Copy, Download, KeyRound, Loader2, PackageCheck, UserCheck } from 'lucide-react';
+import { Check, Copy, Download, KeyRound, Loader2, PackageCheck, Tag, UserCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { EmbeddedPaymentPanel } from '../components/EmbeddedPaymentPanel';
+import { setPaymentPanelActive } from '../components/GoogleAnalyticsLoader';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
+import { getCouponByCode } from '../services/couponsService';
 import { deliverConfirmedOrder } from '../services/deliveryService';
 import {
   attachSessionToOrder,
@@ -17,6 +19,12 @@ import {
 } from '../services/ordersService';
 import { createWorkerSession } from '../services/payverifyApi';
 import { getProductBySlugFresh } from '../services/productsService';
+import {
+  normalizeCouponCode,
+  validateCouponForAmount,
+  type Coupon,
+  type CouponInvalidReason,
+} from '../types/adminGrowth';
 import {
   PAYMENT_METHODS,
   type PaymentMethod,
@@ -124,6 +132,18 @@ export function CheckoutPage() {
   const [activeSession, setActiveSession] = useState<PayVerifySession | null>(null);
   const [isRetryingSession, setIsRetryingSession] = useState(false);
 
+  // Optional coupon state
+  const [couponInput, setCouponInput] = useState('');
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    coupon: Coupon;
+    discountAmount: number;
+  } | null>(null);
+  const [couponError, setCouponError] = useState<{
+    reason: CouponInvalidReason;
+    minAmount?: number;
+  } | null>(null);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -154,6 +174,9 @@ export function CheckoutPage() {
     setSavedOrderId('');
     setActiveSession(null);
     setSubmitError(null);
+    setCouponInput('');
+    setAppliedCoupon(null);
+    setCouponError(null);
 
     void getProductBySlugFresh(slug).then((found) => {
       if (!active) return;
@@ -165,6 +188,61 @@ export function CheckoutPage() {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    setPaymentPanelActive(step === 'panel');
+    return () => {
+      setPaymentPanelActive(false);
+    };
+  }, [step]);
+
+  useEffect(() => {
+    if (!appliedCoupon || !product) return;
+    const check = validateCouponForAmount(appliedCoupon.coupon, product.price, new Date(), buyerPhone);
+    if (!check.ok && check.reason === 'selfReferral') {
+      setAppliedCoupon(null);
+      setCouponError({ reason: 'selfReferral' });
+    }
+  }, [buyerPhone, appliedCoupon, product]);
+
+  const handleApplyCoupon = async () => {
+    if (!product || product.price <= 0 || applyingCoupon) return;
+    const normalized = normalizeCouponCode(couponInput);
+    if (!normalized) {
+      setAppliedCoupon(null);
+      setCouponError({ reason: 'invalid' });
+      return;
+    }
+
+    setApplyingCoupon(true);
+    setCouponError(null);
+    try {
+      const found = await getCouponByCode(normalized);
+      const result = validateCouponForAmount(found, product.price, new Date(), buyerPhone);
+      if (!result.ok) {
+        setAppliedCoupon(null);
+        setCouponError({ reason: result.reason, minAmount: result.minAmount });
+        return;
+      }
+      setAppliedCoupon({
+        coupon: result.coupon,
+        discountAmount: result.discountAmount,
+      });
+      setCouponInput(result.coupon.code);
+      setCouponError(null);
+    } catch {
+      setAppliedCoupon(null);
+      setCouponError({ reason: 'invalid' });
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setCouponInput('');
+  };
 
   const validateForm = (): CheckoutFieldErrors => {
     const next: CheckoutFieldErrors = {};
@@ -205,12 +283,13 @@ export function CheckoutPage() {
     setIsSubmitting(true);
 
     try {
-      // Step 1: Always create the pending order in Firestore FIRST (reading product fresh)
+      // Step 1: Always create the pending order in Firestore FIRST (reading product + coupon fresh)
       const created = await createPendingOrder({
         productSlug: product.slug,
         buyerName,
         buyerPhone,
         buyerEmail,
+        couponCode: appliedCoupon?.coupon.code || undefined,
       });
 
       setProduct(created.product);
@@ -244,6 +323,17 @@ export function CheckoutPage() {
           setProduct(null);
         } else if (error.code === 'PRICE_NOT_SET') {
           setProduct((prev) => (prev ? { ...prev, price: 0 } : null));
+        } else if (error.code === 'INVALID_COUPON') {
+          const reason = (
+            error.message === 'expired' ||
+            error.message === 'minAmount' ||
+            error.message === 'exhausted' ||
+            error.message === 'selfReferral'
+              ? error.message
+              : 'invalid'
+          ) as CouponInvalidReason;
+          setAppliedCoupon(null);
+          setCouponError({ reason });
         } else {
           setSubmitError(t.checkout.form.submitError);
         }
@@ -383,6 +473,24 @@ export function CheckoutPage() {
   const discountPercent = computeDiscountPercent(product.price, product.oldPrice);
   const formattedPrice = formatTaka(product.price);
   const formattedOldPrice = product.oldPrice > product.price ? formatTaka(product.oldPrice) : '';
+  const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+  const finalPayableAmount = Math.max(1, product.price - couponDiscount);
+  const formattedFinalTotal = formatTaka(finalPayableAmount);
+
+  const couponErrorText = couponError
+    ? couponError.reason === 'selfReferral'
+      ? t.checkout.coupon.errors.selfReferral
+      : couponError.reason === 'expired'
+        ? t.checkout.coupon.errors.expired
+        : couponError.reason === 'exhausted'
+          ? t.checkout.coupon.errors.exhausted
+          : couponError.reason === 'minAmount'
+            ? t.checkout.coupon.errors.minAmountTemplate.replace(
+                '{n}',
+                String(couponError.minAmount ?? 0)
+              )
+            : t.checkout.coupon.errors.invalid
+    : null;
 
   const fallbackMessage = t.checkout.fallback.messageTemplate.replace('{orderId}', savedOrderId);
   const fallbackWhatsappHref = buildWhatsAppLink(
@@ -434,8 +542,81 @@ export function CheckoutPage() {
               </div>
             </div>
 
+            {/* Optional Coupon Row (editable while on form step) */}
+            {step === 'form' && (
+              <div className="mt-5">
+                <label
+                  htmlFor="checkout-coupon"
+                  className="mb-1.5 block text-[13px] font-medium text-[#9AA7B0]"
+                >
+                  {t.checkout.coupon.label}
+                </label>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E9A426]/40 bg-[#E9A426]/10 px-3.5 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Tag className="h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                      <span className="truncate font-mono text-[13px] font-bold tracking-wide text-[#E9A426]">
+                        {appliedCoupon.coupon.code}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      aria-label={t.checkout.coupon.removeAria}
+                      className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#E9A426] transition-colors hover:bg-[#E9A426]/20"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-stretch gap-2">
+                    <input
+                      id="checkout-coupon"
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleApplyCoupon();
+                        }
+                      }}
+                      placeholder={t.checkout.coupon.placeholder}
+                      aria-invalid={Boolean(couponErrorText)}
+                      aria-describedby={couponErrorText ? 'checkout-coupon-error' : undefined}
+                      className={`min-h-[44px] min-w-0 flex-1 rounded-[12px] border bg-[#0B0F14] px-3.5 py-2.5 font-mono text-[14px] uppercase tracking-wide text-[#F4F1EA] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-[#9AA7B0]/50 focus:border-[#2DD4BF] focus:outline-none focus:ring-2 focus:ring-[#2DD4BF]/25 ${
+                        couponErrorText ? 'border-[#F87171]/70' : 'border-white/[0.10]'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      disabled={applyingCoupon || !couponInput.trim()}
+                      onClick={() => void handleApplyCoupon()}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[12px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3.5 py-2 text-[13px] font-bold text-[#2DD4BF] transition-colors hover:bg-[#2DD4BF]/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {applyingCoupon
+                        ? t.checkout.coupon.applyingButton
+                        : t.checkout.coupon.applyButton}
+                    </button>
+                  </div>
+                )}
+                {couponErrorText && (
+                  <p
+                    id="checkout-coupon-error"
+                    role="alert"
+                    className="mt-1.5 text-[13px] text-[#F87171]"
+                  >
+                    {couponErrorText}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Price Rows */}
-            <div className="mt-6 space-y-3 text-[15px]">
+            <div className="mt-5 space-y-2.5 text-[15px]">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[#9AA7B0]">{t.checkout.priceLabel}</span>
                 <div className="flex flex-wrap items-center justify-end gap-2 tabular-nums">
@@ -452,6 +633,18 @@ export function CheckoutPage() {
                   <span className="font-semibold text-[#F4F1EA]">{formattedPrice}</span>
                 </div>
               </div>
+
+              {couponDiscount > 0 && (
+                <div className="flex items-center justify-between gap-3 text-[14px]">
+                  <span className="text-[#E9A426]">
+                    {t.checkout.discountLabel}
+                    {appliedCoupon ? ` (${appliedCoupon.coupon.code})` : ''}
+                  </span>
+                  <span className="font-bold text-[#E9A426] tabular-nums">
+                    -{formatTaka(couponDiscount)}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="my-5 border-t border-white/[0.06]" />
@@ -462,7 +655,7 @@ export function CheckoutPage() {
                 {t.checkout.totalLabel}
               </span>
               <span className="font-display text-[22px] font-extrabold text-[#E9A426] tabular-nums">
-                {formattedPrice}
+                {formattedFinalTotal}
               </span>
             </div>
 
@@ -659,7 +852,7 @@ export function CheckoutPage() {
                       ) : (
                         <span className="tabular-nums">
                           {t.checkout.form.payButtonPrefix}
-                          {formattedPrice}
+                          {formattedFinalTotal}
                         </span>
                       )}
                     </button>

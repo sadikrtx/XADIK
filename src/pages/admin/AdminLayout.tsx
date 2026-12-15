@@ -1,9 +1,16 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  BarChart3,
+  Bell,
   ChevronRight,
+  Clock,
   CreditCard,
   ExternalLink,
+  FileText,
   FolderKanban,
+  HelpCircle,
+  Image as ImageIcon,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -12,11 +19,14 @@ import {
   Package,
   Settings,
   ShoppingBag,
+  Ticket,
+  Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandWordmark } from '../../components/BrandWordmark';
+import type { AdminNotificationItem } from '../../types/adminGrowth';
 import type { AdminTabId } from './adminUi';
 
 interface AdminNavItem {
@@ -35,7 +45,10 @@ interface AdminLayoutProps {
   onLogout: () => void;
   pendingOrdersCount: number;
   pendingReviewsCount: number;
+  pendingQuestionsCount: number;
   unreadMessagesCount: number;
+  notifications: AdminNotificationItem[];
+  onSelectNotification: (item: AdminNotificationItem) => void;
   children: ReactNode;
 }
 
@@ -45,6 +58,151 @@ const GROUP_LABELS: Record<'main' | 'content' | 'system', string> = {
   system: 'সিস্টেম',
 };
 
+function NotificationIcon({ kind }: { kind: AdminNotificationItem['kind'] }) {
+  if (kind === 'aging-order') {
+    return (
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#E9A426]/15 text-[#E9A426]">
+        <Clock className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (kind === 'low-license') {
+    return (
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#E9A426]/15 text-[#E9A426]">
+        <KeyRound className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (kind === 'unread-message') {
+    return (
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#2DD4BF]/15 text-[#2DD4BF]">
+        <Mail className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#22D3EE]/15 text-[#22D3EE]">
+      <MessageSquareQuote className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
+}
+
+interface NotificationBellProps {
+  notifications: AdminNotificationItem[];
+  onSelectNotification: (item: AdminNotificationItem) => void;
+  onOpenAlertSettings: () => void;
+  compact?: boolean;
+}
+
+function NotificationBell({
+  notifications,
+  onSelectNotification,
+  onOpenAlertSettings,
+  compact = false,
+}: NotificationBellProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const count = notifications.length;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label={`নোটিফিকেশন (${count})`}
+        aria-expanded={open}
+        className={`relative inline-flex cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF] ${
+          compact ? 'h-11 w-11' : 'h-[38px] w-[38px]'
+        }`}
+      >
+        <Bell className="h-4 w-4" aria-hidden="true" />
+        {count > 0 && (
+          <span className="absolute -top-1 -right-1 flex min-w-[18px] items-center justify-center rounded-full bg-[#E9A426] px-1 text-[10px] leading-tight font-bold text-[#0B0F14] tabular-nums shadow-sm">
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="অ্যাডমিন নোটিফিকেশন তালিকা"
+          className="fixed top-[62px] right-3 left-3 z-[80] overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#12181F] shadow-[0_24px_64px_rgba(0,0,0,0.68)] min-[900px]:absolute min-[900px]:top-[calc(100%+10px)] min-[900px]:right-0 min-[900px]:left-auto min-[900px]:w-[360px]"
+        >
+          <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-[14px] font-bold text-[#F4F1EA]">নোটিফিকেশন</h2>
+              {count > 0 && (
+                <span className="rounded-full bg-[#E9A426]/15 px-2 py-0.5 text-[11px] font-bold text-[#E9A426] tabular-nums">
+                  {count}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onOpenAlertSettings();
+              }}
+              className="cursor-pointer text-[12px] font-semibold text-[#2DD4BF] hover:underline"
+            >
+              অ্যালার্ট সেটিংস
+            </button>
+          </div>
+
+          {count === 0 ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-[13px] text-[#9AA7B0]">এখন কোনো নতুন অ্যালার্ট নেই।</p>
+            </div>
+          ) : (
+            <div className="max-h-[340px] divide-y divide-white/[0.06] overflow-y-auto">
+              {notifications.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSelectNotification(item);
+                  }}
+                  className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04]"
+                >
+                  <NotificationIcon kind={item.kind} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold text-[#F4F1EA]">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#9AA7B0]">
+                      {item.subtitle}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AdminLayout({
   activeTab,
   onSelectTab,
@@ -52,7 +210,10 @@ export function AdminLayout({
   onLogout,
   pendingOrdersCount,
   pendingReviewsCount,
+  pendingQuestionsCount,
   unreadMessagesCount,
+  notifications,
+  onSelectNotification,
   children,
 }: AdminLayoutProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -69,7 +230,38 @@ export function AdminLayout({
       group: 'main',
     },
     { id: 'products', label: 'প্রোডাক্ট', shortLabel: 'প্রোডাক্ট', icon: Package, group: 'main' },
-    { id: 'projects', label: 'প্রজেক্ট', shortLabel: 'প্রজেক্ট', icon: FolderKanban, group: 'content' },
+    { id: 'customers', label: 'কাস্টমার', shortLabel: 'কাস্টমার', icon: Users, group: 'main' },
+    { id: 'coupons', label: 'কুপন', shortLabel: 'কুপন', icon: Ticket, group: 'main' },
+    {
+      id: 'analytics',
+      label: 'অ্যানালিটিক্স',
+      shortLabel: 'অ্যানালিটিক্স',
+      icon: BarChart3,
+      group: 'main',
+    },
+    {
+      id: 'projects',
+      label: 'প্রজেক্ট',
+      shortLabel: 'প্রজেক্ট',
+      icon: FolderKanban,
+      group: 'content',
+    },
+    {
+      id: 'blog',
+      label: 'ব্লগ',
+      shortLabel: 'ব্লগ',
+      icon: FileText,
+      group: 'content',
+    },
+    {
+      id: 'questions',
+      label: 'প্রশ্ন',
+      shortLabel: 'প্রশ্ন',
+      icon: HelpCircle,
+      badge: pendingQuestionsCount,
+      group: 'content',
+    },
+    { id: 'media', label: 'মিডিয়া', shortLabel: 'মিডিয়া', icon: ImageIcon, group: 'content' },
     {
       id: 'reviews',
       label: 'রিভিউ',
@@ -86,7 +278,14 @@ export function AdminLayout({
       badge: unreadMessagesCount,
       group: 'content',
     },
-    { id: 'site-settings', label: 'সাইট সেটিংস', shortLabel: 'সেটিংস', icon: Settings, group: 'system' },
+    { id: 'alerts', label: 'অ্যালার্ট', shortLabel: 'অ্যালার্ট', icon: Bell, group: 'system' },
+    {
+      id: 'site-settings',
+      label: 'সাইট সেটিংস',
+      shortLabel: 'সেটিংস',
+      icon: Settings,
+      group: 'system',
+    },
     {
       id: 'payverify-settings',
       label: 'PayVerify সেটিংস',
@@ -100,9 +299,10 @@ export function AdminLayout({
   const emailInitial = (userEmail.trim().charAt(0) || 'A').toUpperCase();
   const groups: Array<'main' | 'content' | 'system'> = ['main', 'content', 'system'];
 
-  // Bottom bar primary 4 tabs + "মেনু" trigger
+  // Bottom bar primary 4 tabs + "আরও" trigger
   const mobileQuickTabs: AdminTabId[] = ['dashboard', 'orders', 'products', 'messages'];
-  const drawerHasNotification = pendingReviewsCount > 0;
+  const drawerHasNotification =
+    pendingReviewsCount > 0 || pendingQuestionsCount > 0 || notifications.length > 0;
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -126,7 +326,7 @@ export function AdminLayout({
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-[#0B0F14] text-[#F4F1EA]">
       {/* Mobile Compact 56px Top Bar (< 900px) */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0D1218]/92 px-3.5 backdrop-blur-md min-[900px]:hidden">
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0D1218]/92 px-3.5 backdrop-blur-md min-[900px]:hidden">
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -142,14 +342,61 @@ export function AdminLayout({
           </p>
         </div>
 
-        <Link
-          to="/"
-          aria-label="লাইভ ওয়েবসাইট দেখুন"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <NotificationBell
+            notifications={notifications}
+            onSelectNotification={onSelectNotification}
+            onOpenAlertSettings={() => handleSelect('alerts')}
+            compact
+          />
+          <Link
+            to="/"
+            aria-label="লাইভ ওয়েবসাইট দেখুন"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
       </header>
+
+      {/* Mobile Horizontally Scrollable All-Tabs Strip (< 900px) */}
+      <div className="sticky top-14 z-30 border-b border-white/[0.06] bg-[#0B0F14]/94 px-3 py-2 backdrop-blur-md min-[900px]:hidden">
+        <nav
+          aria-label="অ্যাডমিন ট্যাব সারি"
+          className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelect(item.id)}
+                className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-gradient-accent text-[#0B0F14]'
+                    : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:text-[#F4F1EA]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+                {item.badge && item.badge > 0 ? (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
+                      active
+                        ? 'bg-[#0B0F14]/20 text-[#0B0F14]'
+                        : 'bg-[#E9A426]/20 text-[#E9A426]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       {/* Mobile Slide-Over Navigation Drawer */}
       <AnimatePresence>
@@ -364,7 +611,12 @@ export function AdminLayout({
               <span className="font-display font-semibold text-[#F4F1EA]">{activeNav.label}</span>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <NotificationBell
+                notifications={notifications}
+                onSelectNotification={onSelectNotification}
+                onOpenAlertSettings={() => onSelectTab('alerts')}
+              />
               <Link
                 to="/"
                 className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.08] bg-[#12181F] px-3.5 py-1.5 text-[13px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/40 hover:text-[#2DD4BF]"

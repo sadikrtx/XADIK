@@ -125,7 +125,8 @@ service cloud.firestore {
           'socials',
           'contactPhone',
           'contactEmail',
-          'footerAbout'
+          'footerAbout',
+          'googleAnalyticsId'
         ])
         && (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60))
         && (!('siteLogoUrl' in data) || (data.siteLogoUrl is string && data.siteLogoUrl.size() <= 1000))
@@ -141,7 +142,8 @@ service cloud.firestore {
         && isValidSocials(data.socials)
         && data.contactPhone is string && data.contactPhone.size() <= 40
         && data.contactEmail is string && data.contactEmail.size() <= 160
-        && isValidLocalizedText(data.footerAbout, 300);
+        && isValidLocalizedText(data.footerAbout, 300)
+        && (!('googleAnalyticsId' in data) || (data.googleAnalyticsId is string && data.googleAnalyticsId.size() <= 32 && data.googleAnalyticsId.matches('^$|^G-[A-Z0-9]{4,20}$')));
     }
 
     // Caller must already validate isValidSiteSettings(data).
@@ -328,6 +330,8 @@ service cloud.firestore {
           'deliveryFileUrl',
           'featured',
           'salesCount',
+          'ratingAvg',
+          'ratingCount',
           'sortOrder',
           'active'
         ])
@@ -349,8 +353,36 @@ service cloud.firestore {
         && (!('deliveryFileUrl' in data) || (data.deliveryFileUrl is string && data.deliveryFileUrl.size() <= 1000))
         && (!('featured' in data) || data.featured is bool)
         && (!('salesCount' in data) || (data.salesCount is int && data.salesCount >= 0 && data.salesCount <= 10000000))
+        && (!('ratingAvg' in data) || ((data.ratingAvg is int || data.ratingAvg is float) && data.ratingAvg >= 0 && data.ratingAvg <= 5))
+        && (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0 && data.ratingCount <= 10000000))
         && (!('sortOrder' in data) || ((data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000))
         && data.active is bool;
+    }
+
+    // Caller must already validate isValidProduct(data) and data.slug == productId.
+    // Allows public first-visit seeding of ONLY the 10 exact default products when absent (create only — never overwrites).
+    function isExactSeedProduct(productId, data) {
+      return data.price == 0
+        && data.oldPrice == 0
+        && data.imageUrl == ''
+        && data.images.size() == 0
+        && data.deliveryFileUrl == ''
+        && data.salesCount == 0
+        && data.ratingAvg == 0
+        && data.ratingCount == 0
+        && data.active == true
+        && (
+          (productId == 'payverify-bd' && data.name == 'PayVerify BD' && data.category == 'own' && data.deliveryType == 'account' && data.featured == true && data.sortOrder == 1) ||
+          (productId == 'xadik-ai' && data.name == 'XADIK AI' && data.category == 'own' && data.deliveryType == 'account' && data.featured == true && data.sortOrder == 2) ||
+          (productId == 'kenax-bd' && data.name == 'KenaX BD Customized E-commerce Website' && data.category == 'own' && data.deliveryType == 'manual' && data.featured == true && data.sortOrder == 3) ||
+          (productId == 'shromik-sathi' && data.name == 'Shromik Sathi' && data.category == 'own' && data.deliveryType == 'manual' && data.featured == true && data.sortOrder == 4) ||
+          (productId == 'garmex-bd' && data.name == 'GarmeX BD' && data.category == 'own' && data.deliveryType == 'manual' && data.featured == true && data.sortOrder == 5) ||
+          (productId == 'gemini-subscription' && data.name == 'Gemini Subscription' && data.category == 'subscription' && data.deliveryType == 'manual' && data.featured == false && data.sortOrder == 6) ||
+          (productId == 'muse-ai-subscription' && data.name == 'Muse AI Subscription' && data.category == 'subscription' && data.deliveryType == 'manual' && data.featured == false && data.sortOrder == 7) ||
+          (productId == 'chatgpt-subscription' && data.name == 'ChatGPT Subscription' && data.category == 'subscription' && data.deliveryType == 'manual' && data.featured == false && data.sortOrder == 8) ||
+          (productId == 'claude-subscription' && data.name == 'Claude Subscription' && data.category == 'subscription' && data.deliveryType == 'manual' && data.featured == false && data.sortOrder == 9) ||
+          (productId == 'capcut-subscription' && data.name == 'CapCut Subscription' && data.category == 'subscription' && data.deliveryType == 'manual' && data.featured == false && data.sortOrder == 10)
+        );
     }
 
     function isValidLicenseKey(data) {
@@ -389,6 +421,9 @@ service cloud.firestore {
           'buyerPhone',
           'buyerEmail',
           'amount',
+          'couponCode',
+          'discountAmount',
+          'referralCode',
           'deliveryType',
           'status',
           'payverifySessionId',
@@ -407,6 +442,9 @@ service cloud.firestore {
         && data.buyerPhone is string && data.buyerPhone.size() == 11 && data.buyerPhone.matches('^01[3-9][0-9]{8}$')
         && data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 160
         && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 40))
+        && (!('discountAmount' in data) || ((data.discountAmount is int || data.discountAmount is float) && data.discountAmount >= 0 && data.discountAmount <= 10000000))
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 20))
         && isValidDeliveryType(data.deliveryType)
         && data.status is string && data.status.size() <= 20 && (
           data.status == 'pending' || data.status == 'paid' || data.status == 'delivered' || data.status == 'failed'
@@ -441,8 +479,160 @@ service cloud.firestore {
         && incoming().buyerPhone == existing().buyerPhone
         && incoming().buyerEmail == existing().buyerEmail
         && incoming().amount == existing().amount
+        && (!('couponCode' in existing()) || incoming().couponCode == existing().couponCode)
+        && (!('discountAmount' in existing()) || incoming().discountAmount == existing().discountAmount)
+        && (!('referralCode' in existing()) || incoming().referralCode == existing().referralCode)
         && incoming().deliveryType == existing().deliveryType
         && incoming().createdAt == existing().createdAt;
+    }
+
+    function isValidCouponCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 40 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidCoupon(data) {
+      return data is map
+        && data.keys().hasAll([
+          'code',
+          'type',
+          'value',
+          'minAmount',
+          'maxUses',
+          'usedCount',
+          'expiresAt',
+          'active',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'type',
+          'value',
+          'minAmount',
+          'maxUses',
+          'usedCount',
+          'expiresAt',
+          'active',
+          'isReferral',
+          'ownerOrderId',
+          'createdAt'
+        ])
+        && isValidCouponCode(data.code)
+        && data.type is string && (data.type == 'percent' || data.type == 'fixed')
+        && data.value is int && data.value >= 1 && (
+          (data.type == 'percent' && data.value <= 100) ||
+          (data.type == 'fixed' && data.value <= 10000000)
+        )
+        && data.minAmount is int && data.minAmount >= 0 && data.minAmount <= 10000000
+        && data.maxUses is int && data.maxUses >= 0 && data.maxUses <= 1000000
+        && data.usedCount is int && data.usedCount >= 0 && data.usedCount <= 1000000
+        && data.expiresAt is string && data.expiresAt.size() <= 20
+        && data.active is bool
+        && (!('isReferral' in data) || data.isReferral is bool)
+        && (!('ownerOrderId' in data) || (data.ownerOrderId is string && data.ownerOrderId.size() <= 20))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicReferralCouponCreate(code, data) {
+      return code.matches('^REF-[0-9]{4}$')
+        && data.code == code
+        && ('isReferral' in data) && data.isReferral == true
+        && data.type == 'percent'
+        && data.value == 5
+        && data.minAmount == 0
+        && data.maxUses == 0
+        && data.usedCount == 0
+        && data.expiresAt == ''
+        && data.active == true
+        && data.createdAt == request.time
+        && ('ownerOrderId' in data) && isValidOrderId(data.ownerOrderId)
+        && exists(/databases/$(database)/documents/orders/$(data.ownerOrderId))
+        && get(/databases/$(database)/documents/orders/$(data.ownerOrderId)).data.status == 'delivered'
+        && get(/databases/$(database)/documents/orders/$(data.ownerOrderId)).data.buyerPhone[7:11] == code[4:8];
+    }
+
+    function isCouponMatchingDiscount(coupon, productPrice, discountAmount, buyerPhone) {
+      return coupon.active == true
+        && (coupon.maxUses == 0 || coupon.usedCount < coupon.maxUses)
+        && (coupon.minAmount == 0 || productPrice >= coupon.minAmount)
+        && !(
+          (('isReferral' in coupon && coupon.isReferral == true) || coupon.code.matches('^REF-[0-9]{4}$'))
+          && coupon.code.size() == 8
+          && buyerPhone.size() == 11
+          && buyerPhone[7:11] == coupon.code[4:8]
+        )
+        && (
+          (coupon.type == 'percent' && (
+            discountAmount == math.round(productPrice * coupon.value / 100.0) ||
+            (math.round(productPrice * coupon.value / 100.0) >= productPrice && discountAmount == productPrice - 1)
+          )) ||
+          (coupon.type == 'fixed' && (
+            (coupon.value < productPrice && discountAmount == coupon.value) ||
+            (coupon.value >= productPrice && discountAmount == productPrice - 1)
+          ))
+        );
+    }
+
+    function isValidOrderPriceWithCoupon(data, productPrice) {
+      return (
+        (!('couponCode' in data) || data.couponCode == '')
+        && (!('discountAmount' in data) || data.discountAmount == 0)
+        && (!('referralCode' in data) || data.referralCode == '')
+        && data.amount == productPrice
+      ) || (
+        ('couponCode' in data)
+        && isValidCouponCode(data.couponCode)
+        && ('discountAmount' in data)
+        && data.discountAmount > 0
+        && data.discountAmount < productPrice
+        && data.amount == productPrice - data.discountAmount
+        && exists(/databases/$(database)/documents/coupons/$(data.couponCode))
+        && isCouponMatchingDiscount(
+          get(/databases/$(database)/documents/coupons/$(data.couponCode)).data,
+          productPrice,
+          data.discountAmount,
+          data.buyerPhone
+        )
+        && (
+          !('referralCode' in data)
+          || data.referralCode == ''
+          || data.referralCode == data.couponCode
+        )
+      );
+    }
+
+    function isValidMediaItem(data) {
+      return data is map
+        && data.keys().hasAll(['url', 'name', 'createdAt'])
+        && data.keys().hasOnly(['url', 'name', 'createdAt'])
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 1000
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlertSettings(data) {
+      return data is map
+        && data.keys().hasAll([
+          'newOrder',
+          'processingAging',
+          'agingHours',
+          'lowLicenseKeys',
+          'lowKeyThreshold',
+          'webhookUrl'
+        ])
+        && data.keys().hasOnly([
+          'newOrder',
+          'processingAging',
+          'agingHours',
+          'lowLicenseKeys',
+          'lowKeyThreshold',
+          'webhookUrl'
+        ])
+        && data.newOrder is bool
+        && data.processingAging is bool
+        && (data.agingHours is int || data.agingHours is float) && data.agingHours >= 1 && data.agingHours <= 720
+        && data.lowLicenseKeys is bool
+        && (data.lowKeyThreshold is int || data.lowKeyThreshold is float) && data.lowKeyThreshold >= 0 && data.lowKeyThreshold <= 1000
+        && data.webhookUrl is string && data.webhookUrl.size() <= 500;
     }
 
     function isValidReviewCreate(data) {
@@ -502,18 +692,105 @@ service cloud.firestore {
         && data.role is string && data.role == 'admin';
     }
 
-    // Singleton settings documents: /settings/site, /settings/payverify (public read), /settings/admin (owner ONLY)
+    function isValidPost(data) {
+      return data is map
+        && data.keys().hasAll([
+          'slug',
+          'titleBn',
+          'titleEn',
+          'excerptBn',
+          'excerptEn',
+          'bodyBn',
+          'bodyEn',
+          'coverImageUrl',
+          'category',
+          'relatedProjectSlug',
+          'published',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'titleBn',
+          'titleEn',
+          'excerptBn',
+          'excerptEn',
+          'bodyBn',
+          'bodyEn',
+          'coverImageUrl',
+          'category',
+          'relatedProjectSlug',
+          'published',
+          'publishedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$')
+        && data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200
+        && data.excerptBn is string && data.excerptBn.size() <= 500
+        && data.excerptEn is string && data.excerptEn.size() <= 500
+        && data.bodyBn is string && data.bodyBn.size() <= 20000
+        && data.bodyEn is string && data.bodyEn.size() <= 20000
+        && data.coverImageUrl is string && data.coverImageUrl.size() <= 1000
+        && data.category is string && (data.category == 'case-study' || data.category == 'guide' || data.category == 'news')
+        && data.relatedProjectSlug is string && data.relatedProjectSlug.size() <= 120
+        && data.published is bool
+        && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuestionCreate(data) {
+      return data is map
+        && data.keys().hasAll(['productSlug', 'name', 'hasPhone', 'question', 'answer', 'status', 'createdAt'])
+        && data.keys().hasOnly(['productSlug', 'name', 'hasPhone', 'question', 'answer', 'status', 'createdAt', 'answeredAt'])
+        && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 120
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.hasPhone is bool
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 1000
+        && data.answer is string && data.answer == ''
+        && data.status is string && data.status == 'pending'
+        && data.createdAt == request.time
+        && (!('answeredAt' in data) || data.answeredAt == null);
+    }
+
+    function isValidQuestionUpdate(data) {
+      return data is map
+        && data.keys().hasAll(['productSlug', 'name', 'hasPhone', 'question', 'answer', 'status', 'createdAt'])
+        && data.keys().hasOnly(['productSlug', 'name', 'hasPhone', 'question', 'answer', 'status', 'createdAt', 'answeredAt'])
+        && data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 120
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.hasPhone is bool
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 1000
+        && data.answer is string && data.answer.size() <= 2000
+        && data.status is string && (data.status == 'pending' || data.status == 'answered')
+        && data.createdAt is timestamp
+        && (!('answeredAt' in data) || data.answeredAt == null || data.answeredAt is timestamp);
+    }
+
+    function isValidQuestionPrivateContact(data) {
+      return data is map
+        && data.keys().hasAll(['phone', 'createdAt'])
+        && data.keys().hasOnly(['phone', 'createdAt'])
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && data.createdAt == request.time;
+    }
+
+    // Singleton settings documents: /settings/site, /settings/payverify (public read), /settings/admin & /settings/alerts (owner ONLY)
     match /settings/{docId} {
       allow get: if isValidId(docId) && (
         docId == 'site' ||
         docId == 'payverify' ||
-        (docId == 'admin' && isSignedIn() && isAdmin())
+        (docId == 'admin' && isSignedIn() && isAdmin()) ||
+        (docId == 'alerts' && isSignedIn() && isAdmin())
       );
       allow list: if false;
       allow create: if isValidId(docId) && (
         (docId == 'site' && isValidSiteSettings(incoming()) && (isExactInitialSeed(incoming()) || isAdmin())) ||
         (docId == 'payverify' && isValidPayVerifySettings(incoming()) && (isExactPayVerifySeed(incoming()) || isAdmin())) ||
-        (docId == 'admin' && isSignedIn() && isAdmin() && isValidAdminSettings(incoming()))
+        (docId == 'admin' && isSignedIn() && isAdmin() && isValidAdminSettings(incoming())) ||
+        (docId == 'alerts' && isSignedIn() && isAdmin() && isValidAlertSettings(incoming()))
       );
       allow update: if isValidId(docId) && (
         (
@@ -535,7 +812,8 @@ service cloud.firestore {
               'socials',
               'contactPhone',
               'contactEmail',
-              'footerAbout'
+              'footerAbout',
+              'googleAnalyticsId'
             ])) ||
             isBackfillMissingSeedFields()
           )
@@ -559,6 +837,20 @@ service cloud.firestore {
           && isSignedIn()
           && isAdmin()
           && incoming().diff(existing()).affectedKeys().hasOnly(['ownerEmails'])
+        ) ||
+        (
+          docId == 'alerts'
+          && isValidAlertSettings(incoming())
+          && isSignedIn()
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'newOrder',
+            'processingAging',
+            'agingHours',
+            'lowLicenseKeys',
+            'lowKeyThreshold',
+            'webhookUrl'
+          ])
         )
       );
       allow delete: if isSignedIn() && isValidId(docId) && (docId == 'site' || docId == 'payverify') && isAdmin();
@@ -603,7 +895,10 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if resource.data.active == true || isAdmin();
-      allow create: if isValidId(productId) && isValidProduct(incoming()) && isSignedIn() && isAdmin();
+      allow create: if isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().slug == productId
+        && ((isSignedIn() && isAdmin()) || isExactSeedProduct(productId, incoming()));
       allow update: if isValidProduct(incoming())
         && isValidId(productId)
         && (
@@ -666,7 +961,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/products/$(incoming().productId))
         && get(/databases/$(database)/documents/products/$(incoming().productId)).data.active == true
         && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price > 0
-        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.price == incoming().amount;
+        && isValidOrderPriceWithCoupon(
+          incoming(),
+          get(/databases/$(database)/documents/products/$(incoming().productId)).data.price
+        );
       allow update: if isValidOrder(incoming())
         && isValidOrderId(orderId)
         && (
@@ -731,6 +1029,126 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isSignedIn() && isValidId(messageId) && isAdmin();
+    }
+
+    // Discount coupons keyed by uppercase code: public single-doc get ONLY (never list); owner full CRUD
+    match /coupons/{code} {
+      allow get: if isValidCouponCode(code);
+      allow list: if isAdmin();
+      allow create: if isValidCouponCode(code)
+        && isValidCoupon(incoming())
+        && incoming().code == code
+        && incoming().usedCount == 0
+        && incoming().createdAt == request.time
+        && (
+          (isSignedIn() && isAdmin()) ||
+          isValidPublicReferralCouponCreate(code, incoming())
+        );
+      allow update: if isValidCoupon(incoming())
+        && isValidCouponCode(code)
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isSignedIn()
+            && isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'active',
+              'usedCount',
+              'value',
+              'type',
+              'minAmount',
+              'maxUses',
+              'expiresAt'
+            ])
+          ) ||
+          (
+            // Trade-off: allows idempotent delivery transaction to increment usedCount by exactly +1
+            incoming().diff(existing()).affectedKeys().hasOnly(['usedCount'])
+            && incoming().usedCount == existing().usedCount + 1
+          )
+        );
+      allow delete: if isSignedIn() && isValidCouponCode(code) && isAdmin();
+    }
+
+    // Media library: public read of saved URLs, owner write/delete
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if resource.data.url is string || isAdmin();
+      allow create: if isValidId(mediaId)
+        && isValidMediaItem(incoming())
+        && isSignedIn()
+        && isAdmin()
+        && incoming().createdAt == request.time;
+      allow update: if isValidMediaItem(incoming())
+        && isSignedIn()
+        && isValidId(mediaId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url']);
+      allow delete: if isSignedIn() && isValidId(mediaId) && isAdmin();
+    }
+
+    // Blog posts & case studies: drafts NEVER readable publicly; only published=true is public
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(postId)
+        && isValidPost(incoming())
+        && isSignedIn()
+        && isAdmin()
+        && incoming().slug == postId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidPost(incoming())
+        && isSignedIn()
+        && isValidId(postId)
+        && isAdmin()
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleBn',
+          'titleEn',
+          'excerptBn',
+          'excerptEn',
+          'bodyBn',
+          'bodyEn',
+          'coverImageUrl',
+          'category',
+          'relatedProjectSlug',
+          'published',
+          'publishedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(postId) && isAdmin();
+    }
+
+    // Product Q&A: public creates pending-only (NO phone field) and reads answered-only; owner manages all
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (resource.data.status == 'answered' || isAdmin());
+      allow list: if resource.data.status == 'answered' || isAdmin();
+      allow create: if isValidId(questionId) && isValidQuestionCreate(incoming());
+      allow update: if isValidQuestionUpdate(incoming())
+        && isSignedIn()
+        && isValidId(questionId)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().productSlug == existing().productSlug
+        && incoming().diff(existing()).affectedKeys().hasOnly(['answer', 'status', 'answeredAt']);
+      allow delete: if isSignedIn() && isValidId(questionId) && isAdmin();
+
+      // Strictly isolated admin-only optional phone contact subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(questionId) && docId == 'contact' && isAdmin();
+        allow list: if isAdmin();
+        allow create: if isValidId(questionId)
+          && docId == 'contact'
+          && isValidQuestionPrivateContact(incoming())
+          && exists(/databases/$(database)/documents/questions/$(questionId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(questionId) && docId == 'contact' && isAdmin();
+      }
     }
 
     // Trusted admin registry

@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, Pencil, Plus, Save } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Loader2, Pencil, Plus, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ProjectMedia, ProjectStatusBadge } from '../../components/ProjectVisual';
 import { sanitizeExternalUrl } from '../../components/SocialIcons';
@@ -7,11 +7,14 @@ import {
   saveProject,
   toggleProjectActive,
 } from '../../services/adminService';
+import type { MediaItem } from '../../types/adminGrowth';
 import type { PortfolioProject, ProjectStatus } from '../../types/project';
 import { adminInputClass, adminLabelClass, ToggleSwitch } from './adminUi';
+import { MediaPickerModal } from './MediaPickerModal';
 
 interface AdminProjectsProps {
   projects: PortfolioProject[];
+  mediaItems: MediaItem[];
   onToast: (message: string) => void;
 }
 
@@ -91,13 +94,14 @@ function projectToForm(p: PortfolioProject): ProjectFormState {
   };
 }
 
-export function AdminProjects({ projects, onToast }: AdminProjectsProps) {
+export function AdminProjects({ projects, mediaItems, onToast }: AdminProjectsProps) {
   const [mode, setMode] = useState<'list' | 'new' | 'edit'>('list');
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm);
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
+  const [mediaTarget, setMediaTarget] = useState<'main' | 'gallery' | null>(null);
 
   const openNew = () => {
     setForm(emptyProjectForm());
@@ -464,20 +468,40 @@ export function AdminProjects({ projects, onToast }: AdminProjectsProps) {
                   <label htmlFor="proj-img" className={adminLabelClass}>
                     মূল ছবির URL (খালি রাখলে মনোগ্রাম দেখাবে)
                   </label>
-                  <input
-                    id="proj-img"
-                    type="url"
-                    value={form.imageUrl}
-                    onChange={(e) => setForm((prev) => ({ ...prev, imageUrl: e.target.value }))}
-                    placeholder="https://..."
-                    className={adminInputClass}
-                  />
+                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <input
+                      id="proj-img"
+                      type="url"
+                      value={form.imageUrl}
+                      onChange={(e) => setForm((prev) => ({ ...prev, imageUrl: e.target.value }))}
+                      placeholder="https://..."
+                      className={`${adminInputClass} min-w-0 flex-1`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMediaTarget('main')}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>মিডিয়া থেকে বেছে নিন</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
-                  <label htmlFor="proj-gallery" className={adminLabelClass}>
-                    গ্যালারি ছবির URL (ঐচ্ছিক, সর্বোচ্চ ৪টি — প্রতি লাইনে একটি)
-                  </label>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="proj-gallery" className="text-[13px] font-medium text-[#F4F1EA]">
+                      গ্যালারি ছবির URL (ঐচ্ছিক, সর্বোচ্চ ৪টি — প্রতি লাইনে একটি)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setMediaTarget('gallery')}
+                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-white/[0.12] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-semibold text-[#2DD4BF] hover:border-[#2DD4BF]/60"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>মিডিয়া থেকে বেছে নিন</span>
+                    </button>
+                  </div>
                   <textarea
                     id="proj-gallery"
                     rows={4}
@@ -535,6 +559,26 @@ export function AdminProjects({ projects, onToast }: AdminProjectsProps) {
             </button>
           </div>
         </form>
+
+        <MediaPickerModal
+          open={mediaTarget !== null}
+          items={mediaItems}
+          onSelect={(pickedUrl) => {
+            if (mediaTarget === 'main') {
+              setForm((prev) => ({ ...prev, imageUrl: pickedUrl }));
+            } else if (mediaTarget === 'gallery') {
+              setForm((prev) => {
+                const lines = prev.galleryImagesText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (lines.length >= 4) return prev;
+                return { ...prev, galleryImagesText: [...lines, pickedUrl].join('\n') };
+              });
+            }
+          }}
+          onClose={() => setMediaTarget(null)}
+        />
       </div>
     );
   }

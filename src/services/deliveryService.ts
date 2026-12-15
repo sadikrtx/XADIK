@@ -16,6 +16,7 @@ import {
 } from '../types/order';
 import type { DeliveryType } from '../types/product';
 import type { Language } from '../types/settings';
+import { ensureReferralCouponForDeliveredOrder } from './couponsService';
 
 export interface DeliverOrderInput {
   orderId: string;
@@ -246,6 +247,10 @@ export async function deliverConfirmedOrder(
 
         const productRef = doc(db, 'products', productId);
         const productSnap = productId ? await tx.get(productRef) : null;
+        const couponCode =
+          typeof orderData.couponCode === 'string' ? orderData.couponCode.trim().toUpperCase() : '';
+        const couponRef = couponCode ? doc(db, 'coupons', couponCode) : null;
+        const couponSnap = couponRef ? await tx.get(couponRef) : null;
         const productData = (productSnap?.exists() ? productSnap.data() : {}) as Record<
           string,
           unknown
@@ -292,8 +297,20 @@ export async function deliverConfirmedOrder(
           });
         }
 
+        if (couponRef && couponSnap?.exists()) {
+          const currentUsed =
+            typeof couponSnap.data().usedCount === 'number' &&
+            Number.isFinite(couponSnap.data().usedCount)
+              ? Math.floor(couponSnap.data().usedCount)
+              : 0;
+          tx.update(couponRef, {
+            usedCount: currentUsed + 1,
+          });
+        }
+
         return {
           done: true as const,
+          buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
           outcome: {
             applied: true,
             status: plan.nextStatus as OrderStatus,
@@ -305,6 +322,17 @@ export async function deliverConfirmedOrder(
       });
 
       if (preOrderResult.done) {
+        if (
+          preOrderResult.outcome.status === 'delivered' &&
+          'buyerPhone' in preOrderResult &&
+          preOrderResult.buyerPhone
+        ) {
+          void ensureReferralCouponForDeliveredOrder({
+            orderId,
+            buyerPhone: preOrderResult.buyerPhone,
+            status: 'delivered',
+          });
+        }
         return preOrderResult.outcome;
       }
 
@@ -350,6 +378,12 @@ export async function deliverConfirmedOrder(
           const productId = typeof orderData.productId === 'string' ? orderData.productId : '';
           const productRef = doc(db, 'products', productId);
           const productSnap = await tx.get(productRef);
+          const couponCode =
+            typeof orderData.couponCode === 'string'
+              ? orderData.couponCode.trim().toUpperCase()
+              : '';
+          const couponRef = couponCode ? doc(db, 'coupons', couponCode) : null;
+          const couponSnap = couponRef ? await tx.get(couponRef) : null;
           const productData = (productSnap.exists() ? productSnap.data() : {}) as Record<
             string,
             unknown
@@ -421,8 +455,20 @@ export async function deliverConfirmedOrder(
             });
           }
 
+          if (couponRef && couponSnap?.exists()) {
+            const currentUsed =
+              typeof couponSnap.data().usedCount === 'number' &&
+              Number.isFinite(couponSnap.data().usedCount)
+                ? Math.floor(couponSnap.data().usedCount)
+                : 0;
+            tx.update(couponRef, {
+              usedCount: currentUsed + 1,
+            });
+          }
+
           return {
             retry: false as const,
+            buyerPhone: typeof orderData.buyerPhone === 'string' ? orderData.buyerPhone : '',
             outcome: {
               applied: true,
               status: plan.nextStatus as OrderStatus,
@@ -434,6 +480,17 @@ export async function deliverConfirmedOrder(
         });
 
         if (!licenseTxResult.retry) {
+          if (
+            licenseTxResult.outcome.status === 'delivered' &&
+            'buyerPhone' in licenseTxResult &&
+            licenseTxResult.buyerPhone
+          ) {
+            void ensureReferralCouponForDeliveredOrder({
+              orderId,
+              buyerPhone: licenseTxResult.buyerPhone,
+              status: 'delivered',
+            });
+          }
           return licenseTxResult.outcome;
         }
       }

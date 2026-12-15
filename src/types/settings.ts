@@ -43,6 +43,19 @@ export interface SiteSettings {
   privacyText?: string;
   termsText?: string;
   processDeliverables?: LocalizedText[];
+  googleAnalyticsId?: string;
+}
+
+export const GA_MEASUREMENT_ID_REGEX = /^G-[A-Z0-9]{4,20}$/;
+
+export function normalizeGaMeasurementId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const clean = raw.trim().toUpperCase();
+  return GA_MEASUREMENT_ID_REGEX.test(clean) ? clean : '';
+}
+
+export function isValidGaMeasurementId(raw: string): boolean {
+  return GA_MEASUREMENT_ID_REGEX.test(raw.trim().toUpperCase());
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -114,6 +127,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     bn: 'বাংলাদেশের ব্যবসার জন্য AI-চালিত ডিজিটাল প্রোডাক্ট বানাই।',
     en: 'I build AI-powered digital products for businesses in Bangladesh.',
   },
+  googleAnalyticsId: '',
 };
 
 function normalizeLocalizedText(
@@ -251,5 +265,6 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
             return { bn: '', en: '' };
           })
       : undefined,
+    googleAnalyticsId: normalizeGaMeasurementId(data.googleAnalyticsId),
   };
 }

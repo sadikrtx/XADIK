@@ -1,7 +1,9 @@
 import {
   ArrowLeft,
+  Copy,
   Eye,
   EyeOff,
+  Image as ImageIcon,
   KeyRound,
   Loader2,
   Pencil,
@@ -17,11 +19,13 @@ import {
   bulkAddLicenseKeys,
   deleteLicenseKey,
   deleteProduct,
+  duplicateProduct,
   getProductFreshById,
   saveProduct,
   subscribeToLicenseKeys,
   toggleProductActive,
 } from '../../services/adminService';
+import type { MediaItem } from '../../types/adminGrowth';
 import {
   getProductCategoryLabel,
   PRODUCT_CATEGORIES,
@@ -37,9 +41,13 @@ import {
   DeliveryTypeLabel,
   ToggleSwitch,
 } from './adminUi';
+import { MediaPickerModal } from './MediaPickerModal';
 
 interface AdminProductsProps {
   products: Product[];
+  mediaItems: MediaItem[];
+  initialEditProductId?: string | null;
+  onConsumeInitialEdit?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -128,13 +136,21 @@ function maskLicenseKey(key: string): string {
   return `${'•'.repeat(Math.min(12, key.length - 4))}${key.slice(-4)}`;
 }
 
-export function AdminProducts({ products, onToast }: AdminProductsProps) {
+export function AdminProducts({
+  products,
+  mediaItems,
+  initialEditProductId,
+  onConsumeInitialEdit,
+  onToast,
+}: AdminProductsProps) {
   const [editingMode, setEditingMode] = useState<'list' | 'new' | 'edit'>('list');
   const [form, setForm] = useState<ProductFormState>(emptyProductForm);
   const [loadingFresh, setLoadingFresh] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [pickerImageIndex, setPickerImageIndex] = useState<number | null>(null);
 
   // Double-confirm delete flow (step 1 -> step 2)
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
@@ -186,6 +202,31 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
       // Keep snapshot value if fresh read fails transiently
     } finally {
       setLoadingFresh(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!initialEditProductId) return;
+    const match = products.find((p) => p.id === initialEditProductId);
+    if (match) {
+      void openEditProduct(match);
+      onConsumeInitialEdit?.();
+    }
+  }, [initialEditProductId, products]);
+
+  const handleDuplicate = async (product: Product) => {
+    if (duplicatingId) return;
+    setDuplicatingId(product.id);
+    try {
+      const created = await duplicateProduct(
+        product,
+        products.map((p) => p.slug)
+      );
+      onToast(`"${created.name}" ডুপ্লিকেট হয়েছে (বন্ধ অবস্থায়)`);
+    } catch {
+      onToast('প্রোডাক্ট ডুপ্লিকেট করা যায়নি');
+    } finally {
+      setDuplicatingId(null);
     }
   };
 
@@ -631,7 +672,7 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
             <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[1fr_200px]">
               <div className="space-y-2.5">
                 {form.images.map((url, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <input
                       type="url"
                       value={url}
@@ -644,8 +685,16 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
                         });
                       }}
                       placeholder={`ছবির URL #${idx + 1} (https://...)`}
-                      className={adminInputClass}
+                      className={`${adminInputClass} min-w-0 flex-1`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setPickerImageIndex(idx)}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-3 py-2 text-[12px] font-semibold text-[#2DD4BF] transition-colors hover:border-[#2DD4BF]/60"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>মিডিয়া থেকে বেছে নিন</span>
+                    </button>
                     {form.images.length > 1 && (
                       <button
                         type="button"
@@ -656,7 +705,7 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
                             images: prev.images.filter((_, i) => i !== idx),
                           }))
                         }
-                        className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.10] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#F87171]/40 hover:text-[#F87171]"
+                        className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.10] bg-[#0B0F14] text-[#9AA7B0] hover:border-[#F87171]/40 hover:text-[#F87171]"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -866,6 +915,20 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
           onConfirm={() => void handleConfirmDeleteKey()}
           onCancel={() => setDeleteKeyTarget(null)}
         />
+
+        <MediaPickerModal
+          open={pickerImageIndex !== null}
+          items={mediaItems}
+          onSelect={(pickedUrl) => {
+            if (pickerImageIndex === null) return;
+            setForm((prev) => {
+              const next = [...prev.images];
+              next[pickerImageIndex] = pickedUrl;
+              return { ...prev, images: next };
+            });
+          }}
+          onClose={() => setPickerImageIndex(null)}
+        />
       </div>
     );
   }
@@ -942,14 +1005,26 @@ export function AdminProducts({ products, onToast }: AdminProductsProps) {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void openEditProduct(product)}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>এডিট</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={duplicatingId === product.id}
+                    onClick={() => void handleDuplicate(product)}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.10] bg-[#0B0F14] px-3 py-2 text-[13px] font-semibold text-[#9AA7B0] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>ডুপ্লিকেট</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void openEditProduct(product)}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-[12px] border border-white/[0.12] bg-[#0B0F14] px-4 py-2 text-[13px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>এডিট</span>
+                  </button>
+                </div>
               </div>
             </div>
           ))}

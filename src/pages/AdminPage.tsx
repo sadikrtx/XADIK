@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
 import {
@@ -11,21 +11,48 @@ import {
   subscribeToAllProducts,
   subscribeToAllProjects,
   subscribeToAllReviews,
+  subscribeToLicenseProductsStock,
   verifyAdminAccess,
   type AdminMessage,
 } from '../services/adminService';
+import {
+  ensureAlertSettingsSeeded,
+  fireAlertWebhook,
+  subscribeToAlertSettings,
+} from '../services/alertsService';
+import { subscribeToAllCoupons } from '../services/couponsService';
+import { subscribeToMedia } from '../services/mediaService';
+import { subscribeToAllPosts } from '../services/postsService';
+import { subscribeToAllQuestions } from '../services/questionsService';
+import {
+  DEFAULT_ALERT_SETTINGS,
+  type AdminNotificationItem,
+  type AlertSettings,
+  type Coupon,
+  type MediaItem,
+} from '../types/adminGrowth';
+import type { BlogPost } from '../types/blog';
 import type { Order } from '../types/order';
 import type { Product } from '../types/product';
 import type { PortfolioProject } from '../types/project';
+import type { ProductQuestion } from '../types/question';
 import type { Review } from '../types/review';
+import { getAbandonedFollowUpOrders, getAgingProcessingOrders } from '../utils/adminGrowth';
+import { AdminAlerts } from './admin/AdminAlerts';
+import { AdminAnalytics } from './admin/AdminAnalytics';
+import { AdminBlog } from './admin/AdminBlog';
+import { AdminCoupons } from './admin/AdminCoupons';
+import { AdminCustomers } from './admin/AdminCustomers';
 import { AdminDashboard } from './admin/AdminDashboard';
 import { AdminLayout } from './admin/AdminLayout';
 import { AdminLogin } from './admin/AdminLogin';
+import { AdminMediaLibrary } from './admin/AdminMediaLibrary';
 import { AdminMessages } from './admin/AdminMessages';
-import { AdminOrders } from './admin/AdminOrders';
+import { AdminOrders, type OrderFilter } from './admin/AdminOrders';
 import { AdminPayVerifySettings } from './admin/AdminPayVerifySettings';
 import { AdminProducts } from './admin/AdminProducts';
 import { AdminProjects } from './admin/AdminProjects';
+import { AdminQuestions } from './admin/AdminQuestions';
 import { AdminReviews } from './admin/AdminReviews';
 import { AdminSiteSettings } from './admin/AdminSiteSettings';
 import { AdminToast, type AdminTabId } from './admin/adminUi';
@@ -50,14 +77,22 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<AdminTabId>('dashboard');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [ordersExternalFilter, setOrdersExternalFilter] = useState<OrderFilter | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [editProductId, setEditProductId] = useState<string | null>(null);
 
   // Live collections — ONLY subscribed when accessState === 'authorized'
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [projects, setProjects] = useState<PortfolioProject[]>([]);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [questions, setQuestions] = useState<ProductQuestion[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [messages, setMessages] = useState<AdminMessage[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+  const [alertSettings, setAlertSettings] = useState<AlertSettings>(DEFAULT_ALERT_SETTINGS);
+  const [licenseStockMap, setLicenseStockMap] = useState<Record<string, number>>({});
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -120,17 +155,31 @@ export default function AdminPage() {
       setProducts([]);
       setOrders([]);
       setProjects([]);
+      setPosts([]);
+      setQuestions([]);
       setReviews([]);
       setMessages([]);
+      setCoupons([]);
+      setMediaItems([]);
+      setAlertSettings(DEFAULT_ALERT_SETTINGS);
+      setLicenseStockMap({});
       return;
     }
+
+    // Create settings/alerts ONLY if missing (never overwrites saved settings)
+    void ensureAlertSettingsSeeded();
 
     const unsubs = [
       subscribeToAllProducts(setProducts),
       subscribeToAllOrders(setOrders),
       subscribeToAllProjects(setProjects),
+      subscribeToAllPosts(setPosts),
+      subscribeToAllQuestions(setQuestions),
       subscribeToAllReviews(setReviews),
       subscribeToAllMessages(setMessages),
+      subscribeToAllCoupons(setCoupons),
+      subscribeToMedia(setMediaItems),
+      subscribeToAlertSettings(setAlertSettings),
     ];
     adminUnsubsRef.current = unsubs;
 
@@ -138,6 +187,131 @@ export default function AdminPage() {
       detachAdminListeners();
     };
   }, [accessState]);
+
+  // Subscribe to unused license key stock ONLY for license-type products when authorized
+  const licenseProductIdsKey = useMemo(
+    () =>
+      products
+        .filter((p) => p.active && p.deliveryType === 'license')
+        .map((p) => p.id)
+        .sort()
+        .join(','),
+    [products]
+  );
+
+  useEffect(() => {
+    if (accessState !== 'authorized' || !licenseProductIdsKey) {
+      setLicenseStockMap({});
+      return;
+    }
+    const ids = licenseProductIdsKey.split(',').filter(Boolean);
+    const unsub = subscribeToLicenseProductsStock(ids, setLicenseStockMap);
+    return () => unsub();
+  }, [accessState, licenseProductIdsKey]);
+
+  const agingOrders = useMemo(() => {
+    if (!alertSettings.processingAging) return [];
+    return getAgingProcessingOrders(orders, alertSettings.agingHours);
+  }, [orders, alertSettings.processingAging, alertSettings.agingHours]);
+
+  const lowStockProducts = useMemo(() => {
+    if (!alertSettings.lowLicenseKeys) return [];
+    const list: Array<{ product: Product; unusedCount: number }> = [];
+    for (const product of products) {
+      if (!product.active || product.deliveryType !== 'license') continue;
+      if (!(product.id in licenseStockMap)) continue;
+      const unusedCount = licenseStockMap[product.id];
+      if (unusedCount <= alertSettings.lowKeyThreshold) {
+        list.push({ product, unusedCount });
+      }
+    }
+    list.sort((a, b) => a.unusedCount - b.unusedCount);
+    return list;
+  }, [products, licenseStockMap, alertSettings.lowLicenseKeys, alertSettings.lowKeyThreshold]);
+
+  // Fire optional `processing_aging` alert webhook once per aged order per session when configured
+  useEffect(() => {
+    if (
+      accessState !== 'authorized' ||
+      !alertSettings.processingAging ||
+      !alertSettings.webhookUrl ||
+      agingOrders.length === 0
+    ) {
+      return;
+    }
+    for (const item of agingOrders) {
+      const storageKey = `xadik_aged_alert_${item.order.orderId}`;
+      try {
+        if (window.sessionStorage.getItem(storageKey)) continue;
+        window.sessionStorage.setItem(storageKey, '1');
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+      void fireAlertWebhook(alertSettings.webhookUrl, {
+        type: 'processing_aging',
+        orderId: item.order.orderId,
+        productName: item.order.productName,
+        amount: item.order.amount,
+        buyerPhone: item.order.buyerPhone,
+      });
+    }
+  }, [accessState, alertSettings.processingAging, alertSettings.webhookUrl, agingOrders]);
+
+  const pendingOrdersCount = orders.filter((o) => o.status === 'paid').length;
+  const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
+  const pendingQuestionsCount = questions.filter((q) => q.status === 'pending').length;
+  const unreadMessagesCount = messages.filter((m) => m.status === 'unread').length;
+  const followUpCount = useMemo(() => getAbandonedFollowUpOrders(orders, 60).length, [orders]);
+
+  const notifications = useMemo<AdminNotificationItem[]>(() => {
+    const list: AdminNotificationItem[] = [];
+
+    for (const item of agingOrders) {
+      list.push({
+        id: `aging-${item.order.orderId}`,
+        kind: 'aging-order',
+        title: `অর্ডার ${item.order.orderId} ডেলিভারি বাকি`,
+        subtitle: `${item.order.productName} · ${item.hoursWaiting} ঘণ্টা ধরে প্রসেসিংয়ে`,
+        targetTab: 'orders',
+        orderId: item.order.orderId,
+      });
+    }
+
+    for (const item of lowStockProducts) {
+      list.push({
+        id: `low-key-${item.product.id}`,
+        kind: 'low-license',
+        title: `লাইসেন্স কী কম: ${item.product.name}`,
+        subtitle: `মাত্র ${item.unusedCount}টি অব্যবহৃত কী বাকি আছে`,
+        targetTab: 'products',
+        productId: item.product.id,
+      });
+    }
+
+    const unreadList = messages.filter((m) => m.status === 'unread');
+    for (const msg of unreadList.slice(0, 5)) {
+      list.push({
+        id: `msg-${msg.id}`,
+        kind: 'unread-message',
+        title: `নতুন মেসেজ: ${msg.name}`,
+        subtitle: msg.message.slice(0, 80),
+        targetTab: 'messages',
+        messageId: msg.id,
+      });
+    }
+
+    if (pendingReviewsCount > 0) {
+      list.push({
+        id: 'pending-reviews',
+        kind: 'pending-review',
+        title: `${pendingReviewsCount}টি রিভিউ অনুমোদনের অপেক্ষায়`,
+        subtitle: 'রিভিউ ট্যাবে গিয়ে অনুমোদন বা বাতিল করুন',
+        targetTab: 'reviews',
+      });
+    }
+
+    return list;
+  }, [agingOrders, lowStockProducts, messages, pendingReviewsCount]);
 
   const handleGoogleLogin = async () => {
     if (signingIn) return;
@@ -160,9 +334,47 @@ export default function AdminPage() {
       setActiveTab('dashboard');
       setSelectedOrderId(null);
       setSelectedMessageId(null);
+      setEditProductId(null);
     } catch {
       // Ignore transient logout errors
     }
+  };
+
+  const handleOpenOrder = (orderId: string) => {
+    setSelectedOrderId(orderId);
+    setActiveTab('orders');
+  };
+
+  const handleOpenFollowUpOrders = () => {
+    setSelectedOrderId(null);
+    setOrdersExternalFilter('follow-up');
+    setActiveTab('orders');
+  };
+
+  const handleOpenProduct = (productId: string) => {
+    setEditProductId(productId);
+    setActiveTab('products');
+  };
+
+  const handleOpenMessage = (messageId: string) => {
+    setSelectedMessageId(messageId);
+    setActiveTab('messages');
+  };
+
+  const handleSelectNotification = (item: AdminNotificationItem) => {
+    if (item.orderId) {
+      handleOpenOrder(item.orderId);
+      return;
+    }
+    if (item.productId) {
+      handleOpenProduct(item.productId);
+      return;
+    }
+    if (item.messageId) {
+      handleOpenMessage(item.messageId);
+      return;
+    }
+    setActiveTab(item.targetTab);
   };
 
   if (accessState === 'checking') {
@@ -198,10 +410,6 @@ export default function AdminPage() {
     );
   }
 
-  const pendingOrdersCount = orders.filter((o) => o.status === 'paid').length;
-  const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
-  const unreadMessagesCount = messages.filter((m) => m.status === 'unread').length;
-
   return (
     <>
       <AdminLayout
@@ -210,12 +418,16 @@ export default function AdminPage() {
           setActiveTab(tab);
           if (tab !== 'orders') setSelectedOrderId(null);
           if (tab !== 'messages') setSelectedMessageId(null);
+          if (tab !== 'products') setEditProductId(null);
         }}
         userEmail={user?.email || ''}
         onLogout={() => void handleLogout()}
         pendingOrdersCount={pendingOrdersCount}
         pendingReviewsCount={pendingReviewsCount}
+        pendingQuestionsCount={pendingQuestionsCount}
         unreadMessagesCount={unreadMessagesCount}
+        notifications={notifications}
+        onSelectNotification={handleSelectNotification}
       >
         {activeTab === 'dashboard' && (
           <AdminDashboard
@@ -224,33 +436,70 @@ export default function AdminPage() {
             products={products}
             projects={projects}
             reviews={reviews}
+            agingOrders={agingOrders}
+            lowStockProducts={lowStockProducts}
+            followUpCount={followUpCount}
             onNavigateTab={(tab) => setActiveTab(tab)}
-            onOpenOrder={(orderId) => {
-              setSelectedOrderId(orderId);
-              setActiveTab('orders');
-            }}
-            onOpenMessage={(msgId) => {
-              setSelectedMessageId(msgId);
-              setActiveTab('messages');
-            }}
+            onOpenOrder={handleOpenOrder}
+            onOpenFollowUpOrders={handleOpenFollowUpOrders}
+            onOpenProduct={handleOpenProduct}
+            onOpenMessage={handleOpenMessage}
           />
-        )}
-
-        {activeTab === 'products' && (
-          <AdminProducts products={products} onToast={showToast} />
         )}
 
         {activeTab === 'orders' && (
           <AdminOrders
             orders={orders}
             selectedOrderId={selectedOrderId}
+            alertSettings={alertSettings}
+            externalFilter={ordersExternalFilter}
+            onConsumeExternalFilter={() => setOrdersExternalFilter(null)}
             onSelectOrder={setSelectedOrderId}
             onToast={showToast}
           />
         )}
 
+        {activeTab === 'products' && (
+          <AdminProducts
+            products={products}
+            mediaItems={mediaItems}
+            initialEditProductId={editProductId}
+            onConsumeInitialEdit={() => setEditProductId(null)}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'customers' && (
+          <AdminCustomers orders={orders} onOpenOrder={handleOpenOrder} />
+        )}
+
+        {activeTab === 'coupons' && (
+          <AdminCoupons coupons={coupons} onToast={showToast} />
+        )}
+
+        {activeTab === 'analytics' && (
+          <AdminAnalytics orders={orders} googleAnalyticsId={settings.googleAnalyticsId} />
+        )}
+
         {activeTab === 'projects' && (
-          <AdminProjects projects={projects} onToast={showToast} />
+          <AdminProjects projects={projects} mediaItems={mediaItems} onToast={showToast} />
+        )}
+
+        {activeTab === 'blog' && (
+          <AdminBlog
+            posts={posts}
+            projects={projects}
+            mediaItems={mediaItems}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'questions' && (
+          <AdminQuestions questions={questions} products={products} onToast={showToast} />
+        )}
+
+        {activeTab === 'media' && (
+          <AdminMediaLibrary mediaItems={mediaItems} onToast={showToast} />
         )}
 
         {activeTab === 'reviews' && (
@@ -266,7 +515,13 @@ export default function AdminPage() {
           />
         )}
 
-        {activeTab === 'site-settings' && <AdminSiteSettings onToast={showToast} />}
+        {activeTab === 'alerts' && (
+          <AdminAlerts alertSettings={alertSettings} onToast={showToast} />
+        )}
+
+        {activeTab === 'site-settings' && (
+          <AdminSiteSettings mediaItems={mediaItems} onToast={showToast} />
+        )}
 
         {activeTab === 'payverify-settings' && <AdminPayVerifySettings onToast={showToast} />}
       </AdminLayout>

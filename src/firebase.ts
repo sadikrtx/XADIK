@@ -1,12 +1,21 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export let storage: FirebaseStorage | null = null;
+try {
+  if (firebaseConfig.storageBucket) {
+    storage = getStorage(app);
+  }
+} catch {
+  storage = null;
+}
 
 export enum OperationType {
   CREATE = 'create',

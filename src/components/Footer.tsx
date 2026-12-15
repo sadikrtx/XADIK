@@ -3,6 +3,7 @@ import { ArrowUpRight, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { NAV_ITEMS } from '../i18n/translations';
@@ -15,14 +16,16 @@ const FEATURED_SOLUTIONS = [
   { slug: 'payverify-bd', label: 'PayVerify BD' },
   { slug: 'xadik-ai', label: 'XADIK AI' },
   { slug: 'kenax-bd', label: 'KenaX BD' },
-  { slug: 'garmex-bd', label: 'GarmeX BD' },
   { slug: 'shromik-sathi', label: 'Shromik Sathi' },
+  { slug: 'garmex-bd', label: 'GarmeX BD' },
+  { slug: 'rannaghar', label: 'Rannaghar' },
 ];
 
 export function Footer() {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
   const { scrollTo } = useSmoothScroll();
+  const { publishedPosts } = usePosts();
   const prefersReducedMotion = useReducedMotion();
 
   const currentYear = new Date().getFullYear();
@@ -113,14 +116,23 @@ export function Footer() {
                   </a>
                 </li>
               ))}
+              {publishedPosts.length > 0 && (
+                <li>
+                  <Link
+                    to="/blog"
+                    className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                  >
+                    {t.footer.blogLink}
+                  </Link>
+                </li>
+              )}
               <li>
-                <a
-                  href="#reviews"
-                  onClick={(e) => handleNavClick(e, '#reviews')}
+                <Link
+                  to="/my-purchases"
                   className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
                 >
-                  {t.footer.reviewsLink}
-                </a>
+                  {t.footer.myPurchasesLink}
+                </Link>
               </li>
             </ul>
           </motion.div>
@@ -186,28 +198,6 @@ export function Footer() {
                 </a>
               )}
             </div>
-
-            {/* Dedicated Policy Links inside Contact/Info Column */}
-            <div className="mt-6 border-t border-white/[0.06] pt-4">
-              <p className="text-[12px] font-semibold text-[#F4F1EA]/80">
-                {t.footer.legalTitle}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#9AA7B0]">
-                <Link
-                  to="/privacy"
-                  className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-                >
-                  {t.footer.privacy}
-                </Link>
-                <span aria-hidden="true" className="text-white/20">·</span>
-                <Link
-                  to="/terms"
-                  className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-                >
-                  {t.footer.terms}
-                </Link>
-              </div>
-            </div>
           </motion.div>
         </div>
 
@@ -233,6 +223,13 @@ export function Footer() {
               className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
             >
               {t.footer.terms}
+            </Link>
+            <span aria-hidden="true" className="text-white/20">·</span>
+            <Link
+              to="/sitemap"
+              className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            >
+              {t.footer.sitemapLink}
             </Link>
             <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
             <span className="inline-flex items-center gap-1.5 text-[#9AA7B0]/90">

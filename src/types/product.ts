@@ -1,6 +1,8 @@
 export type DeliveryType = 'download' | 'license' | 'account' | 'manual';
 
 export type ProductCategory =
+  | 'own'
+  | 'subscription'
   | 'ai-tools'
   | 'web-apps'
   | 'templates'
@@ -15,6 +17,8 @@ export interface ProductCategoryMeta {
 }
 
 export const PRODUCT_CATEGORIES: readonly ProductCategoryMeta[] = [
+  { id: 'own', labelBn: 'আমার প্রোডাক্ট', labelEn: 'My Products' },
+  { id: 'subscription', labelBn: 'AI ও টুলস সাবস্ক্রিপশন', labelEn: 'AI & Tools Subscriptions' },
   { id: 'ai-tools', labelBn: 'AI টুলস', labelEn: 'AI Tools' },
   { id: 'web-apps', labelBn: 'ওয়েব অ্যাপ', labelEn: 'Web Apps' },
   { id: 'templates', labelBn: 'টেমপ্লেট', labelEn: 'Templates' },
@@ -48,6 +52,8 @@ export interface Product {
   deliveryFileUrl: string;
   featured: boolean;
   salesCount: number;
+  ratingAvg: number;
+  ratingCount: number;
   sortOrder: number;
   active: boolean;
 }
@@ -59,6 +65,369 @@ export interface LicenseKeyDoc {
   usedAt?: Date | null;
   createdAt?: Date | null;
 }
+
+export const SEED_PRODUCTS: readonly Product[] = [
+  {
+    id: 'payverify-bd',
+    slug: 'payverify-bd',
+    name: 'PayVerify BD',
+    taglineBn: 'bKash, Nagad, Rocket ও Upay পেমেন্ট অটো-ভেরিফিকেশন সিস্টেম',
+    taglineEn: 'Automated bKash, Nagad, Rocket & Upay payment verification system',
+    descriptionBn:
+      'বাংলাদেশের অনলাইন ব্যবসা ও ডিজিটাল স্টোরের জন্য SMS-ভিত্তিক অটো পেমেন্ট ভেরিফিকেশন প্ল্যাটফর্ম। কাস্টমার টাকা পাঠালেই স্বয়ংক্রিয়ভাবে পেমেন্ট কনফার্ম হয় — কোনো স্ক্রিনশট বা ম্যানুয়াল চেকিং লাগে না।',
+    descriptionEn:
+      'An SMS-based automated payment verification platform built for online stores and digital businesses in Bangladesh. Payments verify automatically the moment a customer sends money — no screenshots or manual checking needed.',
+    featuresBn: [
+      'bKash, Nagad, Rocket ও Upay অটো SMS ম্যাচিং',
+      'রিয়েল-টাইম ওয়েববুক ও অটো অর্ডার কনফার্মেশন',
+      'একাধিক স্টোর ও সহজ API ইন্টিগ্রেশন',
+      'অ্যাকাউন্ট অ্যাক্টিভেশন ও ড্যাশবোর্ড অ্যাক্সেস',
+    ],
+    featuresEn: [
+      'Auto SMS matching for bKash, Nagad, Rocket & Upay',
+      'Real-time webhooks & automatic order confirmation',
+      'Multi-store support & simple API integration',
+      'Instant account activation & dashboard access',
+    ],
+    category: 'own',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'account',
+    deliveryFileUrl: '',
+    featured: true,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 1,
+    active: true,
+  },
+  {
+    id: 'xadik-ai',
+    slug: 'xadik-ai',
+    name: 'XADIK AI',
+    taglineBn: '২৪/৭ বাংলা ও ইংরেজি AI চ্যাটবট, কাস্টমার সাপোর্ট ও অটো অর্ডার অ্যাসিস্ট্যান্ট',
+    taglineEn: '24/7 Bangla & English AI chatbot, customer support & auto order assistant',
+    descriptionBn:
+      'তোমার ব্যবসার নিজস্ব প্রোডাক্ট ও তথ্যের ওপর ট্রেইনড স্মার্ট AI এজেন্ট। ২৪ ঘণ্টা কাস্টমারের প্রশ্নের উত্তর দেয়, অর্ডার নেয় এবং প্রয়োজন হলে মানুষের হাতে হ্যান্ডওভার করে।',
+    descriptionEn:
+      'A smart AI agent trained on your own business data and catalog. Answers customer inquiries 24/7 in Bangla and English, collects orders automatically, and hands over to your team whenever needed.',
+    featuresBn: [
+      'বাংলা ও ইংরেজিতে স্বাভাবিক কাস্টমার কনভারসেশন',
+      'নিজস্ব প্রোডাক্ট ও FAQ ডেটায় ট্রেইনিং সুবিধা',
+      'অটো অর্ডার কালেকশন ও লিড ক্যাপচার',
+      'পেইজ/ওয়েবসাইটে সহজ কানেকশন ও ড্যাশবোর্ড',
+    ],
+    featuresEn: [
+      'Natural Bangla & English customer conversations',
+      'Trained on your own products and FAQ knowledge',
+      'Automated order collection & lead capture',
+      'Easy page/website integration with live dashboard',
+    ],
+    category: 'own',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'account',
+    deliveryFileUrl: '',
+    featured: true,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 2,
+    active: true,
+  },
+  {
+    id: 'kenax-bd',
+    slug: 'kenax-bd',
+    name: 'KenaX BD Customized E-commerce Website',
+    taglineBn: 'অর্ডার, স্টক, স্টাফ পারমিশন ও সেলস রিপোর্টসহ কাস্টমাইজড ই-কমার্স সিস্টেম',
+    taglineEn: 'Customized e-commerce website with orders, inventory, staff roles & sales reports',
+    descriptionBn:
+      'তোমার ব্র্যান্ডের জন্য সম্পূর্ণ কাস্টমাইজড অনলাইন স্টোর — মোবাইল-ফার্স্ট স্টোরফ্রন্ট, দ্রুত চেকআউট, ইনভেন্টরি ট্র্যাকিং, স্টাফ পারমিশন এবং দৈনিক-মাসিক সেলস রিপোর্ট একসাথে।',
+    descriptionEn:
+      'A complete custom-branded online store built for Bangladesh businesses — featuring a mobile-first storefront, fast checkout, inventory control, staff role permissions, and clear sales reporting.',
+    featuresBn: [
+      'তোমার ব্র্যান্ড ও ডোমেইনে সম্পূর্ণ কাস্টম সেটআপ',
+      'অর্ডার, স্টক ও কাস্টমার ম্যানেজমেন্ট প্যানেল',
+      'স্টাফ পারমিশন ও রোল-ভিত্তিক অ্যাক্সেস কন্ট্রোল',
+      'কুরিয়ার ও PayVerify অটো-পেমেন্ট রেডি আর্কিটেকচার',
+    ],
+    featuresEn: [
+      'Full custom setup under your own brand & domain',
+      'Complete order, inventory & customer management',
+      'Role-based staff permissions & access control',
+      'Courier & PayVerify auto-payment ready architecture',
+    ],
+    category: 'own',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: true,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 3,
+    active: true,
+  },
+  {
+    id: 'shromik-sathi',
+    slug: 'shromik-sathi',
+    name: 'Shromik Sathi',
+    taglineBn: 'গার্মেন্টস কর্মীদের হাজিরা, ওভারটাইম ও বেতন হিসাব রাখার সহজ অ্যাপ',
+    taglineEn: 'Personal attendance, overtime & salary calculator app for garments workers',
+    descriptionBn:
+      'গার্মেন্টস কর্মীদের দৈনন্দিন হাজিরা, ওভারটাইম ঘণ্টা, বোনাস এবং মাস শেষে প্রাপ্য বেতন নিজেই নির্ভুলভাবে হিসাব রাখার জন্য তৈরি সহজ বাংলা অ্যাসিস্ট্যান্ট সিস্টেম।',
+    descriptionEn:
+      'A practical Bangla assistant built for garments workers to track daily attendance, overtime hours, bonuses, and accurately verify monthly take-home salary on their own phone.',
+    featuresBn: [
+      'দৈনিক হাজিরা ও ওভারটাইম ঘণ্টা দ্রুত এন্ট্রি',
+      'মাসিক বেতন ও ওভারটাইম অটো ক্যালকুলেশন',
+      'সহজ বাংলা ইন্টারফেস ও মোবাইল-বান্ধব ডিজাইন',
+      'কাস্টমাইজড অ্যাক্সেস ও সেটআপ সাপোর্ট',
+    ],
+    featuresEn: [
+      'Quick daily attendance & overtime hour logging',
+      'Automatic monthly salary & overtime calculation',
+      'Simple Bangla-first mobile-friendly interface',
+      'Guided setup & customized access support',
+    ],
+    category: 'own',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: true,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 4,
+    active: true,
+  },
+  {
+    id: 'garmex-bd',
+    slug: 'garmex-bd',
+    name: 'GarmeX BD',
+    taglineBn: 'গার্মেন্টস চাকরিপ্রার্থীদের জন্য শেখা, কুইজ ও জব সার্কুলার প্ল্যাটফর্ম',
+    taglineEn: 'Learning, skill quizzes & job circular platform for garments job seekers',
+    descriptionBn:
+      'বাংলাদেশের গার্মেন্টস সেক্টরে ক্যারিয়ার গড়তে আগ্রহীদের জন্য একটি পূর্ণাঙ্গ প্ল্যাটফর্ম — জব সার্কুলার, প্র্যাকটিস কুইজ, ইন্টারভিউ প্রস্তুতি ও ইন্ডাস্ট্রি গাইড এক জায়গায়।',
+    descriptionEn:
+      'A dedicated platform for garments sector job seekers in Bangladesh — combining verified job circulars, skill practice quizzes, interview preparation, and practical industry guides.',
+    featuresBn: [
+      'গার্মেন্টস সেক্টরের আপডেটেড জব সার্কুলার',
+      'ডিপার্টমেন্ট-ভিত্তিক প্র্যাকটিস কুইজ ও প্রস্তুতি',
+      'বাংলা ও ইংরেজিতে সহজ লার্নিং মডিউল',
+      'আর্লি অ্যাক্সেস ও প্রোফাইল সেটআপ সাপোর্ট',
+    ],
+    featuresEn: [
+      'Updated garments industry job circulars',
+      'Department-focused skill quizzes & interview prep',
+      'Clear Bangla & English learning modules',
+      'Early access onboarding & profile setup support',
+    ],
+    category: 'own',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: true,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 5,
+    active: true,
+  },
+  {
+    id: 'gemini-subscription',
+    slug: 'gemini-subscription',
+    name: 'Gemini Subscription',
+    taglineBn: 'Google Gemini প্রিমিয়াম AI অ্যাক্সেস — রিসার্চ, কোডিং ও কন্টেন্টের জন্য',
+    taglineEn: 'Google Gemini premium AI access for deep research, coding & content workflows',
+    descriptionBn:
+      'উন্নত Google Gemini মডেলের প্রিমিয়াম সাবস্ক্রিপশন — লম্বা ডকুমেন্ট বিশ্লেষণ, দ্রুত কোডিং, রিসার্চ ও দৈনন্দিন প্রোডাক্টিভিটির জন্য নির্ভরযোগ্য সাপোর্টসহ অ্যাক্টিভেশন।',
+    descriptionEn:
+      'Premium access to advanced Google Gemini models for long-context analysis, coding, research, and daily productivity — delivered with clear activation instructions and WhatsApp support.',
+    featuresBn: [
+      'উন্নত Gemini প্রো মডেল ও লম্বা কনটেক্সট সুবিধা',
+      'রিসার্চ, লেখালেখি ও কোডিংয়ের জন্য দ্রুত রেসপন্স',
+      'অর্ডারের পর দ্রুত ম্যানুয়াল অ্যাক্টিভেশন প্রসেসিং',
+      'সম্পূর্ণ মেয়াদ জুড়ে WhatsApp সাপোর্ট',
+    ],
+    featuresEn: [
+      'Access to advanced Gemini Pro models & large context',
+      'Fast assistance for research, writing & coding',
+      'Prompt manual activation after order confirmation',
+      'Dedicated WhatsApp support throughout the term',
+    ],
+    category: 'subscription',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: false,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 6,
+    active: true,
+  },
+  {
+    id: 'muse-ai-subscription',
+    slug: 'muse-ai-subscription',
+    name: 'Muse AI Subscription',
+    taglineBn: 'ক্রিয়েটিভ ভিডিও, অডিও ও AI প্রোডাকশন ওয়ার্কফ্লোর জন্য Muse AI সাবস্ক্রিপশন',
+    taglineEn: 'Muse AI subscription for creative video, audio & AI production workflows',
+    descriptionBn:
+      'ক্রিয়েটর, মার্কেটার ও ডিজিটাল টিমের জন্য Muse AI প্রিমিয়াম প্ল্যান — স্মার্ট মিডিয়া হোস্টিং, AI সার্চ ও ক্রিয়েটিভ অটোমেশন টুলস সহজেই ব্যবহার করো।',
+    descriptionEn:
+      'Premium Muse AI subscription for creators, marketers, and digital teams — unlock smart media tools, AI-assisted workflows, and fast setup with local bKash/Nagad payment support.',
+    featuresBn: [
+      'Muse AI প্রিমিয়াম ফিচার ও ক্রিয়েটিভ টুলস অ্যাক্সেস',
+      'বাংলাদেশ থেকে সহজে লোকাল পেমেন্টে সাবস্ক্রিপশন',
+      'অর্ডারের পর দ্রুত ম্যানুয়াল ডেলিভারি প্রসেসিং',
+      'সেটআপ ও ব্যবহারের জন্য সরাসরি WhatsApp সাপোর্ট',
+    ],
+    featuresEn: [
+      'Full access to Muse AI premium creative features',
+      'Easy local bKash/Nagad checkout from Bangladesh',
+      'Fast manual delivery & activation processing',
+      'Direct WhatsApp support for onboarding & help',
+    ],
+    category: 'subscription',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: false,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 7,
+    active: true,
+  },
+  {
+    id: 'chatgpt-subscription',
+    slug: 'chatgpt-subscription',
+    name: 'ChatGPT Subscription',
+    taglineBn: 'ChatGPT প্রিমিয়াম অ্যাক্সেস — ফাস্ট রেসপন্স, ইমেজ ও অ্যাডভান্সড AI মডেল',
+    taglineEn: 'ChatGPT premium subscription for faster responses, image generation & top models',
+    descriptionBn:
+      'কাজ, পড়াশোনা, কোডিং ও ব্যবসার কন্টেন্ট তৈরির জন্য ChatGPT প্রিমিয়াম সাবস্ক্রিপশন — আন্তর্জাতিক কার্ড ছাড়াই বাংলাদেশ থেকে সহজে অর্ডার ও অ্যাক্টিভেশন।',
+    descriptionEn:
+      'ChatGPT premium subscription for work, study, programming, and business content — order easily from Bangladesh without needing an international card.',
+    featuresBn: [
+      'অ্যাডভান্সড ChatGPT মডেল ও উচ্চ ব্যবহার সীমা',
+      'ফাইল বিশ্লেষণ, ইমেজ জেনারেশন ও কোডিং সহায়তা',
+      'পেমেন্টের পর দ্রুত ম্যানুয়াল ডেলিভারি প্রসেসিং',
+      'যেকোনো সমস্যায় WhatsApp-এ সরাসরি সাপোর্ট',
+    ],
+    featuresEn: [
+      'Access to flagship ChatGPT models & higher limits',
+      'File analysis, image generation & coding workflows',
+      'Quick manual activation after payment confirms',
+      'Direct WhatsApp support whenever you need help',
+    ],
+    category: 'subscription',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: false,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 8,
+    active: true,
+  },
+  {
+    id: 'claude-subscription',
+    slug: 'claude-subscription',
+    name: 'Claude Subscription',
+    taglineBn: 'ডেভেলপার, রাইটার ও রিসার্চারদের জন্য Claude প্রিমিয়াম AI সাবস্ক্রিপশন',
+    taglineEn: 'Claude premium AI subscription for developers, writers & deep technical reasoning',
+    descriptionBn:
+      'কোড আর্কিটেকচার, দীর্ঘ ডকুমেন্ট এডিটিং এবং নির্ভুল বিশ্লেষণের জন্য Claude প্রিমিয়াম অ্যাক্সেস — লোকাল পেমেন্ট ও নির্ভরযোগ্য সাপোর্টসহ সহজ অ্যাক্টিভেশন।',
+    descriptionEn:
+      'Premium Claude access tailored for software engineering, nuanced writing, and long-document analysis — pay locally and get clear manual activation with WhatsApp support.',
+    featuresBn: [
+      'উন্নত Claude মডেল ও লম্বা কোড/ডকুমেন্ট কনটেক্সট',
+      'সফটওয়্যার ডেভেলপমেন্ট ও রাইটিংয়ে নির্ভুল আউটপুট',
+      'দ্রুত ও নিরাপদ ম্যানুয়াল অ্যাক্টিভেশন প্রসেসিং',
+      'সম্পূর্ণ মেয়াদ জুড়ে WhatsApp সাপোর্ট',
+    ],
+    featuresEn: [
+      'Access to top Claude models with large context',
+      'High-precision output for coding & structured writing',
+      'Fast, careful manual activation after order',
+      'Reliable WhatsApp support throughout the term',
+    ],
+    category: 'subscription',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: false,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 9,
+    active: true,
+  },
+  {
+    id: 'capcut-subscription',
+    slug: 'capcut-subscription',
+    name: 'CapCut Subscription',
+    taglineBn: 'ভিডিও এডিটর ও কন্টেন্ট ক্রিয়েটরদের জন্য CapCut Pro সাবস্ক্রিপশন',
+    taglineEn: 'CapCut Pro subscription for video editors, reels & commercial content creators',
+    descriptionBn:
+      'প্রো ইফেক্টস, অটো ক্যাপশন, ব্যাকগ্রাউন্ড রিমুভাল ও ওয়াটারমার্ক-ফ্রি 4K এক্সপোর্টসহ CapCut Pro সাবস্ক্রিপশন — রিলস, শর্টস ও ইউটিউব ভিডিও এডিটিং হবে আরও দ্রুত।',
+    descriptionEn:
+      'CapCut Pro subscription with pro effects, auto captions, AI background removal, and watermark-free 4K export — built for fast Reels, Shorts, and YouTube production.',
+    featuresBn: [
+      'সব প্রো টেমপ্লেট, ইফেক্টস ও অটো ক্যাপশন আনলক',
+      'ওয়াটারমার্ক ছাড়াই হাই-কোয়ালিটি 4K এক্সপোর্ট',
+      'পেমেন্ট কনফার্মের পর দ্রুত ম্যানুয়াল অ্যাক্টিভেশন',
+      'মোবাইল ও ডেস্কটপ ব্যবহারে WhatsApp সাপোর্ট',
+    ],
+    featuresEn: [
+      'Unlocks pro templates, effects & auto captions',
+      'Watermark-free high-quality 4K video exports',
+      'Prompt manual activation after order confirmation',
+      'WhatsApp support for mobile & desktop setup',
+    ],
+    category: 'subscription',
+    price: 0,
+    oldPrice: 0,
+    imageUrl: '',
+    images: [],
+    deliveryType: 'manual',
+    deliveryFileUrl: '',
+    featured: false,
+    salesCount: 0,
+    ratingAvg: 0,
+    ratingCount: 0,
+    sortOrder: 10,
+    active: true,
+  },
+] as const;
 
 const VALID_DELIVERY_TYPES: readonly DeliveryType[] = [
   'download',
@@ -108,6 +477,9 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
   const images = rawImages.length > 0 ? rawImages : rawImageUrl ? [rawImageUrl] : [];
   const imageUrl = images[0] || rawImageUrl;
 
+  const ratingAvg = Math.min(5, asNonNegativeNumber(data.ratingAvg, 0));
+  const ratingCount = Math.floor(asNonNegativeNumber(data.ratingCount, 0));
+
   return {
     id,
     slug,
@@ -118,7 +490,7 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
     descriptionEn: asString(data.descriptionEn),
     featuresBn: asStringArray(data.featuresBn, 20, 200),
     featuresEn: asStringArray(data.featuresEn, 20, 200),
-    category: asString(data.category, 'ai-tools'),
+    category: asString(data.category, 'own'),
     price: asNonNegativeNumber(data.price, 0),
     oldPrice: asNonNegativeNumber(data.oldPrice, 0),
     imageUrl,
@@ -127,6 +499,8 @@ export function normalizeProduct(id: string, raw: unknown): Product | null {
     deliveryFileUrl: asString(data.deliveryFileUrl),
     featured: typeof data.featured === 'boolean' ? data.featured : false,
     salesCount: Math.floor(asNonNegativeNumber(data.salesCount, 0)),
+    ratingAvg,
+    ratingCount,
     sortOrder: asNonNegativeNumber(data.sortOrder, 0),
     active: typeof data.active === 'boolean' ? data.active : false,
   };

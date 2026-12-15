@@ -106,7 +106,13 @@
           "maxLength": 160,
           "description": "Optional public business email"
         },
-        "footerAbout": { "$ref": "#/entities/LocalizedText" }
+        "footerAbout": { "$ref": "#/entities/LocalizedText" },
+        "googleAnalyticsId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^$|^G-[A-Z0-9]{4,20}$",
+          "description": "Optional GA4 Measurement ID (empty by default)"
+        }
       },
       "required": [
         "heroBadge",
@@ -269,6 +275,8 @@
         "deliveryFileUrl": { "type": "string", "maxLength": 1000 },
         "featured": { "type": "boolean" },
         "salesCount": { "type": "number" },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "number" },
         "sortOrder": { "type": "number" },
         "active": { "type": "boolean" }
       },
@@ -303,6 +311,9 @@
         },
         "buyerEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
         "amount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
+        "referralCode": { "type": "string", "maxLength": 20 },
         "deliveryType": {
           "type": "string",
           "enum": ["download", "license", "account", "manual"],
@@ -373,6 +384,98 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "productId", "productName", "rating", "text", "status", "createdAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Discount coupon keyed by uppercase code; single-doc public get only, never public list",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["percent", "fixed"], "maxLength": 16 },
+        "value": { "type": "number" },
+        "minAmount": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "isReferral": { "type": "boolean" },
+        "ownerOrderId": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "minAmount", "maxUses", "usedCount", "expiresAt", "active", "createdAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Reusable media library image entry",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "name", "createdAt"]
+    },
+    "AlertSettings": {
+      "title": "AlertSettings",
+      "description": "Owner-only notification thresholds and optional alert webhook URL",
+      "type": "object",
+      "properties": {
+        "newOrder": { "type": "boolean" },
+        "processingAging": { "type": "boolean" },
+        "agingHours": { "type": "number" },
+        "lowLicenseKeys": { "type": "boolean" },
+        "lowKeyThreshold": { "type": "number" },
+        "webhookUrl": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["newOrder", "processingAging", "agingHours", "lowLicenseKeys", "lowKeyThreshold", "webhookUrl"]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Bilingual blog article or case study keyed by URL slug; only published posts are readable publicly",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "titleBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "excerptBn": { "type": "string", "maxLength": 500 },
+        "excerptEn": { "type": "string", "maxLength": 500 },
+        "bodyBn": { "type": "string", "maxLength": 20000 },
+        "bodyEn": { "type": "string", "maxLength": 20000 },
+        "coverImageUrl": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["case-study", "guide", "news"], "maxLength": 20 },
+        "relatedProjectSlug": { "type": "string", "maxLength": 120 },
+        "published": { "type": "boolean" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "titleBn", "titleEn", "excerptBn", "excerptEn", "bodyBn", "bodyEn", "coverImageUrl", "category", "relatedProjectSlug", "published", "createdAt", "updatedAt"]
+    },
+    "ProductQuestion": {
+      "title": "ProductQuestion",
+      "description": "Public product Q&A item (never stores phone numbers; only answered items are publicly readable)",
+      "type": "object",
+      "properties": {
+        "productSlug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "hasPhone": { "type": "boolean" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "answer": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "answered"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "answeredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productSlug", "name", "hasPhone", "question", "answer", "status", "createdAt"]
+    },
+    "QuestionPrivateContact": {
+      "title": "QuestionPrivateContact",
+      "description": "Admin-only private optional phone contact for a product question",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phone", "createdAt"]
     }
   },
   "firestore": {
@@ -411,6 +514,30 @@
     "/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Contact form submissions readable only by verified admins"
+    },
+    "/settings/alerts": {
+      "schema": { "$ref": "#/entities/AlertSettings" },
+      "description": "Owner-only alert preferences and optional webhook URL"
+    },
+    "/coupons/{code}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Discount coupons keyed by uppercase code; single-doc public get only, admin list/manage"
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "Media library image URLs readable publicly and managed by verified owners"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Blog posts & case studies; only published posts readable publicly, full CRUD for verified owners"
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/ProductQuestion" },
+      "description": "Product Q&A items; public creates pending-only and reads answered-only without phone PII"
+    },
+    "/questions/{questionId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/QuestionPrivateContact" },
+      "description": "Admin-only private optional phone contact for product Q&A submitters"
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },

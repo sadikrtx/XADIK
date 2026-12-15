@@ -9,11 +9,12 @@ import {
   sanitizeProjectImageUrl,
 } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
+import { buildProjectJsonLd, StructuredData } from '../components/StructuredData';
 import { useLanguage } from '../context/LanguageContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
-import { useSeo } from '../hooks/useSeo';
+import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
 import {
   findLinkedProductForProject,
   getActiveProductsCached,
@@ -185,6 +186,19 @@ export function ProjectDetailPage() {
     image: project?.imageUrl || undefined,
   });
 
+  const projectJsonLd = useMemo(() => {
+    if (!project) return null;
+    const desc =
+      lang === 'bn'
+        ? project.taglineBn || project.descriptionBn
+        : project.taglineEn || project.descriptionEn;
+    return buildProjectJsonLd(project, {
+      url: getCanonicalUrl(),
+      siteName,
+      description: desc,
+    });
+  }, [project, lang, siteName]);
+
   const handleAnchorReturn = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
     scrollTo(href);
@@ -279,6 +293,7 @@ export function ProjectDetailPage() {
 
   return (
     <article className="mx-auto w-full max-w-[900px] px-5 pt-[92px] pb-10 sm:pt-[112px] md:pb-16">
+      <StructuredData id="project-detail" data={projectJsonLd} />
       <div>
         {/* Top Back Link */}
         <a
@@ -409,7 +424,7 @@ export function ProjectDetailPage() {
 
             {linkedProduct && (
               <Link
-                to={`/checkout/${linkedProduct.slug}`}
+                to={`/product/${linkedProduct.slug}`}
                 className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-[14px] border border-white/[0.16] bg-transparent px-7 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
               >
                 {t.portfolio.seeInStore}

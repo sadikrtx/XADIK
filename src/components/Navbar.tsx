@@ -1,9 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, X } from 'lucide-react';
+import { Heart, Menu, X } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
+import { useWishlist } from '../context/WishlistContext';
 import { NAV_ITEMS } from '../i18n/translations';
 import { BrandWordmark } from './BrandWordmark';
 import { sanitizeExternalUrl, WhatsAppIcon } from './SocialIcons';
@@ -12,9 +15,12 @@ export function Navbar() {
   const { lang, setLang, t } = useLanguage();
   const { settings } = useSettings();
   const { scrollTo } = useSmoothScroll();
+  const { publishedPosts } = usePosts();
+  const { hasUsedWishlist, wishlistCount } = useWishlist();
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const hasBlogPosts = publishedPosts.length > 0;
 
   const whatsappUrl = sanitizeExternalUrl(settings.socials.whatsapp);
   const brandName = settings.siteName?.trim() || 'XADIK';
@@ -93,10 +99,39 @@ export function Navbar() {
                 />
               </a>
             ))}
+            {hasBlogPosts && (
+              <Link
+                to="/blog"
+                className="group relative shrink-0 whitespace-nowrap py-1 text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+              >
+                {t.nav.blog}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out group-hover:scale-x-100"
+                />
+              </Link>
+            )}
           </nav>
 
-          {/* Right: Desktop Controls (BN/EN Toggle + WhatsApp CTA) */}
+          {/* Right: Desktop Controls (Wishlist + BN/EN Toggle + WhatsApp CTA) */}
           <div className="hidden min-[900px]:flex min-[900px]:shrink-0 min-[900px]:items-center min-[900px]:gap-3">
+            {hasUsedWishlist && (
+              <Link
+                to="/wishlist"
+                aria-label={t.nav.wishlist}
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <Heart
+                  className={`h-[18px] w-[18px] ${wishlistCount > 0 ? 'fill-[#E9A426] text-[#E9A426]' : ''}`}
+                  aria-hidden="true"
+                />
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex min-w-[18px] items-center justify-center rounded-full bg-[#E9A426] px-1 text-[10px] leading-tight font-bold text-[#0B0F14] tabular-nums">
+                    {wishlistCount > 99 ? '99+' : wishlistCount}
+                  </span>
+                )}
+              </Link>
+            )}
             <div
               role="group"
               aria-label={t.nav.languageSwitcherLabel}
@@ -141,8 +176,25 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Mobile (< 900px): Quick Language Toggle + Hamburger Button */}
+          {/* Mobile (< 900px): Wishlist (when used) + Quick Language Toggle + Hamburger Button */}
           <div className="flex shrink-0 items-center gap-2 min-[900px]:hidden">
+            {hasUsedWishlist && (
+              <Link
+                to="/wishlist"
+                aria-label={t.nav.wishlist}
+                className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F]/85 text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <Heart
+                  className={`h-[18px] w-[18px] ${wishlistCount > 0 ? 'fill-[#E9A426] text-[#E9A426]' : ''}`}
+                  aria-hidden="true"
+                />
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex min-w-[18px] items-center justify-center rounded-full bg-[#E9A426] px-1 text-[10px] leading-tight font-bold text-[#0B0F14] tabular-nums">
+                    {wishlistCount > 99 ? '99+' : wishlistCount}
+                  </span>
+                )}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
@@ -224,6 +276,29 @@ export function Navbar() {
                       {t.nav[item.id]}
                     </a>
                   ))}
+                  {hasBlogPosts && (
+                    <Link
+                      to="/blog"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[46px] items-center rounded-[12px] px-3 text-[17px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:bg-white/[0.04] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    >
+                      {t.nav.blog}
+                    </Link>
+                  )}
+                  {hasUsedWishlist && (
+                    <Link
+                      to="/wishlist"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[46px] items-center justify-between rounded-[12px] px-3 text-[17px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:bg-white/[0.04] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    >
+                      <span>{t.nav.wishlist}</span>
+                      {wishlistCount > 0 && (
+                        <span className="rounded-full bg-[#E9A426]/18 px-2.5 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums">
+                          {wishlistCount}
+                        </span>
+                      )}
+                    </Link>
+                  )}
                 </nav>
               </div>
 
