@@ -24,7 +24,7 @@ const HOME_SECTION_IDS: readonly ('home' | 'services' | 'portfolio' | 'about' | 
 export function Navbar() {
   const { lang, setLang, t } = useLanguage();
   const { settings } = useSettings();
-  const { scrollTo } = useSmoothScroll();
+  const { scrollTo, activeTargetSection } = useSmoothScroll();
   const { publishedPosts } = usePosts();
   const { hasUsedWishlist, wishlistCount } = useWishlist();
   const location = useLocation();
@@ -46,15 +46,17 @@ export function Navbar() {
 
       if (location.pathname !== '/') return;
 
-      const atBottom =
-        window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const atBottom = maxScroll > 0 && y >= maxScroll - 40;
       if (atBottom) {
         setActiveHomeSection('contact');
         return;
       }
 
+      const headerHeight =
+        document.querySelector('header')?.getBoundingClientRect().height ?? 72;
       let current: 'home' | 'services' | 'portfolio' | 'about' | 'contact' = 'home';
-      const offset = 140;
+      const offset = headerHeight + 48;
       for (const sectionId of HOME_SECTION_IDS) {
         const el = document.getElementById(sectionId);
         if (!el) continue;
@@ -73,11 +75,19 @@ export function Navbar() {
       window.removeEventListener('scroll', updateScrollState);
       window.removeEventListener('resize', updateScrollState);
     };
-  }, [location.pathname]);
+  }, [location.pathname, activeTargetSection]);
 
   const activeNavId: NavActiveId | null = (() => {
     const path = location.pathname;
-    if (path === '/') return activeHomeSection;
+    if (path === '/') {
+      if (
+        activeTargetSection &&
+        (HOME_SECTION_IDS as readonly string[]).includes(activeTargetSection)
+      ) {
+        return activeTargetSection as NavActiveId;
+      }
+      return activeHomeSection;
+    }
     if (
       path === '/store' ||
       path.startsWith('/product/') ||
@@ -113,7 +123,10 @@ export function Navbar() {
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
-    setMobileMenuOpen(false);
+    if (mobileMenuOpen) {
+      document.body.style.overflow = '';
+      setMobileMenuOpen(false);
+    }
     scrollTo(href);
   };
 
@@ -151,7 +164,7 @@ export function Navbar() {
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
-                    isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                    isActive ? 'scale-x-100' : 'scale-x-0'
                   }`}
                 />
               );
@@ -196,7 +209,7 @@ export function Navbar() {
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute inset-x-0 -bottom-0.5 h-[2px] origin-left rounded-full bg-[#2DD4BF] transition-transform duration-250 ease-out ${
-                    activeNavId === 'blog' ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                    activeNavId === 'blog' ? 'scale-x-100' : 'scale-x-0'
                   }`}
                 />
               </Link>
