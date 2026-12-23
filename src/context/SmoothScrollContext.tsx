@@ -47,11 +47,18 @@ function getDocumentMaxScroll(): number {
   return Math.max(0, docHeight - window.innerHeight);
 }
 
+function resolveSectionElement(sectionId: string): HTMLElement | null {
+  const direct = document.getElementById(sectionId);
+  if (direct) return direct;
+  if (sectionId === 'roi') return document.getElementById('roi-calculator');
+  return null;
+}
+
 function computeTargetScrollY(sectionId: string): number | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   if (sectionId === 'home') return 0;
 
-  const el = document.getElementById(sectionId);
+  const el = resolveSectionElement(sectionId);
   if (!el) return null;
 
   const headerOffset = getStickyHeaderOffset();
@@ -283,7 +290,7 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
         attempts += 1;
 
         const bodyLocked = document.body.style.overflow === 'hidden';
-        const targetExists = sectionId === 'home' || Boolean(document.getElementById(sectionId));
+        const targetExists = sectionId === 'home' || Boolean(resolveSectionElement(sectionId));
 
         if (!targetExists || bodyLocked) {
           if (attempts < maxAttempts) {

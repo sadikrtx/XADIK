@@ -20,7 +20,7 @@ export function StorePreview() {
   return (
     <section
       id="store"
-      className="relative scroll-mt-20 overflow-x-clip border-t border-white/[0.04] bg-[#0B0F14] py-14 md:py-24"
+      className="relative scroll-mt-20 overflow-x-clip border-t border-white/[0.04] bg-[#0B0F14] py-12 md:py-16"
     >
       {/* Soft top ambient teal glow */}
       <div

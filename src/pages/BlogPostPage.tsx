@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowUpRight, Calendar, Check, Clock, Link2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
+import sadikAboutPhoto from '../assets/images/sadik-about.webp';
 import { NewsletterSignupCard } from '../components/NewsletterSignupCard';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { FacebookIcon, sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';

@@ -1,7 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import sadikHeroPhoto from '../assets/sadik-hero-final.png';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
@@ -17,6 +16,49 @@ import {
 } from '../types/proofAndUpdates';
 import { toBengaliDigits } from '../utils/format';
 
+const HERO_DEFAULT_WEBP = '/images/sadik-hero.webp';
+const HERO_DEFAULT_SRCSET = '/images/sadik-hero-560.webp 560w, /images/sadik-hero.webp 800w';
+const HERO_IMAGE_SIZES = '(max-width: 480px) 88vw, 420px';
+const HERO_BLUR_PLACEHOLDER =
+  'data:image/webp;base64,UklGRhwCAABXRUJQVlA4WAoAAAAQAAAAFwAAHwAAQUxQSH8BAAANmS5E9D9AsY0kSZJk7ln36C/t4brS7Z6elSFiAiaAQCAex3Ho9fGXv32ojsdRCACKmnlh9Krf/GkQARWAUOiIunQhrorRCBCgAAKXNFBM1QQwAQCKCVwXVBFVDwEBAKpBSRAUgReOiBIADOoCEMDEBAJA/E9QlAojXBFRiut/gqTrARQGikJNAUCMcD3mIeH/AeGrEFdNKBRXVE0A+l9gSiVNXYdCpYECodAxgiKmcETMCJpAFHTMpatwVEDSABEoBCbihSrEoSngCkRUxBVzTbx+J6Cqjo+YOFQxuHRhDkkCKh6vUAnSzEegAtBVgarjmLqE63WFKqowdRUCNQPF6yVFVERAwqsiIhR6XZiIIxBADGpQEyFJFwoRACDEhC5oYi6VVIHvwtRVExAEHMIvxsQFxQA6pn5BwEDHFROlws8KDVS6BEUofgpJqqiPUEGFnwUhhPp4VOiY0jfFQHjE8QHEMaXQl5CEmiMGAAIhfFUMSo8CVAFAoS8xUVOAAABWUDggdgAAAFAFAJ0BKhgAIAA/AWyvT6smJCIoDVFgIAlAF2ZrIC4EoaNwtmHhsrb/oQdKnTZIRaI8AAD+2SpCLKKS9QPQtwJbRatOQniX+t1XJAc+jR97q4dq8+NDCMNn2XNx2g4eJctSpmzw3NPjoT5ZwNTGKZ356wAAAAA=';
+
+const PUBLIC_METRICS_CACHE_KEY = 'xadik_public_metrics_v1';
+
+function readCachedMetrics(): PublicMetrics {
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_METRICS_CACHE_KEY);
+    if (!raw) return { totalOrders: 0, deliveredOrders: 0, updatedAt: null };
+    const parsed = JSON.parse(raw) as { totalOrders?: number; deliveredOrders?: number };
+    return {
+      totalOrders:
+        typeof parsed.totalOrders === 'number' && Number.isFinite(parsed.totalOrders)
+          ? Math.max(0, Math.floor(parsed.totalOrders))
+          : 0,
+      deliveredOrders:
+        typeof parsed.deliveredOrders === 'number' && Number.isFinite(parsed.deliveredOrders)
+          ? Math.max(0, Math.floor(parsed.deliveredOrders))
+          : 0,
+      updatedAt: null,
+    };
+  } catch {
+    return { totalOrders: 0, deliveredOrders: 0, updatedAt: null };
+  }
+}
+
+function writeCachedMetrics(metrics: PublicMetrics): void {
+  try {
+    window.localStorage.setItem(
+      PUBLIC_METRICS_CACHE_KEY,
+      JSON.stringify({
+        totalOrders: metrics.totalOrders,
+        deliveredOrders: metrics.deliveredOrders,
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface LiveCounterItem {
   id: string;
   value: number;
@@ -27,29 +69,30 @@ interface LiveCounterItem {
 interface LiveMetricCounterProps {
   item: LiveCounterItem;
   lang: 'bn' | 'en';
-  reducedMotion: boolean;
+  instant: boolean;
 }
 
-function LiveMetricCounter({ item, lang, reducedMotion }: LiveMetricCounterProps) {
-  const [displayValue, setDisplayValue] = useState<number>(reducedMotion ? item.value : 0);
+function LiveMetricCounter({ item, lang, instant }: LiveMetricCounterProps) {
+  const [displayValue, setDisplayValue] = useState<number>(item.value);
 
   useEffect(() => {
-    if (reducedMotion || item.value <= 0) {
+    if (instant || item.value <= 0) {
       setDisplayValue(item.value);
       return;
     }
 
     let frameId = 0;
-    const durationMs = 700;
+    const durationMs = 500;
     const startTime = performance.now();
+    const from = displayValue;
     const target = item.value;
+    if (from === target) return;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / durationMs);
-      // Cubic ease-out
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.round(target * eased));
+      setDisplayValue(Math.round(from + (target - from) * eased));
       if (progress < 1) {
         frameId = requestAnimationFrame(tick);
       }
@@ -57,17 +100,18 @@ function LiveMetricCounter({ item, lang, reducedMotion }: LiveMetricCounterProps
 
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
-  }, [item.value, reducedMotion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.value, instant]);
 
   const label = lang === 'bn' ? item.labelBn : item.labelEn;
   const formatted = lang === 'bn' ? toBengaliDigits(displayValue) : String(displayValue);
 
   return (
     <div className="min-w-0" data-metric-id={item.id}>
-      <div className="font-display text-[30px] font-extrabold leading-tight text-[#F4F1EA] tabular-nums">
+      <div className="font-display text-[26px] font-extrabold leading-tight text-[#F4F1EA] tabular-nums sm:text-[30px]">
         <span>{formatted}</span>
       </div>
-      <p className="mt-1 text-[13px] leading-snug text-[#9AA7B0]">{label}</p>
+      <p className="mt-1 truncate text-[12.5px] leading-snug text-[#9AA7B0] sm:text-[13px]">{label}</p>
     </div>
   );
 }
@@ -80,22 +124,30 @@ export function Hero() {
   const { payverify } = usePayVerifySettings();
   const { scrollTo } = useSmoothScroll();
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const isMobileViewport =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false;
 
   const customPhoto = settings.heroPhotoUrl?.trim() || '';
-  const [imgSrc, setImgSrc] = useState<string>(customPhoto || sadikHeroPhoto);
+  const [imgSrc, setImgSrc] = useState<string>(customPhoto || HERO_DEFAULT_WEBP);
+  const [heroLoaded, setHeroLoaded] = useState(false);
+  const heroImgRef = useRef<HTMLImageElement | null>(null);
   const [heroVariant] = useState(() => getOrAssignHeroVariant());
-  const [publicMetrics, setPublicMetrics] = useState<PublicMetrics>({
-    totalOrders: 0,
-    deliveredOrders: 0,
-    updatedAt: null,
-  });
+  const [publicMetrics, setPublicMetrics] = useState<PublicMetrics>(() => readCachedMetrics());
 
   useEffect(() => {
-    setImgSrc(customPhoto || sadikHeroPhoto);
+    setImgSrc(customPhoto || HERO_DEFAULT_WEBP);
+    if (heroImgRef.current?.complete && heroImgRef.current.naturalWidth > 0) {
+      setHeroLoaded(true);
+    }
   }, [customPhoto]);
 
   useEffect(() => {
-    const unsub = subscribeToPublicMetrics(setPublicMetrics);
+    const unsub = subscribeToPublicMetrics((next) => {
+      setPublicMetrics(next);
+      writeCachedMetrics(next);
+    });
     return () => unsub();
   }, []);
 
@@ -227,11 +279,9 @@ export function Hero() {
       : `${activeProductsCount} Digital Products`;
 
   const statsGridColsClass =
-    visibleCounters.length <= 2
-      ? 'grid-cols-2'
-      : visibleCounters.length === 3
-        ? 'grid-cols-2 min-[480px]:grid-cols-3'
-        : 'grid-cols-2 min-[480px]:grid-cols-4';
+    visibleCounters.length <= 3
+      ? 'grid-flow-col auto-cols-fr'
+      : 'grid-cols-2 min-[480px]:grid-cols-4';
 
   return (
     <section
@@ -317,18 +367,40 @@ export function Hero() {
                       'linear-gradient(180deg, #000 0%, #000 84%, rgba(0, 0, 0, 0.55) 94%, transparent 100%)',
                   }}
                 >
+                  {/* Tiny inline blur-up placeholder so slow connections never flash blank white */}
+                  {!heroLoaded && imgSrc === HERO_DEFAULT_WEBP && (
+                    <img
+                      src={HERO_BLUR_PLACEHOLDER}
+                      alt=""
+                      aria-hidden="true"
+                      width={800}
+                      height={1071}
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-contain object-bottom opacity-70 blur-xl"
+                    />
+                  )}
                   <img
+                    ref={heroImgRef}
                     src={imgSrc}
+                    srcSet={imgSrc === HERO_DEFAULT_WEBP ? HERO_DEFAULT_SRCSET : undefined}
+                    sizes={imgSrc === HERO_DEFAULT_WEBP ? HERO_IMAGE_SIZES : undefined}
                     alt={t.hero.photoAlt}
+                    width={800}
+                    height={1071}
+                    loading="eager"
                     fetchPriority="high"
                     decoding="async"
                     referrerPolicy="no-referrer"
+                    onLoad={() => setHeroLoaded(true)}
                     onError={() => {
-                      if (imgSrc !== sadikHeroPhoto) {
-                        setImgSrc(sadikHeroPhoto);
+                      if (imgSrc !== HERO_DEFAULT_WEBP) {
+                        setImgSrc(HERO_DEFAULT_WEBP);
+                      } else {
+                        setHeroLoaded(true);
                       }
                     }}
-                    className="h-full w-full object-contain object-bottom"
+                    className={`relative h-full w-full object-contain object-bottom transition-opacity duration-300 ${
+                      heroLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
                 </div>
               </div>
@@ -371,17 +443,17 @@ export function Hero() {
             </div>
           </div>
 
-          {/* Block 3: Live Real-Data Metrics Counters (zero sales hidden by default, owner-toggleable) */}
+          {/* Block 3: Live Real-Data Metrics Counters (reserved height, zero jump on mobile) */}
           {visibleCounters.length > 0 && (
             <div
-              className={`grid gap-x-6 gap-y-6 border-t border-white/[0.06] pt-8 min-[900px]:col-start-1 min-[900px]:row-start-2 ${statsGridColsClass}`}
+              className={`grid min-h-[64px] gap-x-4 gap-y-5 border-t border-white/[0.06] pt-7 min-[900px]:col-start-1 min-[900px]:row-start-2 sm:gap-x-6 ${statsGridColsClass}`}
             >
               {visibleCounters.map((item) => (
                 <LiveMetricCounter
                   key={item.id}
                   item={item}
                   lang={lang}
-                  reducedMotion={prefersReducedMotion}
+                  instant={prefersReducedMotion || isMobileViewport}
                 />
               ))}
             </div>

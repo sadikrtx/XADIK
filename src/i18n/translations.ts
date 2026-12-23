@@ -742,7 +742,7 @@ export const translations: Record<Language, TranslationDictionary> = {
         {
           id: 'aiAgent',
           title: 'AI এজেন্ট ও চ্যাটবট',
-          description: 'কাস্টমারের প্রশ্নের উত্তর, অর্ডার নেওয়া আর সাপোর্ট — 24/7 অটো AI এজেন্ট।',
+          description: 'কাস্টমারের প্রশ্নের উত্তর, অর্ডার নেওয়া আর সাপোর্ট — ২৪/৭ অটো AI এজেন্ট।',
           bullets: ['নিজের বিজনেসের ডেটায় ট্রেইনড', 'অর্ডার নিতে পারে', 'মানুষের কাছে হ্যান্ডওভার'],
         },
         {
@@ -811,25 +811,25 @@ export const translations: Record<Language, TranslationDictionary> = {
     process: {
       eyebrow: 'কাজের ধাপ',
       title: 'কীভাবে কাজ করি',
-      subtitle: 'পরিষ্কার 4টা ধাপ — কোনো লুকোচুরি নেই, প্রতিটা ধাপে আপডেট পাবে।',
+      subtitle: 'পরিষ্কার ৪টা ধাপ — কোনো লুকোচুরি নেই, প্রতিটা ধাপে আপডেট পাবে।',
       steps: [
         {
-          number: '1',
+          number: '১',
           title: 'শুনি',
           description: 'তোমার সমস্যা আর দরকারটা ভালো করে বুঝি।',
         },
         {
-          number: '2',
+          number: '২',
           title: 'প্ল্যান',
           description: 'ডিজাইন ও ফিচারের পরিষ্কার প্ল্যান — প্রজেক্ট অনুযায়ী কয়েকদিন থেকে ১–২ সপ্তাহ।',
         },
         {
-          number: '3',
+          number: '৩',
           title: 'বানাই',
           description: 'ধাপে ধাপে বানাই, প্রতিটা ধাপে দেখতে পারো।',
         },
         {
-          number: '4',
+          number: '৪',
           title: 'সাপোর্ট',
           description: 'লাইভের পর সাপোর্ট, ফিক্স আর আপডেট চলতে থাকে।',
         },
@@ -908,9 +908,9 @@ export const translations: Record<Language, TranslationDictionary> = {
       errors: {
         nameRequired: 'অনুগ্রহ করে তোমার নাম লেখো।',
         productRequired: 'একটি প্রোডাক্ট নির্বাচন করো।',
-        ratingRequired: 'কমপক্ষে 1 স্টার রেটিং দাও।',
+        ratingRequired: 'কমপক্ষে ১ স্টার রেটিং দাও।',
         textRequired: 'অনুগ্রহ করে তোমার রিভিউ লেখো।',
-        textMinLength: 'রিভিউ কমপক্ষে 10 অক্ষরের হতে হবে।',
+        textMinLength: 'রিভিউ কমপক্ষে ১০ অক্ষরের হতে হবে।',
       },
     },
     contact: {
@@ -938,7 +938,7 @@ export const translations: Record<Language, TranslationDictionary> = {
           phoneRequired: 'অনুগ্রহ করে মোবাইল নম্বর দাও।',
           phoneInvalid: 'সঠিক বাংলাদেশি মোবাইল নম্বর দাও (01XXXXXXXXX বা +8801XXXXXXXXX)।',
           messageRequired: 'অনুগ্রহ করে তোমার মেসেজ লেখো।',
-          messageMinLength: 'মেসেজ কমপক্ষে 10 অক্ষরের হতে হবে।',
+          messageMinLength: 'মেসেজ কমপক্ষে ১০ অক্ষরের হতে হবে।',
         },
       },
     },

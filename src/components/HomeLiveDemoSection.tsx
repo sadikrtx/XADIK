@@ -58,11 +58,14 @@ export function HomeLiveDemoSection() {
     Number.isFinite(activeProduct.oldPrice) &&
     activeProduct.oldPrice > activeProduct.price;
 
+  const hasAnyDemoUrl = demoProducts.some((p) => Boolean(p.demoUrl && p.demoUrl.trim()));
+  const activeHasDemoUrl = Boolean(activeProduct.demoUrl && activeProduct.demoUrl.trim());
+
   return (
     <section
       id="live-demo"
       aria-labelledby="live-demo-heading"
-      className="relative border-t border-white/[0.06] bg-[#0B0F14] py-14 md:py-24"
+      className="relative border-t border-white/[0.06] bg-[#0B0F14] py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Section Intro + Horizontal Product Selector Chips */}
@@ -70,7 +73,15 @@ export function HomeLiveDemoSection() {
           <div className="max-w-[580px]">
             <p className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.12em] uppercase text-[#2DD4BF]">
               <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'bn' ? 'নিজে চালিয়ে দেখুন' : 'Interactive Product Proof'}</span>
+              <span>
+                {hasAnyDemoUrl
+                  ? lang === 'bn'
+                    ? 'নিজে চালিয়ে দেখুন'
+                    : 'Interactive Product Proof'
+                  : lang === 'bn'
+                    ? 'প্রোডাক্ট প্রিভিউ ও ডেমো'
+                    : 'Product Preview & Demo'}
+              </span>
             </p>
             <h2
               id="live-demo-heading"
@@ -79,9 +90,13 @@ export function HomeLiveDemoSection() {
               {lang === 'bn' ? 'লাইভ ডেমো দেখুন' : 'Try Live Product Demos'}
             </h2>
             <p className="mt-2.5 text-[15.5px] leading-[1.65] text-[#9AA7B0]">
-              {lang === 'bn'
-                ? 'কথা নয় — XADIK ছেড়ে না গিয়েই ফোনের ভেতরে প্রোডাক্টগুলো ট্যাপ করে ব্যবহার করুন।'
-                : 'Experience the real interfaces inside the phone frame before making a decision.'}
+              {hasAnyDemoUrl
+                ? lang === 'bn'
+                  ? 'কথা নয় — XADIK ছেড়ে না গিয়েই ফোনের ভেতরে প্রোডাক্টগুলো ট্যাপ করে ব্যবহার করুন।'
+                  : 'Experience the real interfaces inside the phone frame before making a decision.'
+                : lang === 'bn'
+                  ? 'প্রতিটি প্রোডাক্টের প্রিভিউ দেখুন — সরাসরি স্ক্রিন-শেয়ার করে পুরো সিস্টেম দেখতে ফ্রি ডেমো বুক করুন।'
+                  : 'Preview each product here — book a free live walkthrough to see the full system in action.'}
             </p>
           </div>
 
@@ -132,6 +147,7 @@ export function HomeLiveDemoSection() {
                   demoUrl={activeProduct.demoUrl}
                   posterUrl={activeProduct.demoPosterUrl}
                   fallbackImageUrl={activeProduct.imageUrl}
+                  showPosterTagline={false}
                 />
               </motion.div>
             </AnimatePresence>
@@ -201,14 +217,16 @@ export function HomeLiveDemoSection() {
                     <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </Link>
 
-                  <button
-                    type="button"
-                    onClick={() => openDemoModal(activeProduct.name)}
-                    className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.10] bg-[#0B0F14] px-5 py-3 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-                  >
-                    <CalendarCheck className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
-                    <span>{lang === 'bn' ? 'ডেমো বুক করুন' : 'Book Free Demo'}</span>
-                  </button>
+                  {activeHasDemoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => openDemoModal(activeProduct.name)}
+                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.10] bg-[#0B0F14] px-5 py-3 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                    >
+                      <CalendarCheck className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+                      <span>{lang === 'bn' ? 'ডেমো বুক করুন' : 'Book Free Demo'}</span>
+                    </button>
+                  )}
                 </div>
               </motion.div>
             </AnimatePresence>

@@ -11,7 +11,7 @@ export function Process() {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <section className="py-14 md:py-24">
+    <section className="py-12 md:py-16">
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader
           eyebrow={t.process.eyebrow}

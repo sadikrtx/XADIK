@@ -52,7 +52,8 @@ function sortByNewest(reviews: Review[]): Review[] {
  * Never reads or returns pending reviews. Gracefully returns [] if unreachable.
  */
 export function subscribeToApprovedReviews(
-  onUpdate: (reviews: Review[]) => void
+  onUpdate: (reviews: Review[]) => void,
+  onStatus?: (status: 'loaded' | 'error') => void
 ): Unsubscribe {
   try {
     const q = query(
@@ -60,24 +61,38 @@ export function subscribeToApprovedReviews(
       where('status', '==', 'approved')
     );
 
+    const parseSnapshot = (snapshot: { forEach: (cb: (docSnap: { id: string; data: () => Record<string, unknown> }) => void) => void }) => {
+      const list: Review[] = [];
+      snapshot.forEach((docSnap) => {
+        const item = normalizeReview(docSnap.id, docSnap.data());
+        if (item && item.status === 'approved') {
+          list.push(item);
+        }
+      });
+      return sortByFeaturedAndNewest(list).slice(0, MAX_PUBLIC_REVIEWS);
+    };
+
     return onSnapshot(
       q,
       (snapshot) => {
-        const list: Review[] = [];
-        snapshot.forEach((docSnap) => {
-          const item = normalizeReview(docSnap.id, docSnap.data());
-          if (item && item.status === 'approved') {
-            list.push(item);
-          }
-        });
-        onUpdate(sortByFeaturedAndNewest(list).slice(0, MAX_PUBLIC_REVIEWS));
+        onUpdate(parseSnapshot(snapshot));
+        onStatus?.('loaded');
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
-        } catch {
-          onUpdate([]);
-        }
+        // Retry once via getDocs before giving up so transient listener failures never hide reviews
+        void getDocs(q)
+          .then((fallbackSnap) => {
+            onUpdate(parseSnapshot(fallbackSnap));
+            onStatus?.('loaded');
+          })
+          .catch(() => {
+            try {
+              handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
+            } catch {
+              onUpdate([]);
+              onStatus?.('error');
+            }
+          });
       }
     );
   } catch (error) {
@@ -85,6 +100,7 @@ export function subscribeToApprovedReviews(
       handleFirestoreError(error, OperationType.LIST, REVIEWS_COLLECTION);
     } catch {
       onUpdate([]);
+      onStatus?.('error');
     }
     return () => {};
   }

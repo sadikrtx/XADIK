@@ -2,7 +2,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Mail, MapPin } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
+import sadikAboutAvif from '../assets/images/sadik-about.avif';
+import sadikAboutPhoto from '../assets/images/sadik-about.webp';
 import { useLanguage } from '../context/LanguageContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
@@ -35,7 +36,7 @@ export function About() {
   return (
     <section
       id="about"
-      className="relative scroll-mt-20 overflow-x-clip py-14 md:py-24"
+      className="relative scroll-mt-20 overflow-x-clip py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <div className="grid grid-cols-1 items-center gap-10 min-[900px]:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] min-[900px]:gap-12">
@@ -74,23 +75,30 @@ export function About() {
                         'linear-gradient(180deg, transparent 0%, #000 8%, #000 80%, rgba(0, 0, 0, 0.5) 92%, transparent 100%)',
                     }}
                   >
-                    <img
-                      src={imgSrc}
-                      alt={t.about.photoAlt}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={() => {
-                        if (imgSrc !== sadikAboutPhoto) {
-                          setImgSrc(sadikAboutPhoto);
+                    <picture className="block h-full w-full">
+                      {imgSrc === sadikAboutPhoto && (
+                        <source srcSet={sadikAboutAvif} type="image/avif" />
+                      )}
+                      <img
+                        src={imgSrc}
+                        alt={t.about.photoAlt}
+                        width={800}
+                        height={1071}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          if (imgSrc !== sadikAboutPhoto) {
+                            setImgSrc(sadikAboutPhoto);
+                          }
+                        }}
+                        className={
+                          imgSrc === sadikAboutPhoto
+                            ? 'h-full w-full object-cover object-bottom'
+                            : 'h-full w-full object-cover object-top'
                         }
-                      }}
-                      className={
-                        imgSrc === sadikAboutPhoto
-                          ? 'h-full w-full object-cover object-bottom'
-                          : 'h-full w-full object-cover object-top'
-                      }
-                    />
+                      />
+                    </picture>
                   </div>
                 </div>
               </div>

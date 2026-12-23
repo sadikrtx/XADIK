@@ -278,7 +278,7 @@ export function Footer() {
           className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/[0.06] pt-6 text-[13px] text-[#9AA7B0] md:flex-row"
         >
           <p className="text-center md:text-left">
-            © {currentYear} {brandName}. {t.footer.allRightsReserved}
+            {`© ${currentYear} ${brandName}. ${t.footer.allRightsReserved}`}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 md:justify-end">

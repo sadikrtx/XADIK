@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import sadikAboutPhoto from '../assets/images/sadik_about_seamless_1796056196487.jpg';
+import sadikAboutAvif from '../assets/images/sadik-about.avif';
+import sadikAboutPhoto from '../assets/images/sadik-about.webp';
 import { SocialRow, sanitizeExternalUrl } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -108,17 +109,24 @@ export function AboutPage() {
         {/* Hero / Intro */}
         <section className="mt-6 grid grid-cols-1 items-center gap-8 rounded-[24px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-10">
           <div className="mx-auto aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#0B0F14]">
-            <img
-              src={imgSrc}
-              alt={t.about.photoAlt}
-              fetchPriority="high"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => {
-                if (imgSrc !== sadikAboutPhoto) setImgSrc(sadikAboutPhoto);
-              }}
-              className="h-full w-full object-cover object-top"
-            />
+            <picture className="block h-full w-full">
+              {imgSrc === sadikAboutPhoto && (
+                <source srcSet={sadikAboutAvif} type="image/avif" />
+              )}
+              <img
+                src={imgSrc}
+                alt={t.about.photoAlt}
+                width={800}
+                height={1071}
+                fetchPriority="high"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  if (imgSrc !== sadikAboutPhoto) setImgSrc(sadikAboutPhoto);
+                }}
+                className="h-full w-full object-cover object-top"
+              />
+            </picture>
           </div>
 
           <div className="min-w-0">

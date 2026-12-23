@@ -699,7 +699,7 @@ export function RoiCalculator({ mode, variant = 'section' }: RoiCalculatorProps)
     <section
       id="roi-calculator"
       aria-label="ROI Calculator"
-      className="relative border-t border-white/[0.06] bg-[#0B0F14] py-14 md:py-24"
+      className="relative scroll-mt-20 border-t border-white/[0.06] bg-[#0B0F14] py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">{calculatorBody}</div>
     </section>

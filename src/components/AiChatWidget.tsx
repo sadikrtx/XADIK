@@ -1052,7 +1052,7 @@ export function AiChatWidget() {
             </div>
 
             {/* Quick Reply Chips */}
-            <div className="admin-no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/[0.06] bg-[#0D1218] px-3 py-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-white/[0.06] bg-[#0D1218] px-3 py-2.5">
               {quickChips.map((chip) => (
                 <button
                   key={chip}

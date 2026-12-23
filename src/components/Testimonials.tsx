@@ -51,6 +51,7 @@ export function Testimonials() {
   const prefersReducedMotion = useReducedMotion();
 
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsStatus, setReviewsStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
@@ -71,10 +72,15 @@ export function Testimonials() {
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const unsub = subscribeToApprovedReviews((list) => {
-      setReviews(list);
-      setActiveIndex((prev) => (list.length === 0 ? 0 : Math.min(prev, list.length - 1)));
-    });
+    const unsub = subscribeToApprovedReviews(
+      (list) => {
+        setReviews(list);
+        setActiveIndex((prev) => (list.length === 0 ? 0 : Math.min(prev, list.length - 1)));
+      },
+      (status) => {
+        setReviewsStatus(status);
+      }
+    );
     return () => unsub();
   }, []);
 
@@ -221,6 +227,45 @@ export function Testimonials() {
     }
   };
 
+  if (reviewsStatus === 'loading' && displayedReviews.length === 0) {
+    return (
+      <section
+        id="reviews"
+        aria-busy="true"
+        className="relative scroll-mt-20 overflow-x-clip py-12 md:py-16"
+      >
+        <div className="mx-auto w-full max-w-[1200px] px-5">
+          <SectionHeader
+            eyebrow={t.testimonials.eyebrow}
+            title={t.testimonials.title}
+            subtitle={t.testimonials.subtitle}
+          />
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="flex h-[200px] animate-pulse flex-col justify-between rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6"
+              >
+                <div className="space-y-3">
+                  <div className="h-4 w-24 rounded bg-white/[0.06]" />
+                  <div className="h-4 w-full rounded bg-white/[0.05]" />
+                  <div className="h-4 w-5/6 rounded bg-white/[0.05]" />
+                </div>
+                <div className="flex items-center gap-3 border-t border-white/[0.06] pt-4">
+                  <div className="h-10 w-10 rounded-full bg-white/[0.06]" />
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-24 rounded bg-white/[0.06]" />
+                    <div className="h-3 w-16 rounded bg-white/[0.04]" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (displayedReviews.length === 0) {
     return null;
   }
@@ -228,7 +273,7 @@ export function Testimonials() {
   return (
     <section
       id="reviews"
-      className="relative scroll-mt-20 overflow-x-clip py-14 md:py-24"
+      className="relative scroll-mt-20 overflow-x-clip py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader

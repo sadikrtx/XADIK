@@ -180,7 +180,7 @@ export function Contact() {
       </div>
 
       {/* Contact Section */}
-      <section id="contact" className="scroll-mt-20 pt-14 pb-10 md:pt-24 md:pb-16">
+      <section id="contact" className="scroll-mt-20 pt-12 pb-10 md:pt-16 md:pb-14">
         <div className="mx-auto w-full max-w-[1200px] px-5">
           <SectionHeader
             eyebrow={t.contact.eyebrow}
@@ -188,7 +188,7 @@ export function Contact() {
             subtitle={t.contact.subtitle}
           />
 
-          <div className="mt-12 grid grid-cols-1 gap-8 min-[900px]:grid-cols-[minmax(0,40fr)_minmax(0,60fr)]">
+          <div className="mt-10 grid grid-cols-1 gap-8 min-[900px]:grid-cols-[minmax(0,40fr)_minmax(0,60fr)] min-[900px]:items-start">
             {/* Left Info Column (40% desktop, first on mobile) */}
             <motion.div
               initial="hidden"
@@ -287,7 +287,10 @@ export function Contact() {
                 </motion.a>
               )}
 
-              {Object.values(settings.socials).some((url) => Boolean(sanitizeExternalUrl(url))) && (
+              {Object.entries(settings.socials).some(
+                ([platform, url]) =>
+                  platform !== 'whatsapp' && Boolean(sanitizeExternalUrl(url))
+              ) && (
                 <motion.div
                   variants={{
                     hidden: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 },

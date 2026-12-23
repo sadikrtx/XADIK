@@ -851,7 +851,7 @@ export function XonaVoiceDemo({ variant = 'section', endpointOverride }: XonaVoi
     <section
       id="voice-demo"
       aria-label="Xona Voice Demo"
-      className="relative border-t border-white/[0.06] bg-[#0B0F14] py-14 md:py-24"
+      className="relative border-t border-white/[0.06] bg-[#0B0F14] py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">{cardInner}</div>
     </section>

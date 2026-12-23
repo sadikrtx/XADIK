@@ -103,7 +103,7 @@ export function Portfolio() {
   const { projects } = useProjects();
 
   return (
-    <section id="portfolio" className="scroll-mt-20 py-14 md:py-24">
+    <section id="portfolio" className="scroll-mt-20 py-12 md:py-16">
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader
           eyebrow={t.portfolio.eyebrow}

@@ -44,7 +44,7 @@ export function Services() {
   return (
     <section
       id="services"
-      className="scroll-mt-20 py-14 md:py-24"
+      className="scroll-mt-20 py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader

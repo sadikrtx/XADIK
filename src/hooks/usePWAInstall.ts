@@ -10,6 +10,9 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_STORAGE_KEY = 'xadik_pwa_install_dismissed_v1';
+const VISIT_COUNT_STORAGE_KEY = 'xadik_visit_count_v1';
+const SESSION_COUNTED_KEY = 'xadik_visit_counted_session_v1';
+const FIRST_VISIT_DELAY_MS = 30_000;
 
 function detectStandalone(): boolean {
   if (typeof window === 'undefined') return false;
@@ -38,11 +41,43 @@ function readDismissed(): boolean {
   }
 }
 
+function incrementAndReadVisitCount(): number {
+  try {
+    const alreadyCounted = window.sessionStorage.getItem(SESSION_COUNTED_KEY) === '1';
+    const raw = window.localStorage.getItem(VISIT_COUNT_STORAGE_KEY);
+    const current = raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+    if (alreadyCounted) return Math.max(1, current);
+    const next = current + 1;
+    window.localStorage.setItem(VISIT_COUNT_STORAGE_KEY, String(next));
+    window.sessionStorage.setItem(SESSION_COUNTED_KEY, '1');
+    return next;
+  } catch {
+    return 1;
+  }
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandalone());
   const [isDismissed, setIsDismissed] = useState<boolean>(() => readDismissed());
   const [isIOS] = useState<boolean>(() => detectIOSSafari());
+  const [isEligibleByEngagement, setIsEligibleByEngagement] = useState<boolean>(false);
+
+  useEffect(() => {
+    const visitCount = incrementAndReadVisitCount();
+    if (visitCount >= 2) {
+      setIsEligibleByEngagement(true);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setIsEligibleByEngagement(true);
+    }, FIRST_VISIT_DELAY_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const onBeforeInstall = (event: Event) => {
@@ -88,7 +123,11 @@ export function usePWAInstall() {
 
   const canPromptNative = deferredPrompt !== null && !isInstalled;
   const canShowIOSGuide = isIOS && !isInstalled && !canPromptNative;
-  const shouldShow = !isInstalled && !isDismissed && (canPromptNative || canShowIOSGuide);
+  const shouldShow =
+    !isInstalled &&
+    !isDismissed &&
+    isEligibleByEngagement &&
+    (canPromptNative || canShowIOSGuide);
 
   return {
     canPromptNative,

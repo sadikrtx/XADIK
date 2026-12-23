@@ -24,11 +24,11 @@ export function PwaInstallPrompt() {
     return null;
   }
 
-  // Lift cleanly on product pages so mobile sticky buy bar and bottom-right WhatsApp float are never overlapped
+  // Lift cleanly above bottom safe-area, XADIK AI pill, WhatsApp float, and product sticky buy bar
   const isProductPage = pathname.startsWith('/product/');
   const bottomOffsetClass = isProductPage
-    ? 'bottom-[156px] lg:bottom-6'
-    : 'bottom-[88px] sm:bottom-6';
+    ? 'bottom-[156px] sm:bottom-[92px]'
+    : 'bottom-[calc(env(safe-area-inset-bottom)+84px)] sm:bottom-[92px]';
 
   return (
     <>
@@ -36,25 +36,26 @@ export function PwaInstallPrompt() {
         {shouldShow && !iosModalOpen && (
           <motion.aside
             aria-label={t.pwaInstall.title}
+            data-testid="pwa-install-banner"
             initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             transition={{ duration: 0.35, ease: EASE_CURVE }}
-            className={`fixed left-4 right-4 z-40 sm:left-6 sm:right-auto sm:w-[340px] ${bottomOffsetClass}`}
+            className={`fixed left-3 right-3 z-40 sm:left-6 sm:right-auto sm:w-[348px] ${bottomOffsetClass}`}
           >
-            <div className="flex items-center gap-3 rounded-[20px] border border-white/[0.08] bg-[#12181F]/95 p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.55)] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 rounded-[18px] border border-white/[0.10] bg-[#12181F]/96 px-3 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.58)] backdrop-blur-md sm:gap-3 sm:rounded-[20px] sm:p-3.5">
               <img
                 src="/pwa-192x192.png"
                 alt="XADIK"
-                width={44}
-                height={44}
-                className="h-11 w-11 shrink-0 rounded-[12px] border border-white/[0.08]"
+                width={40}
+                height={40}
+                className="h-9 w-9 shrink-0 rounded-[10px] border border-white/[0.08] sm:h-11 sm:w-11 sm:rounded-[12px]"
               />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-[14px] font-bold leading-snug text-[#F4F1EA]">
+                <p className="font-display truncate text-[13px] font-bold leading-snug text-[#F4F1EA] sm:text-[14px]">
                   {t.pwaInstall.title}
                 </p>
-                <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-[#9AA7B0]">
+                <p className="mt-0.5 line-clamp-1 text-[11.5px] leading-snug text-[#9AA7B0] sm:line-clamp-2 sm:text-[12px]">
                   {t.pwaInstall.subtitle}
                 </p>
               </div>

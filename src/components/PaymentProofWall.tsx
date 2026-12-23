@@ -130,7 +130,7 @@ export function PaymentProofWall({ variant }: PaymentProofWallProps) {
     <section
       id="payment-proofs"
       aria-labelledby="payment-proofs-heading"
-      className="relative py-[56px] md:py-[96px]"
+      className="relative py-12 md:py-16"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={() => setPaused(true)}

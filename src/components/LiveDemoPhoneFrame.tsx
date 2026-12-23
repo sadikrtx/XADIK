@@ -24,6 +24,7 @@ export interface LiveDemoPhoneFrameProps {
   posterUrl?: string;
   fallbackImageUrl?: string;
   compact?: boolean;
+  showPosterTagline?: boolean;
 }
 
 type FramePhase = 'poster' | 'loading' | 'loaded' | 'blocked';
@@ -35,6 +36,7 @@ export function LiveDemoPhoneFrame({
   posterUrl,
   fallbackImageUrl,
   compact = false,
+  showPosterTagline = true,
 }: LiveDemoPhoneFrameProps) {
   const { lang } = useLanguage();
   const { openDemoModal } = useDemoBooking();
@@ -278,7 +280,7 @@ export function LiveDemoPhoneFrame({
                   <h3 className="font-display text-[20px] font-extrabold leading-tight text-[#F4F1EA] [text-wrap:balance]">
                     {productName}
                   </h3>
-                  {tagline && (
+                  {showPosterTagline && tagline && (
                     <p className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[#9AA7B0]">
                       {tagline}
                     </p>
@@ -362,50 +364,39 @@ export function LiveDemoPhoneFrame({
         </div>
       </div>
 
-      {/* Controls Under Phone Frame */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        {safeDemoUrl ? (
-          <>
-            <button
-              type="button"
-              onClick={handleOpenFullscreen}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[12.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-            >
-              <Maximize2 className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
-              <span>{lang === 'bn' ? 'পূর্ণ স্ক্রিনে দেখুন' : 'Fullscreen'}</span>
-            </button>
-
-            <a
-              href={safeDemoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[12.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-            >
-              <ExternalLink className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
-              <span>{lang === 'bn' ? 'নতুন ট্যাবে খুলুন' : 'New Tab'}</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={startDemoLoad}
-              aria-label={lang === 'bn' ? 'ডেমো রিলোড করুন' : 'Reload demo'}
-              title={lang === 'bn' ? 'ডেমো রিলোড করুন' : 'Reload demo'}
-              className="inline-flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[14px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </>
-        ) : (
+      {/* Controls Under Phone Frame (only rendered when a live interactive demo URL exists to avoid duplicate booking buttons) */}
+      {safeDemoUrl && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            onClick={() => openDemoModal(productName)}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-4 py-2 text-[12.5px] font-semibold text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/45 hover:text-[#F4F1EA]"
+            onClick={handleOpenFullscreen}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[12.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
           >
-            <CalendarCheck className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
-            <span>{lang === 'bn' ? 'ফ্রি লাইভ ডেমো বুক করুন' : 'Book Free Live Demo'}</span>
+            <Maximize2 className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+            <span>{lang === 'bn' ? 'পূর্ণ স্ক্রিনে দেখুন' : 'Fullscreen'}</span>
           </button>
-        )}
-      </div>
+
+          <a
+            href={safeDemoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/[0.08] bg-[#12181F] px-3.5 py-2 text-[12.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+            <span>{lang === 'bn' ? 'নতুন ট্যাবে খুলুন' : 'New Tab'}</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={startDemoLoad}
+            aria-label={lang === 'bn' ? 'ডেমো রিলোড করুন' : 'Reload demo'}
+            title={lang === 'bn' ? 'ডেমো রিলোড করুন' : 'Reload demo'}
+            className="inline-flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[14px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Fullscreen Demo Lightbox Modal */}
       <AnimatePresence>

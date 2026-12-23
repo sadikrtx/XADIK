@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 export interface SeoConfig {
   title: string;
@@ -69,7 +69,7 @@ export function useSeo({
   ogType = 'website',
   noindex = false,
 }: SeoConfig): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const cleanTitle = title.trim() || 'XADIK — AI Tools & Web Apps';
     const cleanDescription = (description || DEFAULT_DESCRIPTION).trim().slice(0, 260);
     const canonicalUrl = getCanonicalUrl();

@@ -44,7 +44,7 @@ export function Faq() {
   };
 
   return (
-    <section className="py-14 md:py-24">
+    <section className="py-12 md:py-16">
       <StructuredData id="faq-page" data={faqJsonLd} />
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader eyebrow={t.faq.eyebrow} title={t.faq.title} />

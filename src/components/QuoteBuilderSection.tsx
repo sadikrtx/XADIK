@@ -299,7 +299,7 @@ export function QuoteBuilderSection() {
     <section
       id="quote-builder"
       aria-labelledby="quote-builder-heading"
-      className="scroll-mt-24 py-14 md:py-24"
+      className="scroll-mt-24 py-12 md:py-16"
     >
       <div className="mx-auto w-full max-w-[1200px] px-5">
         <SectionHeader
