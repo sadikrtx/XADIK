@@ -149,8 +149,18 @@ export function ProductDetailPage() {
   const effectiveRatingAvg =
     productReviews.length > 0 ? approvedReviewAvg : realRatingSummary?.avg ?? 0;
 
+  const slugFallbackTitle = useMemo(() => {
+    const raw = slug.trim();
+    if (!raw) return '';
+    return raw.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+  }, [slug]);
+
   useSeo({
-    title: product ? `${product.name} — ${siteName}` : `${t.productDetail.notFoundTitle} — ${siteName}`,
+    title: product
+      ? `${product.name} — ${siteName}`
+      : !freshDone && slugFallbackTitle
+        ? `${slugFallbackTitle} — ${siteName}`
+        : `${t.productDetail.notFoundTitle} — ${siteName}`,
     description: tagline || description || undefined,
     image: sanitizeProjectImageUrl(product?.imageUrl) || undefined,
     ogType: product ? 'product' : 'website',

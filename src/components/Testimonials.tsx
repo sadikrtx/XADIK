@@ -13,6 +13,74 @@ import { SectionHeader } from './SectionHeader';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const AUTO_ADVANCE_MS = 6000;
+const APPROVED_REVIEWS_CACHE_KEY = 'xadik_approved_reviews_cache_v1';
+
+interface CachedReviewsState {
+  reviews: Review[];
+  hasConfirmedReviews: boolean;
+}
+
+function readCachedApprovedReviews(): CachedReviewsState {
+  try {
+    const raw = window.localStorage.getItem(APPROVED_REVIEWS_CACHE_KEY);
+    if (!raw) return { reviews: [], hasConfirmedReviews: false };
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return { reviews: [], hasConfirmedReviews: false };
+    const valid: Review[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      if (rec.status !== 'approved') continue;
+      const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+      const text = typeof rec.text === 'string' ? rec.text.trim() : '';
+      if (!name || !text) continue;
+      valid.push({
+        id: typeof rec.id === 'string' ? rec.id : `${name}-${valid.length}`,
+        name: name.slice(0, 120),
+        productId: typeof rec.productId === 'string' ? rec.productId : '',
+        productName: typeof rec.productName === 'string' ? rec.productName : '',
+        rating:
+          typeof rec.rating === 'number' && Number.isFinite(rec.rating)
+            ? Math.max(1, Math.min(5, Math.round(rec.rating)))
+            : 5,
+        text: text.slice(0, 1000),
+        status: 'approved',
+        ...(typeof rec.featured === 'boolean' ? { featured: rec.featured } : {}),
+        ...(typeof rec.reply === 'string' && rec.reply.trim() ? { reply: rec.reply.trim() } : {}),
+        ...(typeof rec.verifiedPurchase === 'boolean'
+          ? { verifiedPurchase: rec.verifiedPurchase }
+          : {}),
+        createdAt: typeof rec.createdAt === 'string' ? new Date(rec.createdAt) : null,
+      });
+    }
+    return { reviews: valid, hasConfirmedReviews: valid.length > 0 };
+  } catch {
+    return { reviews: [], hasConfirmedReviews: false };
+  }
+}
+
+function writeCachedApprovedReviews(list: Review[]): void {
+  try {
+    const serialized = list
+      .filter((r) => r.status === 'approved')
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        productId: r.productId,
+        productName: r.productName,
+        rating: r.rating,
+        text: r.text,
+        status: 'approved',
+        ...(typeof r.featured === 'boolean' ? { featured: r.featured } : {}),
+        ...(r.reply ? { reply: r.reply } : {}),
+        ...(typeof r.verifiedPurchase === 'boolean' ? { verifiedPurchase: r.verifiedPurchase } : {}),
+        createdAt: r.createdAt ? r.createdAt.toISOString() : null,
+      }));
+    window.localStorage.setItem(APPROVED_REVIEWS_CACHE_KEY, JSON.stringify(serialized));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -50,7 +118,8 @@ export function Testimonials() {
   const { t } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
 
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [initialCache] = useState<CachedReviewsState>(() => readCachedApprovedReviews());
+  const [reviews, setReviews] = useState<Review[]>(initialCache.reviews);
   const [reviewsStatus, setReviewsStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -75,6 +144,7 @@ export function Testimonials() {
     const unsub = subscribeToApprovedReviews(
       (list) => {
         setReviews(list);
+        writeCachedApprovedReviews(list);
         setActiveIndex((prev) => (list.length === 0 ? 0 : Math.min(prev, list.length - 1)));
       },
       (status) => {
@@ -227,7 +297,10 @@ export function Testimonials() {
     }
   };
 
-  if (reviewsStatus === 'loading' && displayedReviews.length === 0) {
+  // Only show loading skeletons when we already know approved reviews exist from cache;
+  // when there are 0 approved reviews (or unconfirmed first visit), stay completely hidden
+  // from first paint so visitors never see a heading with nothing under it or a layout shift.
+  if (reviewsStatus === 'loading' && displayedReviews.length === 0 && initialCache.hasConfirmedReviews) {
     return (
       <section
         id="reviews"

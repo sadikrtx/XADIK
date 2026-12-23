@@ -35,6 +35,74 @@
       content="XADIK — AI agents, payment automation and modern web apps for businesses in Bangladesh, plus a digital product store."
     />
     <meta name="twitter:image" content="https://xadik-bd.web.app/og-image.png" />
+    <script>
+      (function () {
+        try {
+          var p = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+          var lang = 'bn';
+          try {
+            var saved = window.localStorage.getItem('sadik_portfolio_lang');
+            if (saved === 'en' || saved === 'bn') lang = saved;
+          } catch (e) {}
+          var bn = lang === 'bn';
+          var title = null;
+          var desc = null;
+          var products = {
+            'payverify-bd': 'PayVerify BD',
+            'xadik-ai': 'XADIK AI',
+            'kenax-bd': 'KenaX BD Customized E-commerce Website',
+            'shromik-sathi': 'Shromik Sathi',
+            'garmex-bd': 'GarmeX BD',
+            'gemini-subscription': 'Gemini Subscription',
+            'muse-ai-subscription': 'Muse AI Subscription',
+            'chatgpt-subscription': 'ChatGPT Subscription',
+            'claude-subscription': 'Claude Subscription',
+            'capcut-subscription': 'CapCut Subscription'
+          };
+          if (p === '/store') {
+            title = bn ? 'ডিজিটাল প্রোডাক্ট স্টোর — XADIK' : 'Digital Product Store — XADIK';
+            desc = bn
+              ? 'আমার নিজস্ব তৈরি ডিজিটাল প্রোডাক্ট এবং জনপ্রিয় AI ও ক্রিয়েটিভ সাবস্ক্রিপশন।'
+              : 'Explore my own digital products alongside popular AI and creator subscriptions.';
+          } else if (p.indexOf('/product/') === 0) {
+            var slug = decodeURIComponent(p.slice(9).split('/')[0] || '');
+            var label = products[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+            if (label) {
+              title = label + ' — XADIK';
+            }
+          } else if (p === '/about') {
+            title = bn ? 'আমার গল্প ও মিডিয়া কিট — XADIK' : 'My Story & Media Kit — XADIK';
+          } else if (p === '/status') {
+            title = bn ? 'সিস্টেম স্ট্যাটাস — XADIK' : 'System Status — XADIK';
+          } else if (p === '/changelog') {
+            title = bn ? 'চেঞ্জলগ ও রোডম্যাপ — XADIK' : 'Changelog & Roadmap — XADIK';
+          } else if (p === '/affiliate') {
+            title = bn ? 'রেফারেল ও অ্যাফিলিয়েট — XADIK' : 'Affiliate Program — XADIK';
+          } else if (p === '/blog') {
+            title = bn ? 'ব্লগ — XADIK' : 'Blog — XADIK';
+          } else if (p === '/wishlist') {
+            title = bn ? 'উইশলিস্ট — XADIK' : 'Wishlist — XADIK';
+          } else if (p === '/my-purchases' || p === '/portal') {
+            title = bn ? 'আমার পোর্টাল — XADIK' : 'Client Portal — XADIK';
+          }
+          if (title) {
+            document.title = title;
+            var ogTitle = document.querySelector('meta[property="og:title"]');
+            if (ogTitle) ogTitle.setAttribute('content', title);
+            var twTitle = document.querySelector('meta[name="twitter:title"]');
+            if (twTitle) twTitle.setAttribute('content', title);
+          }
+          if (desc) {
+            var md = document.querySelector('meta[name="description"]');
+            if (md) md.setAttribute('content', desc);
+            var ogDesc = document.querySelector('meta[property="og:description"]');
+            if (ogDesc) ogDesc.setAttribute('content', desc);
+            var twDesc = document.querySelector('meta[name="twitter:description"]');
+            if (twDesc) twDesc.setAttribute('content', desc);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

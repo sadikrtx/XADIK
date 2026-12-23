@@ -39,6 +39,7 @@ import { StatusProvider } from './context/StatusContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { useSeo } from './hooks/useSeo';
 import { captureReferralFromUrl } from './services/growthService';
+import { SEED_PRODUCTS } from './types/product';
 
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
@@ -105,12 +106,27 @@ const AffiliatePage = lazy(() =>
 );
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
+function resolveSlugProductTitle(pathname: string): string | null {
+  const rawSlug = decodeURIComponent(pathname.slice('/product/'.length).split('/')[0] || '').trim();
+  if (!rawSlug) return null;
+  const known = SEED_PRODUCTS.find((p) => p.slug === rawSlug);
+  if (known) return known.name;
+  return rawSlug
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 function getImmediateRouteTitle(pathname: string, lang: 'bn' | 'en', siteName: string): string | null {
-  if (pathname === '/') return `${siteName} — AI Tools & Web Apps`;
-  if (pathname === '/store') {
-    return lang === 'bn' ? `ডিজিটাল স্টোর — ${siteName}` : `Digital Store — ${siteName}`;
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  if (normalized === '/') return `${siteName} — AI Tools & Web Apps`;
+  if (normalized === '/store') {
+    return lang === 'bn'
+      ? `ডিজিটাল প্রোডাক্ট স্টোর — ${siteName}`
+      : `Digital Product Store — ${siteName}`;
   }
-  if (pathname.startsWith('/product/')) {
+  if (normalized.startsWith('/product/')) {
+    const productTitle = resolveSlugProductTitle(normalized);
+    if (productTitle) return `${productTitle} — ${siteName}`;
     return lang === 'bn' ? `প্রোডাক্ট বিস্তারিত — ${siteName}` : `Product Details — ${siteName}`;
   }
   if (pathname === '/about') {
