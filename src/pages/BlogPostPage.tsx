@@ -14,6 +14,7 @@ import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
 import { getPublishedPostBySlug } from '../services/postsService';
 import { estimateReadingMinutes, getPostCategoryLabel, type BlogPost } from '../types/blog';
 import { SafeMarkdown } from '../utils/markdown';
+import { formatSlugFallback } from '../utils/routeSeo';
 
 function formatArticleDate(date: Date | null, lang: 'bn' | 'en'): string {
   if (!date) return '';
@@ -82,8 +83,13 @@ export function BlogPostPage() {
 
   const metaDescription = post?.seoDescription?.trim() || excerpt || '';
 
+  const blogSlugTitle = formatSlugFallback(slug);
   useSeo({
-    title: post ? `${title} — ${siteName}` : `${t.blog.notFoundTitle} — ${siteName}`,
+    title: post
+      ? `${title} — ${siteName}`
+      : (!fetchDone || listLoading) && blogSlugTitle
+        ? `${blogSlugTitle} — ${siteName}`
+        : `${t.blog.notFoundTitle} — ${siteName}`,
     description: metaDescription || undefined,
     image: post?.coverImageUrl || undefined,
     ogType: post ? 'article' : 'website',

@@ -29,6 +29,7 @@ import {
 } from '../services/brandSeoService';
 import type { LandingPage as LandingPageDoc } from '../types/brandSeoAnalytics';
 import { buildWhatsAppLink, formatTaka } from '../utils/format';
+import { formatSlugFallback } from '../utils/routeSeo';
 
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/8801887713212';
 
@@ -97,10 +98,13 @@ export function LandingPage() {
         : page.seoDescriptionEn || page.heroSubtitleEn) || undefined
     : undefined;
 
+  const lpFallbackTitle = formatSlugFallback(normalizedSlug);
   useSeo({
     title: page
       ? `${title} — ${siteName}`
-      : `${lang === 'bn' ? 'পেজ পাওয়া যায়নি' : 'Page Not Found'} — ${siteName}`,
+      : loading && lpFallbackTitle
+        ? `${lpFallbackTitle} — ${siteName}`
+        : `${lang === 'bn' ? 'পেজ পাওয়া যায়নি' : 'Page Not Found'} — ${siteName}`,
     description: seoDesc,
     ogType: linkedProduct && linkedProduct.price > 0 ? 'product' : 'website',
   });

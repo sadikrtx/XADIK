@@ -39,7 +39,7 @@ import { StatusProvider } from './context/StatusContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { useSeo } from './hooks/useSeo';
 import { captureReferralFromUrl } from './services/growthService';
-import { SEED_PRODUCTS } from './types/product';
+import { applyDocumentSeo, resolveRouteSeo } from './utils/routeSeo';
 
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
@@ -105,53 +105,6 @@ const AffiliatePage = lazy(() =>
   import('./pages/AffiliatePage').then((m) => ({ default: m.AffiliatePage }))
 );
 const AdminPage = lazy(() => import('./pages/AdminPage'));
-
-function resolveSlugProductTitle(pathname: string): string | null {
-  const rawSlug = decodeURIComponent(pathname.slice('/product/'.length).split('/')[0] || '').trim();
-  if (!rawSlug) return null;
-  const known = SEED_PRODUCTS.find((p) => p.slug === rawSlug);
-  if (known) return known.name;
-  return rawSlug
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function getImmediateRouteTitle(pathname: string, lang: 'bn' | 'en', siteName: string): string | null {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  if (normalized === '/') return `${siteName} — AI Tools & Web Apps`;
-  if (normalized === '/store') {
-    return lang === 'bn'
-      ? `ডিজিটাল প্রোডাক্ট স্টোর — ${siteName}`
-      : `Digital Product Store — ${siteName}`;
-  }
-  if (normalized.startsWith('/product/')) {
-    const productTitle = resolveSlugProductTitle(normalized);
-    if (productTitle) return `${productTitle} — ${siteName}`;
-    return lang === 'bn' ? `প্রোডাক্ট বিস্তারিত — ${siteName}` : `Product Details — ${siteName}`;
-  }
-  if (pathname === '/about') {
-    return lang === 'bn' ? `আমার গল্প ও মিডিয়া কিট — ${siteName}` : `My Story & Media Kit — ${siteName}`;
-  }
-  if (pathname === '/status') {
-    return lang === 'bn' ? `সিস্টেম স্ট্যাটাস — ${siteName}` : `System Status — ${siteName}`;
-  }
-  if (pathname === '/changelog') {
-    return lang === 'bn' ? `চেঞ্জলগ ও রোডম্যাপ — ${siteName}` : `Changelog & Roadmap — ${siteName}`;
-  }
-  if (pathname === '/affiliate') {
-    return lang === 'bn' ? `রেফারেল ও অ্যাফিলিয়েট — ${siteName}` : `Affiliate Program — ${siteName}`;
-  }
-  if (pathname === '/blog') {
-    return lang === 'bn' ? `ব্লগ — ${siteName}` : `Blog — ${siteName}`;
-  }
-  if (pathname === '/wishlist') {
-    return lang === 'bn' ? `উইশলিস্ট — ${siteName}` : `Wishlist — ${siteName}`;
-  }
-  if (pathname === '/my-purchases' || pathname === '/portal') {
-    return lang === 'bn' ? `আমার পোর্টাল — ${siteName}` : `Client Portal — ${siteName}`;
-  }
-  return null;
-}
 
 function RouteLoader({ pathname = '' }: { pathname?: string }) {
   if (pathname === '/store') {
@@ -237,11 +190,11 @@ function AppShell() {
   const isAdminRoute =
     location.pathname === '/admin' || location.pathname.startsWith('/admin/');
 
-  // Update title synchronously before paint while lazy route chunks load
+  // Update title and meta synchronously before paint on every route change (before lazy chunks or data fetches)
   useLayoutEffect(() => {
-    const immediateTitle = getImmediateRouteTitle(location.pathname, lang, siteName);
-    if (immediateTitle) {
-      document.title = immediateTitle;
+    const routeSeo = resolveRouteSeo(location.pathname, lang, siteName);
+    if (routeSeo) {
+      applyDocumentSeo(routeSeo);
     }
   }, [location.pathname, lang, siteName]);
 

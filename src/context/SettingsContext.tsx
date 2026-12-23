@@ -34,11 +34,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    const brand = settings.siteName?.trim() || DEFAULT_SITE_SETTINGS.siteName;
-    document.title = `${brand} — AI Tools & Web Apps`;
-  }, [settings.siteName]);
-
   return <SettingsContext.Provider value={{ settings }}>{children}</SettingsContext.Provider>;
 }
 

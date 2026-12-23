@@ -47,6 +47,7 @@
           var bn = lang === 'bn';
           var title = null;
           var desc = null;
+          var noindex = false;
           var products = {
             'payverify-bd': 'PayVerify BD',
             'xadik-ai': 'XADIK AI',
@@ -59,31 +60,103 @@
             'claude-subscription': 'Claude Subscription',
             'capcut-subscription': 'CapCut Subscription'
           };
+          var projects = {
+            'payverify-bd': 'PayVerify BD',
+            'xadik-ai': 'XADIK AI',
+            'kenax-bd': 'KenaX BD',
+            'shromik-sathi': 'Shromik Sathi',
+            'garmex-bd': 'GarmeX BD',
+            'rannaghar': 'Rannaghar'
+          };
+          function slugLabel(raw, map) {
+            var slug = decodeURIComponent((raw || '').split('/')[0] || '').trim();
+            if (!slug) return '';
+            if (map && map[slug]) return map[slug];
+            return slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+          }
           if (p === '/store') {
             title = bn ? 'ডিজিটাল প্রোডাক্ট স্টোর — XADIK' : 'Digital Product Store — XADIK';
             desc = bn
               ? 'আমার নিজস্ব তৈরি ডিজিটাল প্রোডাক্ট এবং জনপ্রিয় AI ও ক্রিয়েটিভ সাবস্ক্রিপশন।'
               : 'Explore my own digital products alongside popular AI and creator subscriptions.';
           } else if (p.indexOf('/product/') === 0) {
-            var slug = decodeURIComponent(p.slice(9).split('/')[0] || '');
-            var label = products[slug] || slug.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-            if (label) {
-              title = label + ' — XADIK';
-            }
-          } else if (p === '/about') {
-            title = bn ? 'আমার গল্প ও মিডিয়া কিট — XADIK' : 'My Story & Media Kit — XADIK';
+            var prodLabel = slugLabel(p.slice(9), products);
+            title = prodLabel
+              ? prodLabel + ' — XADIK'
+              : bn ? 'প্রোডাক্ট বিস্তারিত — XADIK' : 'Product Details — XADIK';
+          } else if (p === '/compare/payverify') {
+            title = 'ম্যানুয়াল চেক বনাম PayVerify BD — Manual Payment Check vs PayVerify | XADIK';
+            desc = 'বাংলাদেশের অনলাইন ব্যবসার জন্য ম্যানুয়াল bKash/Nagad TrxID চেক বনাম PayVerify BD অটো-ভেরিফিকেশন তুলনা — সময়, ভুল TrxID ঝুঁকি, রাতের অর্ডার ও খরচ। Compare manual payment checks vs PayVerify BD.';
+          } else if (p === '/compare/xadik-ai') {
+            title = 'হিউম্যান মডারেটর বনাম XADIK AI — Human Moderator vs XADIK AI | XADIK';
+            desc = '২৪/৭ সাপোর্ট, খরচ, রিপ্লাই গতি এবং ছুটি — হিউম্যান মডারেটর বনাম XADIK AI কাস্টমার এজেন্টের বাস্তব ও সৎ তুলনা। Compare human moderator vs XADIK AI.';
           } else if (p === '/status') {
             title = bn ? 'সিস্টেম স্ট্যাটাস — XADIK' : 'System Status — XADIK';
+            desc = bn
+              ? 'XADIK-এর নিজস্ব প্রোডাক্টগুলোর রিয়েল-টাইম সার্ভার স্ট্যাটাস, ৩০ দিনের আপটাইম ও ইনসিডেন্ট হিস্ট্রি।'
+              : 'Real server-checked status, 30-day uptime, and incident history for XADIK products.';
           } else if (p === '/changelog') {
-            title = bn ? 'চেঞ্জলগ ও রোডম্যাপ — XADIK' : 'Changelog & Roadmap — XADIK';
+            title = bn ? 'নতুন যা এলো ও রোডম্যাপ — XADIK' : 'Changelog & Roadmap — XADIK';
           } else if (p === '/affiliate') {
-            title = bn ? 'রেফারেল ও অ্যাফিলিয়েট — XADIK' : 'Affiliate Program — XADIK';
-          } else if (p === '/blog') {
-            title = bn ? 'ব্লগ — XADIK' : 'Blog — XADIK';
-          } else if (p === '/wishlist') {
-            title = bn ? 'উইশলিস্ট — XADIK' : 'Wishlist — XADIK';
+            title = bn ? 'অ্যাফিলিয়েট ও রেফারেল প্রোগ্রাম — XADIK' : 'Affiliate & Referral Program — XADIK';
+            desc = bn
+              ? 'XADIK ডিজিটাল প্রোডাক্ট শেয়ার করে রেফারেল আয় ও ওয়ালেট পেআউট নিন।'
+              : 'Share XADIK digital products and track referrals in your client portal.';
+          } else if (p === '/about') {
+            title = bn ? 'আমার গল্প ও মিডিয়া কিট — XADIK' : 'My Story & Media Kit — XADIK';
+          } else if (p === '/privacy') {
+            title = bn ? 'প্রাইভেসি পলিসি — XADIK' : 'Privacy Policy — XADIK';
+            desc = bn
+              ? 'XADIK-এর প্রাইভেসি পলিসি — কীভাবে আপনার তথ্য, পেমেন্ট ও প্রজেক্ট ডেটা সুরক্ষিত রাখা হয়।'
+              : 'XADIK Privacy Policy — how your personal information, payments, and project data are protected.';
+          } else if (p === '/terms') {
+            title = bn ? 'শর্তাবলি — XADIK' : 'Terms & Conditions — XADIK';
+            desc = bn
+              ? 'XADIK-এর সার্ভিস, ডিজিটাল প্রোডাক্ট ডেলিভারি, পেমেন্ট ও রিফান্ড শর্তাবলি।'
+              : 'XADIK Terms & Conditions covering custom development, digital product delivery, payments, and refunds.';
+          } else if (p === '/refund-policy') {
+            title = bn ? 'রিফান্ড ও রিপ্লেসমেন্ট পলিসি — XADIK' : 'Refund & Replacement Policy — XADIK';
+            desc = bn
+              ? 'XADIK-এর ডিজিটাল প্রোডাক্ট, সাবস্ক্রিপশন রিপ্লেসমেন্ট ও কাস্টম সার্ভিসের রিফান্ড ও সাপোর্ট নীতিমালা।'
+              : 'XADIK Refund & Replacement Policy for digital products, subscriptions, and custom development services.';
+          } else if (p === '/checkout') {
+            title = bn ? 'চেকআউট — XADIK' : 'Checkout — XADIK';
+          } else if (p.indexOf('/checkout/') === 0) {
+            var coLabel = slugLabel(p.slice(10), products);
+            title = coLabel ? coLabel + ' — XADIK' : bn ? 'চেকআউট — XADIK' : 'Checkout — XADIK';
+          } else if (p.indexOf('/order-success/') === 0) {
+            var orderId = decodeURIComponent(p.slice(15).split('/')[0] || '').trim();
+            title = orderId ? orderId + ' — XADIK' : 'Order — XADIK';
           } else if (p === '/my-purchases' || p === '/portal') {
-            title = bn ? 'আমার পোর্টাল — XADIK' : 'Client Portal — XADIK';
+            title = bn ? 'ক্লায়েন্ট পোর্টাল ও অর্ডার — XADIK' : 'Client Portal & Purchases — XADIK';
+          } else if (p === '/admin' || p.indexOf('/admin/') === 0) {
+            title = 'Admin — XADIK';
+            desc = 'XADIK Admin Panel';
+            noindex = true;
+          } else if (p === '/blog') {
+            title = bn ? 'লেখা ও কেস স্টাডি — XADIK' : 'Articles & Case Studies — XADIK';
+            desc = bn
+              ? 'বাস্তব প্রজেক্টের গল্প, টেকনিক্যাল গাইড এবং নতুন আপডেট — সরাসরি অভিজ্ঞতা থেকে।'
+              : 'Real project breakdowns, practical guides, and updates from building digital products.';
+          } else if (p.indexOf('/blog/') === 0) {
+            var postLabel = slugLabel(p.slice(6), null);
+            title = postLabel ? postLabel + ' — XADIK' : bn ? 'লেখা ও কেস স্টাডি — XADIK' : 'Blog — XADIK';
+          } else if (p === '/wishlist') {
+            title = bn ? 'পছন্দের তালিকা — XADIK' : 'Wishlist — XADIK';
+            desc = bn
+              ? 'তোমার ব্রাউজারে সেভ করা প্রোডাক্টগুলো — বর্তমান দাম ও স্ট্যাটাসসহ।'
+              : 'Products saved in this browser with live prices and availability.';
+          } else if (p === '/sitemap') {
+            title = bn ? 'সাইটের সব পেজ — XADIK' : 'All Site Pages — XADIK';
+            desc = bn
+              ? 'XADIK-এর সব পাবলিক পেজ, ডিজিটাল প্রোডাক্ট, পোর্টফোলিও প্রজেক্ট এবং প্রকাশিত লেখা এক নজরে।'
+              : 'Browse all public XADIK pages, digital products, portfolio projects, and published articles.';
+          } else if (p.indexOf('/project/') === 0) {
+            var projLabel = slugLabel(p.slice(9), projects);
+            title = projLabel ? projLabel + ' — XADIK' : 'Portfolio — XADIK';
+          } else if (p.indexOf('/lp/') === 0) {
+            var lpLabel = slugLabel(p.slice(4), null);
+            if (lpLabel) title = lpLabel + ' — XADIK';
           }
           if (title) {
             document.title = title;
@@ -99,6 +172,15 @@
             if (ogDesc) ogDesc.setAttribute('content', desc);
             var twDesc = document.querySelector('meta[name="twitter:description"]');
             if (twDesc) twDesc.setAttribute('content', desc);
+          }
+          if (noindex) {
+            var rm = document.querySelector('meta[name="robots"]');
+            if (!rm) {
+              rm = document.createElement('meta');
+              rm.setAttribute('name', 'robots');
+              document.head.appendChild(rm);
+            }
+            rm.setAttribute('content', 'noindex, nofollow');
           }
         } catch (e) {}
       })();

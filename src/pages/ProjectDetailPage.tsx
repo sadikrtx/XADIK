@@ -28,6 +28,7 @@ import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
+import { resolveProjectSlugTitle } from '../utils/routeSeo';
 import {
   findLinkedProductForProject,
   getActiveProductsCached,
@@ -397,8 +398,13 @@ export function ProjectDetailPage() {
     );
   }, [project]);
 
+  const projectSlugTitle = resolveProjectSlugTitle(slug || '');
   useSeo({
-    title: project ? `${project.name} — ${siteName}` : `Portfolio — ${siteName}`,
+    title: project
+      ? `${project.name} — ${siteName}`
+      : projectSlugTitle
+        ? `${projectSlugTitle} — ${siteName}`
+        : `Portfolio — ${siteName}`,
     description: project
       ? lang === 'bn'
         ? project.taglineBn || project.descriptionBn

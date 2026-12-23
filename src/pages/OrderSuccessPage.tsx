@@ -88,8 +88,9 @@ export function OrderSuccessPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const siteName = settings.siteName?.trim() || 'XADIK';
 
+  const cleanOrderId = order?.orderId || decodeURIComponent(orderId).trim();
   useSeo({
-    title: order ? `${order.orderId} — ${siteName}` : `Order — ${siteName}`,
+    title: cleanOrderId ? `${cleanOrderId} — ${siteName}` : `Order — ${siteName}`,
   });
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);

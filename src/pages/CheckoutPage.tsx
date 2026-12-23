@@ -28,6 +28,7 @@ import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { auth } from '../firebase';
 import { useSeo } from '../hooks/useSeo';
+import { resolveProductSlugTitle } from '../utils/routeSeo';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { getCouponByCode } from '../services/couponsService';
 import { deliverConfirmedOrder } from '../services/deliveryService';
@@ -167,8 +168,15 @@ export function CheckoutPage() {
     [bundleId, campaigns, products, now]
   );
 
+  const slugFallbackTitle = resolveProductSlugTitle(slug);
   useSeo({
-    title: product ? `${product.name} — ${siteName}` : `Checkout — ${siteName}`,
+    title: product
+      ? `${product.name} — ${siteName}`
+      : slugFallbackTitle
+        ? `${slugFallbackTitle} — ${siteName}`
+        : lang === 'bn'
+          ? `চেকআউট — ${siteName}`
+          : `Checkout — ${siteName}`,
     description: product
       ? lang === 'bn'
         ? product.taglineBn || product.descriptionBn

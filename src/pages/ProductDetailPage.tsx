@@ -37,6 +37,7 @@ import { useProducts } from '../context/ProductsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useWishlist } from '../context/WishlistContext';
 import { getCanonicalUrl, useSeo } from '../hooks/useSeo';
+import { resolveProductSlugTitle } from '../utils/routeSeo';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { getProductBySlugFresh, getSeedProductBySlug } from '../services/productsService';
 import { subscribeToProductApprovedReviews } from '../services/reviewsService';
@@ -149,11 +150,7 @@ export function ProductDetailPage() {
   const effectiveRatingAvg =
     productReviews.length > 0 ? approvedReviewAvg : realRatingSummary?.avg ?? 0;
 
-  const slugFallbackTitle = useMemo(() => {
-    const raw = slug.trim();
-    if (!raw) return '';
-    return raw.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
-  }, [slug]);
+  const slugFallbackTitle = useMemo(() => resolveProductSlugTitle(slug), [slug]);
 
   useSeo({
     title: product
