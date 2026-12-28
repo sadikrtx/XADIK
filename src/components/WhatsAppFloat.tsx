@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { buildWhatsAppLink } from '../utils/format';
+import { subscribeScroll } from '../utils/scrollHub';
 import { WhatsAppIcon } from './SocialIcons';
 
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/8801887713212';
@@ -39,23 +40,16 @@ export function WhatsAppFloat() {
       return;
     }
 
-    const updateFooterOverlap = () => {
-      const footer = document.querySelector('footer');
+    let footer: HTMLElement | null = document.querySelector('footer');
+    return subscribeScroll((snap) => {
+      if (!footer) footer = document.querySelector('footer');
       if (!footer) {
-        setFooterInView(false);
+        setFooterInView((prev) => (prev ? false : prev));
         return;
       }
-      const rect = footer.getBoundingClientRect();
-      setFooterInView(rect.top < window.innerHeight - 24);
-    };
-
-    updateFooterOverlap();
-    window.addEventListener('scroll', updateFooterOverlap, { passive: true });
-    window.addEventListener('resize', updateFooterOverlap, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateFooterOverlap);
-      window.removeEventListener('resize', updateFooterOverlap);
-    };
+      const inView = footer.getBoundingClientRect().top < snap.vh - 24;
+      setFooterInView((prev) => (prev === inView ? prev : inView));
+    });
   }, [isAdmin, hasBottomMobileBar, pathname]);
 
   // Never render inside /admin
@@ -71,8 +65,8 @@ export function WhatsAppFloat() {
   // Lift cleanly above sticky mobile buy bar on product/checkout pages, and settle into the footer's pb-24 safe zone once footer enters view
   const positionClass =
     hasBottomMobileBar && !footerInView
-      ? 'bottom-[88px] right-4 lg:bottom-6 lg:right-6'
-      : 'bottom-5 right-4 sm:bottom-6 sm:right-6';
+      ? 'bottom-[90px] right-3 sm:right-4 lg:bottom-6 lg:right-6'
+      : 'bottom-4 right-3 sm:bottom-6 sm:right-6';
 
   const handleTap = () => {
     void trackPublicEvent({
@@ -113,7 +107,7 @@ export function WhatsAppFloat() {
         rel="noopener noreferrer"
         onClick={handleTap}
         aria-label={t.whatsappFloat.ariaLabel}
-        className="group relative inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_28px_rgba(37,211,102,0.38)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+        className="group relative inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_28px_rgba(37,211,102,0.38)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] sm:h-14 sm:w-14"
       >
         {/* Gentle pulse ring that stops after first tap and respects prefers-reduced-motion */}
         {!hasTapped && !prefersReducedMotion && (

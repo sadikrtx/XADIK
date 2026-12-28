@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Bot,
@@ -9,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MOTION_EASE, RevealBlock, useIsStaticMotion, WordMaskTitle } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { RoiCalculator } from '../components/RoiCalculator';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useDemoBooking } from '../context/DemoBookingContext';
@@ -25,6 +28,7 @@ export function CompareXadikAiPage() {
   const { products } = useProducts();
   const { settings } = useSettings();
   const { openDemoModal } = useDemoBooking();
+  const staticMotion = useIsStaticMotion();
 
   // Strictly starts at 0 — visitor enters their own salary figure
   const [visitorSalary, setVisitorSalary] = useState<number>(0);
@@ -104,8 +108,9 @@ export function CompareXadikAiPage() {
   ];
 
   return (
-    <article className="relative min-h-screen bg-[#0B0F14] pt-[88px] pb-0 sm:pt-[100px]">
-      <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-5 md:pb-24">
+    <article className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[88px] pb-0 sm:pt-[100px]">
+      <SceneBackdrop tone="cyan" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-5 md:pb-24">
         <Link
           to="/product/xadik-ai"
           className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#9AA7B0] transition-colors hover:text-[#2DD4BF]"
@@ -120,11 +125,16 @@ export function CompareXadikAiPage() {
             <Bot className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'bn' ? 'স্বচ্ছ তুলনা' : 'HONEST COMPARISON'}</span>
           </span>
-          <h1 className="font-display mt-4 text-[clamp(1.85rem,4.4vw,2.9rem)] font-extrabold leading-[1.15] text-[#F4F1EA] [text-wrap:balance]">
-            {lang === 'bn'
-              ? 'হিউম্যান মডারেটর বনাম XADIK AI'
-              : 'Human Moderator vs XADIK AI'}
-          </h1>
+          <WordMaskTitle
+            text={
+              lang === 'bn'
+                ? 'হিউম্যান মডারেটর বনাম XADIK AI'
+                : 'Human Moderator vs XADIK AI'
+            }
+            as="h1"
+            delay={0.04}
+            className="font-display mt-4 text-[clamp(1.85rem,4.4vw,2.9rem)] font-extrabold leading-[1.15] text-[#F4F1EA] [text-wrap:balance]"
+          />
           <p className="mt-3 text-[15.5px] leading-[1.7] text-[#9AA7B0]">
             {lang === 'bn'
               ? 'মানুষের সহানুভূতি ও কাস্টম ডিলের বিকল্প নেই — তবে প্রতিদিনের একই প্রশ্ন ও রাতের ইনবক্স সামলাতে XADIK AI কীভাবে আপনার টিমকে হালকা করে, নিজের হিসাব দিয়েই যাচাই করুন।'
@@ -231,18 +241,39 @@ export function CompareXadikAiPage() {
                 )}
 
                 <ul className="mt-5 space-y-3.5">
-                  {comparisonRows.map((row) => (
-                    <li key={row.criteriaEn} className="flex items-start gap-3">
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/18 text-[#2DD4BF]">
+                  {comparisonRows.map((row, idx) => (
+                    <motion.li
+                      key={row.criteriaEn}
+                      initial={staticMotion ? false : { opacity: 0, x: -8 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true, amount: 0.12 }}
+                      transition={{
+                        duration: staticMotion ? 0 : 0.34,
+                        delay: staticMotion ? 0 : idx * 0.06,
+                        ease: MOTION_EASE,
+                      }}
+                      className="flex items-start gap-3"
+                    >
+                      <motion.span
+                        initial={staticMotion ? false : { scale: 0.5, opacity: 0 }}
+                        whileInView={{ scale: 1, opacity: 1 }}
+                        viewport={{ once: true, amount: 0.12 }}
+                        transition={{
+                          duration: staticMotion ? 0 : 0.28,
+                          delay: staticMotion ? 0 : idx * 0.06 + 0.06,
+                          ease: MOTION_EASE,
+                        }}
+                        className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2DD4BF]/18 text-[#2DD4BF]"
+                      >
                         <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                      </span>
+                      </motion.span>
                       <div className="text-[14px] leading-relaxed text-[#F4F1EA]/90">
                         <strong className="font-semibold text-[#F4F1EA]">
                           {lang === 'bn' ? row.criteriaBn : row.criteriaEn}:
                         </strong>{' '}
                         {lang === 'bn' ? row.xadikBn : row.xadikEn}
                       </div>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
               </div>
@@ -281,43 +312,57 @@ export function CompareXadikAiPage() {
         </div>
 
         {/* Structured Comparison Table */}
-        <section className="mt-10 overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]">
-          <div className="border-b border-white/[0.06] px-5 py-4 sm:px-6">
-            <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
-              {lang === 'bn' ? 'বিষয়ভিত্তিক তুলনা টেবিল' : 'Side-by-Side Breakdown'}
-            </h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
-              <thead>
-                <tr className="border-b border-white/[0.06] bg-[#0B0F14]/70 text-[12.5px] uppercase tracking-[0.06em] text-[#9AA7B0]">
-                  <th className="px-5 py-3.5 font-semibold">
-                    {lang === 'bn' ? 'বিষয়' : 'Criteria'}
-                  </th>
-                  <th className="px-5 py-3.5 font-semibold">
-                    {lang === 'bn' ? 'হিউম্যান মডারেটর' : 'Human Moderator'}
-                  </th>
-                  <th className="px-5 py-3.5 font-semibold text-[#2DD4BF]">XADIK AI</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {comparisonRows.map((row) => (
-                  <tr key={row.criteriaEn}>
-                    <td className="px-5 py-4 font-display font-bold text-[#F4F1EA]">
-                      {lang === 'bn' ? row.criteriaBn : row.criteriaEn}
-                    </td>
-                    <td className="px-5 py-4 text-[#9AA7B0]">
-                      {lang === 'bn' ? row.humanBn : row.humanEn}
-                    </td>
-                    <td className="px-5 py-4 font-medium text-[#F4F1EA]">
-                      {lang === 'bn' ? row.xadikBn : row.xadikEn}
-                    </td>
+        <RevealBlock>
+          <section className="mt-10 overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]">
+            <div className="border-b border-white/[0.06] px-5 py-4 sm:px-6">
+              <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
+                {lang === 'bn' ? 'বিষয়ভিত্তিক তুলনা টেবিল' : 'Side-by-Side Breakdown'}
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[540px] border-collapse text-left text-[14px]">
+                <thead>
+                  <tr className="border-b border-white/[0.06] bg-[#0B0F14]/70 text-[12.5px] uppercase tracking-[0.06em] text-[#9AA7B0]">
+                    <th className="px-5 py-3.5 font-semibold">
+                      {lang === 'bn' ? 'বিষয়' : 'Criteria'}
+                    </th>
+                    <th className="px-5 py-3.5 font-semibold">
+                      {lang === 'bn' ? 'হিউম্যান মডারেটর' : 'Human Moderator'}
+                    </th>
+                    <th className="bg-[#2DD4BF]/[0.07] px-5 py-3.5 font-semibold text-[#2DD4BF]">
+                      XADIK AI
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {comparisonRows.map((row, idx) => (
+                    <motion.tr
+                      key={row.criteriaEn}
+                      initial={staticMotion ? false : { opacity: 0, y: 10 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{
+                        duration: staticMotion ? 0 : 0.34,
+                        delay: staticMotion ? 0 : idx * 0.06,
+                        ease: MOTION_EASE,
+                      }}
+                    >
+                      <td className="px-5 py-4 font-display font-bold text-[#F4F1EA]">
+                        {lang === 'bn' ? row.criteriaBn : row.criteriaEn}
+                      </td>
+                      <td className="px-5 py-4 text-[#9AA7B0]">
+                        {lang === 'bn' ? row.humanBn : row.humanEn}
+                      </td>
+                      <td className="bg-[#2DD4BF]/[0.05] px-5 py-4 font-medium text-[#F4F1EA]">
+                        {lang === 'bn' ? row.xadikBn : row.xadikEn}
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </RevealBlock>
 
         {/* Reuse XADIK AI Honest ROI Calculator */}
         <div className="mt-12">
@@ -345,7 +390,7 @@ export function CompareXadikAiPage() {
       </div>
 
       {/* Mobile Sticky Bottom CTA Bar */}
-      <div className="sticky bottom-0 z-30 border-t border-white/[0.08] bg-[#0B0F14]/95 px-4 py-3 backdrop-blur-md lg:hidden">
+      <div className="sticky bottom-0 z-30 border-t border-white/[0.08] bg-[#0B0F14]/96 px-4 py-3 lg:hidden">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-display text-[14px] font-bold text-[#F4F1EA]">XADIK AI</p>

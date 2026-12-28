@@ -1,4 +1,6 @@
-import { ArrowUpRight, Clock, Flame, PackageCheck, Star, Zap } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowRight, Clock, Flame, PackageCheck, Star, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGrowth } from '../context/GrowthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -11,27 +13,123 @@ import {
 } from '../types/growthCampaigns';
 import { getProductCategoryLabel, type Product } from '../types/product';
 import { buildWhatsAppLink, computeDiscountPercent, formatTaka } from '../utils/format';
-import { ProjectMedia } from './ProjectVisual';
+import { MOTION_EASE, useIsStaticMotion } from './MotionPrimitives';
+import { ProjectMedia, resolveProductVisualPalette } from './ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from './SocialIcons';
 import { WishlistHeartButton } from './WishlistHeartButton';
 
 interface ProductCardProps {
   product: Product;
+  /** Large asymmetric showcase tile styling used on Home store preview */
+  featuredHero?: boolean;
+  /** Marks cards sitting together in Row 1 so both share exact visual frame height */
+  row1?: boolean;
+  /** Showcase presentation with roomier typography and >=48px mobile tap targets */
+  showcase?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+/** One-shot marigold price count-up triggered when card enters viewport */
+function InViewMarigoldPrice({
+  amount,
+  sizeClass,
+}: {
+  amount: number;
+  sizeClass: string;
+}) {
+  const staticMotion = useIsStaticMotion();
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+  const [display, setDisplay] = useState(() => (staticMotion ? amount : Math.round(amount * 0.45)));
+  const triggeredRef = useRef(false);
+
+  useEffect(() => {
+    const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+    if (staticMotion || safe <= 0) {
+      setDisplay(safe);
+      return;
+    }
+
+    const el = spanRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setDisplay(safe);
+      return;
+    }
+
+    const runCount = () => {
+      if (triggeredRef.current) return;
+      triggeredRef.current = true;
+      const from = Math.round(safe * 0.45);
+      const diff = safe - from;
+      const duration = 520;
+      const start = performance.now();
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        setDisplay(Math.round(from + diff * eased));
+        if (p < 1) requestAnimationFrame(tick);
+        else setDisplay(safe);
+      };
+      requestAnimationFrame(tick);
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          runCount();
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [amount, staticMotion]);
+
+  return (
+    <span
+      ref={spanRef}
+      className={`font-display font-extrabold leading-none text-[#E9A426] tabular-nums ${sizeClass}`}
+    >
+      {formatTaka(display)}
+    </span>
+  );
+}
+
+export function ProductCard({
+  product,
+  featuredHero = false,
+  row1 = false,
+  showcase = false,
+}: ProductCardProps) {
   const { lang, t } = useLanguage();
   const { settings } = useSettings();
   const { payverify } = usePayVerifySettings();
   const { campaigns, ratingsMap, now } = useGrowth();
+  const staticMotion = useIsStaticMotion();
 
-  const tagline = lang === 'bn' ? product.taglineBn || product.taglineEn : product.taglineEn || product.taglineBn;
+  const tagline =
+    lang === 'bn'
+      ? product.taglineBn || product.taglineEn
+      : product.taglineEn || product.taglineBn;
   const categoryLabel = getProductCategoryLabel(product.category, lang);
+  const palette = resolveProductVisualPalette(product.slug, product.name, 'teal');
+
+  const cardFeatures = (
+    lang === 'bn'
+      ? product.featuresBn.length > 0
+        ? product.featuresBn
+        : product.featuresEn
+      : product.featuresEn.length > 0
+        ? product.featuresEn
+        : product.featuresBn
+  )
+    .map((f) => f.trim())
+    .filter(Boolean)
+    .slice(0, featuredHero ? 3 : 2);
 
   const hasPrice = Number.isFinite(product.price) && product.price > 0;
   const isManual = product.deliveryType === 'manual';
   const canClaimAuto = payverify.enabled && hasPrice && !isManual;
-  const deliveryBadge = isManual
+  const deliveryText = isManual
     ? t.store.deliveryBadges.manual
     : canClaimAuto
       ? t.store.deliveryBadges[product.deliveryType]
@@ -51,6 +149,7 @@ export function ProductCard({ product }: ProductCardProps) {
       ? computeDiscountPercent(effectivePrice, compareOldPrice)
       : 0;
   const realRating = getRatingForProduct(product, ratingsMap);
+  const hasCustomImage = Boolean(product.imageUrl && product.imageUrl.trim());
 
   const whatsappBase = sanitizeExternalUrl(settings.socials.whatsapp);
   const whatsappHref = whatsappBase
@@ -61,77 +160,108 @@ export function ProductCard({ product }: ProductCardProps) {
     : null;
 
   const detailPath = `/product/${product.slug}`;
+  const isRow1 = row1 || featuredHero;
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F] transition-all duration-250 hover:-translate-y-1 hover:border-[#2DD4BF]/45 hover:shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
-      {/* 4:3 Image / Gradient Monogram Area */}
+    <article className="store-card-shell store-card-v2 group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-white/[0.08]">
+      {/* Visual Panel Top: zoom 1.04 + diagonal shine sweep + rotating glow ring (when no Admin image) */}
       <Link
         to={detailPath}
-        className="relative block aspect-[4/3] w-full overflow-hidden bg-[#0D1218] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2DD4BF]"
+        className={`store-panel-shine relative block w-full shrink-0 overflow-hidden bg-[#0A0E14] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2DD4BF] ${
+          isRow1
+            ? 'h-[220px] sm:h-[250px] lg:h-[276px]'
+            : showcase
+              ? 'h-[212px] sm:h-[232px]'
+              : 'h-[208px] sm:h-[220px]'
+        }`}
         aria-label={product.name}
       >
-        <ProjectMedia
-          name={product.name}
-          imageUrl={product.imageUrl}
-          zoomOnHover
-        />
+        <div className="h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]">
+          <ProjectMedia
+            name={product.name}
+            slug={product.slug}
+            imageUrl={product.imageUrl}
+            category={categoryLabel}
+            variant="card"
+            showLabel={false}
+          />
+        </div>
 
-        {/* Subtle bottom scrim for badge contrast */}
+        {/* Subtle rotating dashed glow ring over generated panels (paused off-screen via performanceMode.ts) */}
+        {!hasCustomImage && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-45"
+          >
+            <div
+              className="panel-glow-spin h-[240px] w-[240px] rounded-full border border-dashed"
+              style={{ borderColor: palette.ring }}
+            />
+          </div>
+        )}
+
+        {/* Measured bottom scrim for seamless blend into glass card body */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#12181F]/80 via-[#12181F]/20 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#10161E] via-[#10161E]/38 to-transparent"
         />
 
-        {/* Top-left delivery badge */}
-        <span
-          className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[10px] border px-2 py-1 text-[10.5px] font-semibold backdrop-blur-md sm:top-3 sm:left-3 sm:px-2.5 sm:text-[11.5px] ${
-            canClaimAuto
-              ? 'border-[#2DD4BF]/30 bg-[#0B0F14]/80 text-[#2DD4BF]'
-              : 'border-white/[0.12] bg-[#0B0F14]/80 text-[#F4F1EA]/90'
-          }`}
-        >
-          {canClaimAuto ? (
-            <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-          ) : isManual ? (
-            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-          ) : (
-            <PackageCheck className="h-3 w-3 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
-          )}
-          <span className="truncate">{deliveryBadge}</span>
-        </span>
-
-        {/* Bottom-left live Flash Sale countdown badge */}
+        {/* Bottom-left live Flash Sale countdown badge (ONLY during an active campaign) */}
         {flashMatch && (
-          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-[10px] border border-[#E9A426]/45 bg-[#0B0F14]/90 px-2 py-1 text-[10.5px] font-bold text-[#E9A426] backdrop-blur-md tabular-nums sm:bottom-3 sm:left-3 sm:px-2.5 sm:text-[11.5px]">
-            <Flame className="h-3 w-3 shrink-0 text-[#E9A426]" aria-hidden="true" />
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-[10px] border border-[#E9A426]/45 bg-[#0B0F14]/94 px-2.5 py-1 text-[11px] font-bold text-[#E9A426] tabular-nums">
+            <Flame className="h-3.5 w-3.5 shrink-0 text-[#E9A426]" aria-hidden="true" />
             <span>{lang === 'bn' ? 'ফ্ল্যাশ' : 'FLASH'}</span>
             <span>{formatFlashCountdown(flashMatch.endsAt, now)}</span>
           </span>
         )}
 
-        {/* Bottom-right computed discount badge (ONLY when discounted) */}
+        {/* Bottom-right computed discount badge (ONLY when real discount exists) */}
         {discountPercent > 0 && (
-          <span className="font-display absolute right-2.5 bottom-2.5 inline-flex items-center rounded-[10px] bg-[#E9A426] px-2 py-1 text-[10.5px] font-extrabold text-[#0B0F14] shadow-md sm:right-3 sm:bottom-3 sm:px-2.5 sm:text-[11.5px]">
+          <span className="font-display absolute right-3 bottom-3 inline-flex items-center rounded-[10px] bg-[#E9A426] px-2.5 py-1 text-[11px] font-extrabold text-[#0B0F14] shadow-md tabular-nums">
             -{discountPercent}
             {t.store.discountOffSuffix}
           </span>
         )}
       </Link>
 
-      {/* Top-right wishlist heart toggle (outside Link so tap never navigates) */}
-      <div className="absolute top-2.5 right-2.5 z-10 sm:top-3 sm:right-3">
-        <WishlistHeartButton slug={product.slug} size="sm" />
+      {/* Top-right wishlist heart toggle (6-dot burst + marigold fill, >=44px touch target) */}
+      <div className="absolute top-3 right-3 z-10">
+        <WishlistHeartButton
+          slug={product.slug}
+          size="md"
+          className="!h-11 !w-11 !rounded-full shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
+        />
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col p-3.5 sm:p-5">
-        {/* Category Label */}
-        <span className="text-[11px] font-semibold tracking-[0.04em] text-[#2DD4BF] sm:text-[12px]">
-          {categoryLabel}
-        </span>
+      <div className={`flex flex-1 flex-col ${showcase ? 'p-5 sm:p-6' : 'p-4 sm:p-5'}`}>
+        {/* Metadata kicker: Category chip · Honest delivery */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-[#9AA7B0]">
+          <span className="rounded-md border border-[#2DD4BF]/25 bg-[#2DD4BF]/[0.08] px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
+            {categoryLabel}
+          </span>
+          <span className="inline-flex items-center gap-1 font-medium text-[#F4F1EA]/80">
+            {canClaimAuto ? (
+              <Zap className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+            ) : isManual ? (
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#E9A426]" aria-hidden="true" />
+            ) : (
+              <PackageCheck className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
+            )}
+            <span>{deliveryText}</span>
+          </span>
+        </div>
 
         {/* Product Name (never translated) */}
-        <h3 className="font-display mt-1 text-[15px] font-bold leading-snug text-[#F4F1EA] sm:mt-1.5 sm:text-[18px]">
+        <h3
+          className={`font-display mt-2.5 font-bold leading-snug text-[#F4F1EA] ${
+            featuredHero
+              ? 'text-[21px] sm:text-[24px] lg:text-[26px]'
+              : showcase
+                ? 'text-[20px] sm:text-[22px]'
+                : 'text-[17.5px] sm:text-[18.5px]'
+          }`}
+        >
           <Link
             to={detailPath}
             className="line-clamp-2 transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
@@ -142,14 +272,32 @@ export function ProductCard({ product }: ProductCardProps) {
 
         {/* Tagline (2 lines max) */}
         {tagline && (
-          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-[#9AA7B0] sm:mt-2 sm:text-[14px]">
+          <p
+            className={`mt-2 line-clamp-2 leading-relaxed text-[#9AA7B0] ${
+              featuredHero ? 'max-w-[54ch] text-[14px] sm:text-[15px]' : 'text-[13.5px] sm:text-[14px]'
+            }`}
+          >
             {tagline}
           </p>
         )}
 
+        {/* Feature Chips (FULL text wrap — NEVER truncated!) */}
+        {cardFeatures.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {cardFeatures.map((feat, idx) => (
+              <span
+                key={`${product.slug}-cf-${idx}`}
+                className={`rounded-[9px] border px-2 py-1 text-[11px] font-medium leading-[1.3] break-words whitespace-normal ${palette.chipClass}`}
+              >
+                {feat}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Rating & Sales rows — STRICTLY rendered ONLY from real approved reviews / real sales */}
         {((realRating && realRating.count > 0) || product.salesCount > 0) && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#9AA7B0]">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[#9AA7B0]">
             {realRating && realRating.count > 0 && (
               <span className="inline-flex items-center gap-1 font-medium text-[#F4F1EA]">
                 <Star className="h-3.5 w-3.5 fill-[#E9A426] text-[#E9A426]" aria-hidden="true" />
@@ -158,53 +306,86 @@ export function ProductCard({ product }: ProductCardProps) {
               </span>
             )}
             {product.salesCount > 0 && (
-              <span className="tabular-nums">
-                {product.salesCount} {t.store.salesSuffix}
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <span
+                  aria-hidden="true"
+                  className="status-dot-pulse inline-block h-1.5 w-1.5 rounded-full bg-[#2DD4BF] text-[#2DD4BF]"
+                />
+                <span>
+                  {product.salesCount} {t.store.salesSuffix}
+                </span>
               </span>
             )}
           </div>
         )}
 
-        {/* Price Row + Full-Width Action CTA */}
-        <div className="mt-auto pt-3.5 sm:pt-4">
-          <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        {/* Aligned Footer Row: Marigold Price Count-Up + Draw Old-Price Strike + Buy Shine + "বিস্তারিত" Ghost Link */}
+        <div className="mt-auto space-y-3.5 border-t border-white/[0.06] pt-4">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             {hasPrice ? (
               <>
-                <span className="font-display text-[18px] font-extrabold text-[#E9A426] tabular-nums sm:text-[21px]">
-                  {formatTaka(effectivePrice)}
-                </span>
+                <InViewMarigoldPrice
+                  amount={effectivePrice}
+                  sizeClass={
+                    featuredHero
+                      ? 'text-[25px] sm:text-[27px]'
+                      : showcase
+                        ? 'text-[23px] sm:text-[25px]'
+                        : 'text-[21px] sm:text-[22px]'
+                  }
+                />
                 {hasOldPrice && (
-                  <span className="text-[12.5px] text-[#9AA7B0]/75 line-through tabular-nums sm:text-[14px]">
-                    {formatTaka(compareOldPrice)}
+                  <span className="relative inline-block text-[13.5px] text-[#9AA7B0]/72 tabular-nums">
+                    <span>{formatTaka(compareOldPrice)}</span>
+                    <motion.span
+                      aria-hidden="true"
+                      initial={staticMotion ? false : { scaleX: 0 }}
+                      whileInView={{ scaleX: 1 }}
+                      viewport={{ once: true, amount: 'some' }}
+                      transition={{ duration: staticMotion ? 0 : 0.45, delay: staticMotion ? 0 : 0.16, ease: MOTION_EASE }}
+                      className="absolute inset-x-0 top-1/2 h-[1.5px] origin-left bg-[#F87171]/85"
+                    />
                   </span>
                 )}
               </>
             ) : (
-              <span className="inline-flex items-center rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2.5 py-1 text-[11px] font-semibold text-[#E9A426] sm:px-3 sm:text-[12px]">
+              <span className="text-[13px] font-semibold text-[#E9A426]">
                 {t.store.priceComingSoon}
               </span>
             )}
           </div>
 
-          {hasPrice ? (
+          <div className="flex items-center gap-3">
+            {hasPrice ? (
+              <Link
+                to={detailPath}
+                className="group/buy bg-gradient-accent btn-shine inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-[14px] px-4 py-2.5 text-[14px] font-semibold whitespace-nowrap text-[#0B0F14] shadow-[0_6px_22px_rgba(45,212,191,0.24)] transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <span>{t.store.buyButton}</span>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/buy:translate-x-1"
+                  aria-hidden="true"
+                />
+              </Link>
+            ) : whatsappHref ? (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-[14px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-4 py-2.5 text-[13.5px] font-semibold whitespace-nowrap text-[#2DD4BF] transition-colors duration-200 hover:border-[#2DD4BF] hover:bg-[#2DD4BF]/16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t.store.messageForPrice}</span>
+              </a>
+            ) : null}
+
             <Link
               to={detailPath}
-              className="bg-gradient-accent inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-[13px] font-semibold text-[#0B0F14] shadow-[0_6px_22px_rgba(45,212,191,0.22)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(45,212,191,0.34)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:min-h-[44px] sm:px-4 sm:text-[14px]"
+              className="footer-link-slide shrink-0 py-1.5 text-[13px] font-semibold whitespace-nowrap text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
             >
-              <span>{t.store.buyButton}</span>
-              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {lang === 'bn' ? 'বিস্তারিত' : 'Details'}
             </Link>
-          ) : whatsappHref ? (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[14px] border border-[#2DD4BF]/35 bg-[#2DD4BF]/10 px-2.5 py-2 text-center text-[12px] font-semibold text-[#2DD4BF] transition-colors duration-200 hover:border-[#2DD4BF] hover:bg-[#2DD4BF]/16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:min-h-[44px] sm:gap-2 sm:px-3.5 sm:text-[13.5px]"
-            >
-              <WhatsAppIcon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{t.store.messageForPrice}</span>
-            </a>
-          ) : null}
+          </div>
         </div>
       </div>
     </article>

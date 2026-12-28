@@ -1,6 +1,8 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, HelpCircle, MessageSquarePlus, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { MOTION_EASE, useIsStaticMotion } from './MotionPrimitives';
 import {
   submitProductQuestion,
   subscribeToAnsweredQuestions,
@@ -26,6 +28,7 @@ function formatQaDate(date: Date | null, lang: 'bn' | 'en'): string {
 
 export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
   const { lang, t } = useLanguage();
+  const staticMotion = useIsStaticMotion();
 
   const [questions, setQuestions] = useState<ProductQuestion[]>([]);
   const [name, setName] = useState('');
@@ -79,12 +82,12 @@ export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
   };
 
   return (
-    <section className="mt-12 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-5">
+    <section className="glass-instrument mt-12 rounded-[24px] border border-white/[0.08] p-5 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-5">
         <div>
           <div className="flex items-center gap-2">
             <HelpCircle className="h-5 w-5 text-[#2DD4BF]" aria-hidden="true" />
-            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+            <h2 className="font-display text-[21px] font-bold text-[#F4F1EA]">
               {t.productQa.title}
             </h2>
           </div>
@@ -98,10 +101,18 @@ export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
           <p className="text-[14.5px] text-[#9AA7B0]">{t.productQa.emptyNote}</p>
         ) : (
           <div className="space-y-4">
-            {questions.map((item) => (
-              <div
+            {questions.map((item, idx) => (
+              <motion.div
                 key={item.id}
-                className="rounded-[16px] border border-white/[0.06] bg-[#0B0F14]/70 p-4 sm:p-5"
+                initial={staticMotion ? false : { opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{
+                  duration: staticMotion ? 0 : 0.36,
+                  delay: staticMotion ? 0 : Math.min(idx, 5) * 0.055,
+                  ease: MOTION_EASE,
+                }}
+                className="rounded-[18px] border border-white/[0.07] bg-[#0B0F14]/70 p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#9AA7B0]">
                   <span className="font-semibold text-[#F4F1EA]">{item.name}</span>
@@ -113,15 +124,15 @@ export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
                   {item.question}
                 </p>
 
-                <div className="mt-3 rounded-[12px] border border-[#2DD4BF]/20 bg-[#2DD4BF]/[0.05] p-3.5">
-                  <span className="inline-flex items-center rounded-full bg-[#2DD4BF]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">
+                <div className="mt-3 rounded-[14px] border border-[#2DD4BF]/20 bg-[#2DD4BF]/[0.05] p-3.5">
+                  <span className="text-[11.5px] font-semibold text-[#2DD4BF]">
                     {t.productQa.answerBadge}
                   </span>
-                  <p className="mt-2 whitespace-pre-line text-[14.5px] leading-relaxed text-[#F4F1EA]/90">
+                  <p className="mt-1.5 whitespace-pre-line text-[14.5px] leading-relaxed text-[#F4F1EA]/90">
                     {item.answer}
                   </p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}
@@ -130,7 +141,7 @@ export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
       {/* Ask a Question Form */}
       <form
         onSubmit={handleSubmit}
-        className="mt-7 rounded-[16px] border border-white/[0.06] bg-[#0B0F14]/60 p-4 sm:p-6"
+        className="mt-7 rounded-[18px] border border-white/[0.07] bg-[#0B0F14]/60 p-4 sm:p-6"
         noValidate
       >
         <div className="flex items-center gap-2">
@@ -205,15 +216,21 @@ export function ProductQaSection({ productSlug }: ProductQaSectionProps) {
           </p>
         )}
 
-        {successToast && (
-          <div
-            role="status"
-            className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-3.5 py-2.5 text-[13.5px] font-medium text-[#2DD4BF]"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{successToast}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {successToast && (
+            <motion.div
+              role="status"
+              initial={staticMotion ? { opacity: 1 } : { opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={staticMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+              transition={{ duration: staticMotion ? 0 : 0.24, ease: MOTION_EASE }}
+              className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-3.5 py-2.5 text-[13.5px] font-medium text-[#2DD4BF]"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{successToast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="mt-4">
           <button

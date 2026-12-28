@@ -84,13 +84,25 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mediaQuery.matches) {
+    if (typeof window === 'undefined') return;
+    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    const isLowPower =
+      Boolean(nav.connection?.saveData) ||
+      (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4) ||
+      (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2);
+
+    // Native touch & low-power devices scroll smoother without JS smooth-scroll interception
+    if (isReduced || !isFinePointer || isLowPower) {
       return;
     }
 
     const lenis = new Lenis({
-      duration: 1.0,
+      duration: 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
     });
@@ -98,14 +110,47 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     lenisRef.current = lenis;
 
     let rafId = 0;
+    let idleTimer = 0;
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const raf = (time: number) => {
       lenis.raf(time);
-      rafId = window.requestAnimationFrame(raf);
+      if (lenis.isScrolling || Math.abs(lenis.velocity) > 0.02) {
+        rafId = window.requestAnimationFrame(raf);
+      } else {
+        rafId = 0;
+      }
     };
-    rafId = window.requestAnimationFrame(raf);
+
+    const wakeLoop = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(raf);
+      }
+      if (idleTimer) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        if (!lenis.isScrolling && Math.abs(lenis.velocity) <= 0.02) {
+          stopLoop();
+        }
+      }, 450);
+    };
+
+    const onScrollStart = () => wakeLoop();
+    lenis.on('scroll', onScrollStart);
+    window.addEventListener('wheel', wakeLoop, { passive: true });
+    window.addEventListener('keydown', wakeLoop, { passive: true });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
+      if (idleTimer) window.clearTimeout(idleTimer);
+      window.removeEventListener('wheel', wakeLoop);
+      window.removeEventListener('keydown', wakeLoop);
+      lenis.off('scroll', onScrollStart);
       lenis.destroy();
       lenisRef.current = null;
     };

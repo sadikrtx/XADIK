@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { WhatsAppIcon } from '../components/SocialIcons';
 import {
@@ -224,13 +225,14 @@ export function LandingPage() {
   const hasLinkedPrice = Boolean(linkedProduct && Number.isFinite(linkedProduct.price) && linkedProduct.price > 0);
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[108px] md:pb-28">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[108px] md:pb-28">
+      <SceneBackdrop tone="teal" grid />
       <StructuredData id={`lp-faq-${page.slug}`} data={faqSchema} />
       <StructuredData id={`lp-product-${page.slug}`} data={productSchema} />
 
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Hero Card */}
-        <section className="rounded-[24px] border border-white/[0.06] bg-[#12181F] p-6 sm:p-10 lg:p-12">
+        <section className="glass-instrument glass-panel rounded-[26px] border border-white/[0.1] p-6 sm:p-10 lg:p-12">
           <div className="max-w-[780px]">
             {audience && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-3.5 py-1 text-[12px] font-semibold text-[#2DD4BF]">

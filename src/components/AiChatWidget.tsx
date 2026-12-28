@@ -19,6 +19,7 @@ import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
+import { subscribeScroll } from '../utils/scrollHub';
 import {
   isValidBdMobile,
   submitAiChatLead,
@@ -216,28 +217,22 @@ export function AiChatWidget() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Footer overlap lift matching WhatsAppFloat
+  // Footer overlap lift matching WhatsAppFloat via shared scrollHub
   useEffect(() => {
     if (isAdmin || !hasBottomMobileBar) {
       setFooterInView(false);
       return;
     }
-    const updateFooter = () => {
-      const footer = document.querySelector('footer');
+    let footer: HTMLElement | null = document.querySelector('footer');
+    return subscribeScroll((snap) => {
+      if (!footer) footer = document.querySelector('footer');
       if (!footer) {
-        setFooterInView(false);
+        setFooterInView((prev) => (prev ? false : prev));
         return;
       }
-      const rect = footer.getBoundingClientRect();
-      setFooterInView(rect.top < window.innerHeight - 24);
-    };
-    updateFooter();
-    window.addEventListener('scroll', updateFooter, { passive: true });
-    window.addEventListener('resize', updateFooter, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateFooter);
-      window.removeEventListener('resize', updateFooter);
-    };
+      const inView = footer.getBoundingClientRect().top < snap.vh - 24;
+      setFooterInView((prev) => (prev === inView ? prev : inView));
+    });
   }, [isAdmin, hasBottomMobileBar, pathname]);
 
   const activeProducts = useMemo(() => products.filter((p) => p.active), [products]);
@@ -648,8 +643,8 @@ export function AiChatWidget() {
 
   const bubbleBottomClass =
     hasBottomMobileBar && !footerInView
-      ? 'bottom-[88px] left-4 lg:bottom-6 lg:left-6'
-      : 'bottom-5 left-4 sm:bottom-6 sm:left-6';
+      ? 'bottom-[90px] left-3 sm:left-4 lg:bottom-6 lg:left-6'
+      : 'bottom-4 left-3 sm:bottom-6 sm:left-6';
 
   const quickChips =
     lang === 'bn'
@@ -1041,9 +1036,9 @@ export function AiChatWidget() {
               {typing && (
                 <div className="flex items-start">
                   <div className="inline-flex items-center gap-1.5 rounded-[16px] rounded-bl-[4px] border border-white/[0.06] bg-[#12181F] px-3.5 py-3">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2DD4BF]" />
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2DD4BF] [animation-delay:150ms]" />
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2DD4BF] [animation-delay:300ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2DD4BF] [animation-delay:0ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2DD4BF] [animation-delay:140ms]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2DD4BF] [animation-delay:280ms]" />
                   </div>
                 </div>
               )}
@@ -1059,7 +1054,7 @@ export function AiChatWidget() {
                   type="button"
                   disabled={typing}
                   onClick={() => void handleSend(chip)}
-                  className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-white/[0.08] bg-[#12181F] px-3 py-1 text-[12px] font-medium text-[#F4F1EA]/90 transition-colors hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
+                  className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-white/[0.08] bg-[#12181F] px-3 py-1 text-[12px] font-medium text-[#F4F1EA]/90 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] disabled:opacity-50"
                 >
                   {chip}
                 </button>

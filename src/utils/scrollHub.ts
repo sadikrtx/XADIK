@@ -1,0 +1,141 @@
+export interface ScrollSnapshot {
+  y: number;
+  vh: number;
+  vw: number;
+  maxScroll: number;
+  progress: number;
+  headerHeight: number;
+}
+
+type ScrollListener = (snap: ScrollSnapshot) => void;
+
+const listeners = new Set<ScrollListener>();
+let attached = false;
+let rafId = 0;
+let resizeTimer = 0;
+let ro: ResizeObserver | null = null;
+
+// Cached layout measurements so scroll frames never trigger synchronous reflow via scrollHeight/header reads
+let cachedDocHeight = 0;
+let cachedHeaderHeight = 72;
+let cachedVh = 800;
+let cachedVw = 1200;
+
+function measureLayoutCache() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  cachedVh = window.innerHeight || 800;
+  cachedVw = window.innerWidth || 1200;
+  cachedDocHeight = Math.max(
+    document.documentElement.scrollHeight,
+    document.body ? document.body.scrollHeight : 0
+  );
+  const header = document.querySelector('header');
+  if (header) {
+    const h = Math.round(header.getBoundingClientRect().height);
+    if (h > 0) cachedHeaderHeight = h;
+  }
+}
+
+function buildSnapshot(): ScrollSnapshot {
+  const y = typeof window !== 'undefined' ? window.scrollY || 0 : 0;
+  const maxScroll = Math.max(0, cachedDocHeight - cachedVh);
+  const progress = maxScroll > 0 ? Math.max(0, Math.min(1, y / maxScroll)) : 0;
+  return {
+    y,
+    vh: cachedVh,
+    vw: cachedVw,
+    maxScroll,
+    progress,
+    headerHeight: cachedHeaderHeight,
+  };
+}
+
+function flush() {
+  rafId = 0;
+  const snap = buildSnapshot();
+  listeners.forEach((fn) => {
+    try {
+      fn(snap);
+    } catch {
+      // keep remaining subscribers healthy
+    }
+  });
+}
+
+function scheduleFlush() {
+  if (!rafId && typeof window !== 'undefined') {
+    rafId = window.requestAnimationFrame(flush);
+  }
+}
+
+function onResize() {
+  if (resizeTimer) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    resizeTimer = 0;
+    measureLayoutCache();
+    scheduleFlush();
+  }, 150);
+}
+
+function attach() {
+  if (attached || typeof window === 'undefined') return;
+  attached = true;
+  measureLayoutCache();
+  window.addEventListener('scroll', scheduleFlush, { passive: true });
+  window.addEventListener('resize', onResize, { passive: true });
+  if (typeof ResizeObserver !== 'undefined' && document.body) {
+    ro = new ResizeObserver(() => {
+      const nextHeight = Math.max(
+        document.documentElement.scrollHeight,
+        document.body ? document.body.scrollHeight : 0
+      );
+      if (Math.abs(nextHeight - cachedDocHeight) > 4) {
+        cachedDocHeight = nextHeight;
+        scheduleFlush();
+      }
+    });
+    ro.observe(document.body);
+  }
+}
+
+function detachIfEmpty() {
+  if (!attached || listeners.size > 0 || typeof window === 'undefined') return;
+  attached = false;
+  if (rafId) {
+    window.cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  if (resizeTimer) {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = 0;
+  }
+  window.removeEventListener('scroll', scheduleFlush);
+  window.removeEventListener('resize', onResize);
+  ro?.disconnect();
+  ro = null;
+}
+
+export function getScrollSnapshot(): ScrollSnapshot {
+  if (typeof window !== 'undefined' && cachedDocHeight === 0) {
+    measureLayoutCache();
+  }
+  return buildSnapshot();
+}
+
+export function refreshScrollLayout(): void {
+  measureLayoutCache();
+  scheduleFlush();
+}
+
+export function subscribeScroll(listener: ScrollListener, emitInitial = true): () => void {
+  attach();
+  listeners.add(listener);
+  if (emitInitial && typeof window !== 'undefined') {
+    measureLayoutCache();
+    listener(buildSnapshot());
+  }
+  return () => {
+    listeners.delete(listener);
+    detachIfEmpty();
+  };
+}

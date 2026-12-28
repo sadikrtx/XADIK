@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { subscribeScroll } from '../utils/scrollHub';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -65,17 +66,28 @@ export function usePWAInstall() {
 
   useEffect(() => {
     const visitCount = incrementAndReadVisitCount();
-    if (visitCount >= 2) {
-      setIsEligibleByEngagement(true);
-      return;
-    }
+    const delayMs = visitCount >= 2 ? 12_000 : FIRST_VISIT_DELAY_MS;
+    let revealed = false;
+    let unsubscribe = () => {};
 
-    const timer = window.setTimeout(() => {
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
       setIsEligibleByEngagement(true);
-    }, FIRST_VISIT_DELAY_MS);
+      unsubscribe();
+      window.clearTimeout(timer);
+    };
+
+    const timer = window.setTimeout(reveal, delayMs);
+    unsubscribe = subscribeScroll((snap) => {
+      if (snap.y > 420) {
+        reveal();
+      }
+    }, false);
 
     return () => {
       window.clearTimeout(timer);
+      unsubscribe();
     };
   }, []);
 

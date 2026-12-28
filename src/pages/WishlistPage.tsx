@@ -1,6 +1,7 @@
 import { ArrowRight, Heart, PackageX, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { useLanguage } from '../context/LanguageContext';
@@ -37,13 +38,15 @@ export function WishlistPage() {
   }, [products, wishlistSlugs]);
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
+      <SceneBackdrop tone="marigold" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         <header className="max-w-[680px] pb-7 sm:pb-9">
-          <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-[#12181F] px-[14px] py-[6px] text-[12px] font-semibold tracking-[0.08em] uppercase text-[#E9A426]">
-            {t.wishlist.eyebrow}
-          </span>
-          <h1 className="font-display mt-3.5 text-[clamp(1.95rem,4.4vw,2.9rem)] font-extrabold leading-[1.12] text-[#F4F1EA]">
+          <p className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#E9A426]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#E9A426]/60" />
+            <span>{t.wishlist.eyebrow}</span>
+          </p>
+          <h1 className="font-display mt-3.5 text-[clamp(1.95rem,4.4vw,3rem)] font-extrabold leading-[1.1] tracking-[-0.025em] text-[#F4F1EA]">
             {t.wishlist.title}
           </h1>
           <p className="mt-2.5 text-[15px] leading-[1.65] text-[#9AA7B0] sm:text-[16.5px]">

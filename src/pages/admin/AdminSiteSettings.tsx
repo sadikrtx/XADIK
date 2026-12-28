@@ -6,7 +6,9 @@ import {
   Download,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Mail,
+  Pencil,
   Plus,
   ShieldAlert,
   Trash2,
@@ -29,6 +31,7 @@ import {
   DEFAULT_QUOTE_SETTINGS,
   DEFAULT_REFERRAL_SETTINGS,
   DEFAULT_SITE_SETTINGS,
+  hasCustomQuotePricing,
   isValidGaMeasurementId,
   normalizeFirstOrderCouponSettings,
   normalizeQuoteSettings,
@@ -234,6 +237,7 @@ export function AdminSiteSettings({
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [quoteEditUnlocked, setQuoteEditUnlocked] = useState(false);
 
   const [openSection, setOpenSection] = useState<SettingsSectionId | null>(() => {
     try {
@@ -482,7 +486,9 @@ export function AdminSiteSettings({
         ),
         aiChatEndpoint: (form.aiChatEndpoint ?? '').trim().slice(0, 1000),
         aiChatWidgetKey: (form.aiChatWidgetKey ?? '').trim().slice(0, 200),
-        quoteSettings: normalizeQuoteSettings(form.quoteSettings),
+        ...(hasCustomQuotePricing(form.quoteSettings)
+          ? { quoteSettings: normalizeQuoteSettings(form.quoteSettings) }
+          : {}),
         ...(typeof form.paymentProofWallEnabled === 'boolean'
           ? { paymentProofWallEnabled: form.paymentProofWallEnabled }
           : {}),
@@ -503,6 +509,7 @@ export function AdminSiteSettings({
       });
       setForm(fresh);
       setSavedSnapshot(JSON.stringify(fresh));
+      setQuoteEditUnlocked(false);
       onToast('সাইট সেটিংস সেভ হয়েছে');
     } catch {
       onToast('সেভ করা যায়নি — আবার চেষ্টা করুন');
@@ -615,14 +622,33 @@ export function AdminSiteSettings({
     }));
   };
 
+  const savedQuoteCustom = useMemo(() => {
+    try {
+      const parsed = JSON.parse(savedSnapshot) as SiteSettings;
+      return hasCustomQuotePricing(parsed.quoteSettings);
+    } catch {
+      return false;
+    }
+  }, [savedSnapshot]);
+
+  const quoteInputsLocked = savedQuoteCustom && !quoteEditUnlocked;
+
   const currentQuoteSettings = useMemo(
-    () => normalizeQuoteSettings(form.quoteSettings ?? DEFAULT_QUOTE_SETTINGS),
+    () =>
+      hasCustomQuotePricing(form.quoteSettings)
+        ? normalizeQuoteSettings(form.quoteSettings)
+        : normalizeQuoteSettings(DEFAULT_QUOTE_SETTINGS),
     [form.quoteSettings]
   );
 
+  const getEditableQuote = (raw?: SiteSettings['quoteSettings']) =>
+    hasCustomQuotePricing(raw)
+      ? normalizeQuoteSettings(raw)
+      : normalizeQuoteSettings(DEFAULT_QUOTE_SETTINGS);
+
   const updateQuoteBasePrice = (key: QuoteProjectType, value: number) => {
     setForm((prev) => {
-      const q = normalizeQuoteSettings(prev.quoteSettings);
+      const q = getEditableQuote(prev.quoteSettings);
       return {
         ...prev,
         quoteSettings: {
@@ -638,7 +664,7 @@ export function AdminSiteSettings({
 
   const updateQuoteFeature = (idx: number, patch: Partial<QuoteFeatureOption>) => {
     setForm((prev) => {
-      const q = normalizeQuoteSettings(prev.quoteSettings);
+      const q = getEditableQuote(prev.quoteSettings);
       const nextFeatures = [...q.features];
       if (!nextFeatures[idx]) return prev;
       nextFeatures[idx] = { ...nextFeatures[idx], ...patch };
@@ -654,7 +680,7 @@ export function AdminSiteSettings({
 
   const addQuoteFeature = () => {
     setForm((prev) => {
-      const q = normalizeQuoteSettings(prev.quoteSettings);
+      const q = getEditableQuote(prev.quoteSettings);
       if (q.features.length >= 12) return prev;
       return {
         ...prev,
@@ -676,7 +702,7 @@ export function AdminSiteSettings({
 
   const removeQuoteFeature = (idx: number) => {
     setForm((prev) => {
-      const q = normalizeQuoteSettings(prev.quoteSettings);
+      const q = getEditableQuote(prev.quoteSettings);
       return {
         ...prev,
         quoteSettings: {
@@ -1733,8 +1759,41 @@ export function AdminSiteSettings({
             onToggle={() => selectSection('quote-settings', true)}
           >
             <div className="space-y-5">
+              {!savedQuoteCustom ? (
+                <div className="flex items-start gap-2.5 rounded-[14px] border border-[#E9A426]/40 bg-[#E9A426]/10 px-4 py-3 text-[12.5px] leading-relaxed text-[#F4F1EA]">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#E9A426]" aria-hidden="true" />
+                  <div>
+                    <p className="font-bold text-[#E9A426]">
+                      placeholder, change করুন — নিচের দামগুলো শুধু উদাহরণ
+                    </p>
+                    <p className="mt-0.5 text-[#F4F1EA]/85">
+                      আপনার আসল বেস দাম, ফিচার দাম ও জরুরি মাল্টিপ্লায়ার বসিয়ে Save করুন। সেভ করার পর এগুলো লক হয়ে যাবে (চাইলে Edit চাপিয়ে আবার বদলাতে পারবেন)।
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/[0.08] px-4 py-2.5">
+                  <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#2DD4BF]">
+                    <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {quoteInputsLocked
+                        ? 'আপনার সেভ করা দাম চালু ও লক করা আছে।'
+                        : 'এডিট মোড চালু — পরিবর্তন করে Save করুন।'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteEditUnlocked((v) => !v)}
+                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/45 bg-[#0B0F14]/80 px-3 py-1 text-[12px] font-semibold text-[#F4F1EA] hover:border-[#2DD4BF] hover:text-[#2DD4BF]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{quoteInputsLocked ? 'Edit / পরিবর্তন করুন' : 'লক করুন'}</span>
+                  </button>
+                </div>
+              )}
+
               <p className="text-[12.5px] leading-relaxed text-[#9AA7B0]">
-                সব দাম ০ রাখলে কোট রেজাল্টে কোনো অনুমান করা টাকার অংক দেখানো হবে না — বরং “দাম জানতে WhatsApp করুন” দেখাবে। দাম বসালে হিসাব হবে: (বেস + অ্যাড-অন) × মাল্টিপ্লায়ার।
+                হিসাব সূত্র: আনুমানিক মোট = (বেস + অ্যাড-অন ফিচার) × মাল্টিপ্লায়ার। চূড়ান্ত দাম সবসময় আলোচনায় ঠিক হবে।
               </p>
 
               {/* Base Prices */}
@@ -1754,9 +1813,10 @@ export function AdminSiteSettings({
                         min={0}
                         max={10000000}
                         step="500"
+                        disabled={quoteInputsLocked}
                         value={currentQuoteSettings.basePrices[field.key]}
                         onChange={(e) => updateQuoteBasePrice(field.key, Number(e.target.value || 0))}
-                        className={`${adminInputClass} tabular-nums`}
+                        className={`${adminInputClass} tabular-nums disabled:cursor-not-allowed disabled:opacity-60`}
                       />
                     </div>
                   ))}
@@ -1770,11 +1830,12 @@ export function AdminSiteSettings({
                       min={1}
                       max={5}
                       step="0.05"
+                      disabled={quoteInputsLocked}
                       value={currentQuoteSettings.urgentMultiplier}
                       onChange={(e) => {
                         const parsed = Number(e.target.value);
                         setForm((prev) => {
-                          const q = normalizeQuoteSettings(prev.quoteSettings);
+                          const q = getEditableQuote(prev.quoteSettings);
                           return {
                             ...prev,
                             quoteSettings: {
@@ -1787,7 +1848,7 @@ export function AdminSiteSettings({
                           };
                         });
                       }}
-                      className={`${adminInputClass} tabular-nums`}
+                      className={`${adminInputClass} tabular-nums disabled:cursor-not-allowed disabled:opacity-60`}
                     />
                   </div>
                 </div>
@@ -1801,9 +1862,9 @@ export function AdminSiteSettings({
                   </h3>
                   <button
                     type="button"
-                    disabled={currentQuoteSettings.features.length >= 12}
+                    disabled={quoteInputsLocked || currentQuoteSettings.features.length >= 12}
                     onClick={addQuoteFeature}
-                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3 py-1.5 text-[12px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:opacity-40"
+                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-3 py-1.5 text-[12px] font-semibold text-[#2DD4BF] hover:bg-[#2DD4BF]/20 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>ফিচার যোগ করুন</span>
@@ -1822,10 +1883,11 @@ export function AdminSiteSettings({
                         </label>
                         <input
                           type="text"
+                          disabled={quoteInputsLocked}
                           value={feat.labelBn}
                           onChange={(e) => updateQuoteFeature(idx, { labelBn: e.target.value })}
                           placeholder="যেমন: অ্যাডমিন প্যানেল"
-                          className={adminInputClass}
+                          className={`${adminInputClass} disabled:cursor-not-allowed disabled:opacity-60`}
                         />
                       </div>
                       <div>
@@ -1834,10 +1896,11 @@ export function AdminSiteSettings({
                         </label>
                         <input
                           type="text"
+                          disabled={quoteInputsLocked}
                           value={feat.labelEn}
                           onChange={(e) => updateQuoteFeature(idx, { labelEn: e.target.value })}
                           placeholder="e.g. Admin Panel"
-                          className={adminInputClass}
+                          className={`${adminInputClass} disabled:cursor-not-allowed disabled:opacity-60`}
                         />
                       </div>
                       <div>
@@ -1849,20 +1912,22 @@ export function AdminSiteSettings({
                           min={0}
                           max={10000000}
                           step="500"
+                          disabled={quoteInputsLocked}
                           value={feat.price}
                           onChange={(e) =>
                             updateQuoteFeature(idx, {
                               price: Math.max(0, Math.round(Number(e.target.value || 0))),
                             })
                           }
-                          className={`${adminInputClass} tabular-nums`}
+                          className={`${adminInputClass} tabular-nums disabled:cursor-not-allowed disabled:opacity-60`}
                         />
                       </div>
                       <button
                         type="button"
+                        disabled={quoteInputsLocked}
                         onClick={() => removeQuoteFeature(idx)}
                         aria-label="ফিচার মুছুন"
-                        className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171]"
+                        className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#F87171]/50 hover:text-[#F87171] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>

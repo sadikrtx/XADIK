@@ -72,26 +72,35 @@ export interface QuoteSettings {
   urgentMultiplier: number;
 }
 
+/** Starter placeholder pricing used until owner saves custom values in Admin → Quote Settings */
 export const DEFAULT_QUOTE_SETTINGS: QuoteSettings = {
   basePrices: {
-    website: 0,
-    ecommerce: 0,
-    app: 0,
-    'ai-chatbot': 0,
-    other: 0,
+    website: 15000,
+    ecommerce: 28000,
+    app: 45000,
+    'ai-chatbot': 18000,
+    other: 12000,
   },
   features: [
-    { id: 'admin-panel', labelBn: 'অ্যাডমিন প্যানেল', labelEn: 'Admin Panel', price: 0 },
-    { id: 'bkash-payverify', labelBn: 'bKash / PayVerify পেমেন্ট', labelEn: 'bKash / PayVerify Payment', price: 0 },
-    { id: 'ai-chat', labelBn: 'AI চ্যাটবট ইন্টিগ্রেশন', labelEn: 'AI Chatbot Integration', price: 0 },
-    { id: 'multilingual', labelBn: 'বাংলা + ইংরেজি ভাষা', labelEn: 'Bangla + English', price: 0 },
-    { id: 'seo-analytics', labelBn: 'SEO ও Analytics সেটআপ', labelEn: 'SEO & Analytics Setup', price: 0 },
-    { id: 'mobile-pwa', labelBn: 'মোবাইল অ্যাপ / PWA', labelEn: 'Mobile App / PWA', price: 0 },
-    { id: 'whatsapp-auto', labelBn: 'WhatsApp অটোমেশন', labelEn: 'WhatsApp Automation', price: 0 },
-    { id: 'hosting-domain', labelBn: 'হোস্টিং ও ডোমেইন সেটআপ', labelEn: 'Hosting & Domain Setup', price: 0 },
+    { id: 'admin-panel', labelBn: 'অ্যাডমিন প্যানেল', labelEn: 'Admin Panel', price: 6000 },
+    { id: 'bkash-payverify', labelBn: 'bKash / PayVerify পেমেন্ট', labelEn: 'bKash / PayVerify Payment', price: 4500 },
+    { id: 'ai-chat', labelBn: 'AI চ্যাটবট ইন্টিগ্রেশন', labelEn: 'AI Chatbot Integration', price: 8000 },
+    { id: 'multilingual', labelBn: 'বাংলা + ইংরেজি ভাষা', labelEn: 'Bangla + English', price: 3000 },
+    { id: 'seo-analytics', labelBn: 'SEO ও Analytics সেটআপ', labelEn: 'SEO & Analytics Setup', price: 2500 },
+    { id: 'mobile-pwa', labelBn: 'মোবাইল অ্যাপ / PWA', labelEn: 'Mobile App / PWA', price: 7500 },
+    { id: 'whatsapp-auto', labelBn: 'WhatsApp অটোমেশন', labelEn: 'WhatsApp Automation', price: 4500 },
+    { id: 'hosting-domain', labelBn: 'হোস্টিং ও ডোমেইন সেটআপ', labelEn: 'Hosting & Domain Setup', price: 3500 },
   ],
   urgentMultiplier: 1.25,
 };
+
+/** Returns true only when an owner-configured QuoteSettings object contains at least one price > 0 */
+export function hasCustomQuotePricing(raw?: QuoteSettings | null): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const hasBase = Object.values(raw.basePrices ?? {}).some((v) => Number(v) > 0);
+  if (hasBase) return true;
+  return (raw.features ?? []).some((f) => Number(f.price) > 0);
+}
 
 export interface ReferralCommissionRule {
   type: 'percent' | 'fixed';

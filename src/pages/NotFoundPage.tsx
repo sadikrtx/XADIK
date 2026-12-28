@@ -1,6 +1,9 @@
-import { ArrowLeft, ArrowUpRight, Compass, Search, ShoppingBag } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, ArrowUpRight, Search, ShoppingBag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MOTION_EASE, useIsStaticMotion } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
 import { useProducts } from '../context/ProductsContext';
@@ -27,6 +30,7 @@ export function NotFoundPage({ mode = 'default' }: NotFoundPageProps) {
   const { products } = useProducts();
   const { projects } = useProjects();
   const { publishedPosts } = usePosts();
+  const staticMotion = useIsStaticMotion();
 
   const [queryText, setQueryText] = useState('');
   const [landingPages, setLandingPages] = useState<LandingPage[]>([]);
@@ -103,19 +107,30 @@ export function NotFoundPage({ mode = 'default' }: NotFoundPageProps) {
   ];
 
   return (
-    <section className="mx-auto flex min-h-[75vh] w-full max-w-[900px] flex-col items-center justify-center px-5 pt-[112px] pb-20 text-center">
-      <div className="w-full max-w-[560px] rounded-[20px] border border-white/[0.06] bg-[#12181F] px-6 py-10 sm:px-9 sm:py-12">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-3.5 py-1 text-[12px] font-semibold tracking-[0.06em] uppercase text-[#2DD4BF]">
-          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t.notFound.eyebrow}</span>
-        </span>
-
-        <p
-          aria-hidden="true"
-          className="font-display text-gradient-accent mt-5 text-[56px] font-extrabold leading-none tracking-[-0.03em] tabular-nums sm:text-[68px]"
+    <div className="relative flex min-h-[80vh] items-center justify-center overflow-x-clip bg-[#0B0F14]">
+      <SceneBackdrop tone="finale" grid />
+      <section className="relative z-10 mx-auto flex w-full max-w-[900px] flex-col items-center justify-center px-4 pt-[108px] pb-20 text-center sm:px-5">
+        <motion.div
+          initial={staticMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: staticMotion ? 0 : 0.45, ease: MOTION_EASE }}
+          className="glass-instrument glass-panel w-full max-w-[580px] rounded-[26px] border border-white/[0.11] px-6 py-10 shadow-[0_28px_80px_rgba(0,0,0,0.52)] sm:px-10 sm:py-12"
         >
-          404
-        </p>
+          <p className="inline-flex items-center justify-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/60" />
+            <span>{t.notFound.eyebrow}</span>
+            <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/60" />
+          </p>
+
+          <motion.p
+            aria-hidden="true"
+            initial={staticMotion ? false : { opacity: 0, scale: 0.86 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: staticMotion ? 0 : 0.52, delay: staticMotion ? 0 : 0.08, ease: MOTION_EASE }}
+            className="font-display text-gradient-shift notfound-float-glow mt-4 text-[68px] font-extrabold leading-none tracking-[-0.04em] tabular-nums sm:text-[84px]"
+          >
+            404
+          </motion.p>
 
         <h1 className="font-display mt-3 text-[clamp(1.5rem,4vw,2rem)] font-extrabold leading-tight text-[#F4F1EA]">
           {title}
@@ -179,10 +194,15 @@ export function NotFoundPage({ mode = 'default' }: NotFoundPageProps) {
           )}
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <motion.div
+          initial={staticMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: staticMotion ? 0 : 0.4, delay: staticMotion ? 0 : 0.2, ease: MOTION_EASE }}
+          className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center"
+        >
           <Link
             to="/"
-            className="bg-gradient-accent inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_28px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            className="bg-gradient-accent btn-shine inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_28px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t.notFound.homeButton}</span>
@@ -190,12 +210,12 @@ export function NotFoundPage({ mode = 'default' }: NotFoundPageProps) {
 
           <Link
             to="/store"
-            className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-white/[0.14] bg-[#0B0F14]/70 px-6 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-white/[0.14] bg-[#0B0F14]/70 px-6 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
           >
             <ShoppingBag className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
             <span>{t.notFound.storeButton}</span>
           </Link>
-        </div>
+        </motion.div>
 
         {/* Popular Links */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.06] pt-5">
@@ -209,7 +229,8 @@ export function NotFoundPage({ mode = 'default' }: NotFoundPageProps) {
             </Link>
           ))}
         </div>
-      </div>
-    </section>
+        </motion.div>
+      </section>
+    </div>
   );
 }

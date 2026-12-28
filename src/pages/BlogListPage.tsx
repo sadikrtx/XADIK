@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NewsletterSignupCard } from '../components/NewsletterSignupCard';
 import { ProjectMedia } from '../components/ProjectVisual';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
 import { useSettings } from '../context/SettingsContext';
@@ -66,14 +67,16 @@ export function BlogListPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
+      <SceneBackdrop tone="teal" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Editorial Header */}
-        <header className="max-w-[700px] pb-7 sm:pb-9">
-          <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-[#12181F] px-[14px] py-[6px] text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-            {t.blog.eyebrow}
-          </span>
-          <h1 className="font-display mt-3.5 text-[clamp(2rem,4.6vw,3.1rem)] font-extrabold leading-[1.12] text-[#F4F1EA] [text-wrap:balance]">
+        <header className="max-w-[720px] pb-7 sm:pb-9">
+          <p className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/60" />
+            <span>{t.blog.eyebrow}</span>
+          </p>
+          <h1 className="font-display mt-3.5 text-[clamp(2rem,4.6vw,3.2rem)] font-extrabold leading-[1.1] tracking-[-0.025em] text-[#F4F1EA] [text-wrap:balance]">
             {t.blog.title}
           </h1>
           <p className="mt-3 text-[15.5px] leading-[1.7] text-[#9AA7B0] sm:text-[17px]">

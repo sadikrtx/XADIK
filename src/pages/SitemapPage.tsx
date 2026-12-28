@@ -1,6 +1,7 @@
 import { BookOpen, FolderKanban, Globe, ShoppingBag, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { useLanguage } from '../context/LanguageContext';
 import { usePosts } from '../context/PostsContext';
 import { useProducts } from '../context/ProductsContext';
@@ -62,13 +63,15 @@ export function SitemapPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[88px] pb-20 sm:pt-[100px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[88px] pb-20 sm:pt-[100px] md:pb-28">
+      <SceneBackdrop tone="slate" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         <header className="max-w-[700px] pb-8">
-          <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-[#12181F] px-[14px] py-[6px] text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-            {t.sitemap.eyebrow}
-          </span>
-          <h1 className="font-display mt-3.5 text-[clamp(1.9rem,4.4vw,2.8rem)] font-extrabold leading-[1.15] text-[#F4F1EA]">
+          <p className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/60" />
+            <span>{t.sitemap.eyebrow}</span>
+          </p>
+          <h1 className="font-display mt-3.5 text-[clamp(1.9rem,4.4vw,2.95rem)] font-extrabold leading-[1.12] tracking-[-0.025em] text-[#F4F1EA]">
             {t.sitemap.title}
           </h1>
           <p className="mt-2.5 text-[15px] leading-[1.65] text-[#9AA7B0]">

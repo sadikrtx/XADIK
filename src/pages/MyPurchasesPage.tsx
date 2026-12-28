@@ -18,6 +18,7 @@ import {
 import type { User } from 'firebase/auth';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { PageSceneHero, SceneBackdrop } from '../components/PageSceneShell';
 import { ReferralShareCard } from '../components/ReferralShareCard';
 import { sanitizeExternalUrl } from '../components/SocialIcons';
 import { PortalAuthSection } from '../components/portal/PortalAuthSection';
@@ -356,15 +357,16 @@ export function MyPurchasesPage() {
   // Authenticated Client Portal View
   if (authReady && authUser) {
     return (
-      <div className="min-h-screen bg-[#0B0F14] pt-[88px] pb-28 sm:pt-[102px] md:pb-24">
-        <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-5">
+      <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[88px] pb-28 sm:pt-[102px] md:pb-24">
+        <SceneBackdrop tone="teal" grid />
+        <div className="relative z-10 mx-auto w-full max-w-[1100px] px-4 sm:px-5">
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#12181F] px-3 py-1 text-[11.5px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-                <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
+              <p className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
+                <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/60" />
                 <span>{lang === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : 'Client Portal'}</span>
-              </span>
+              </p>
               <h1 className="font-display mt-2.5 text-[clamp(1.6rem,4vw,2.25rem)] font-extrabold leading-tight text-[#F4F1EA]">
                 {lang === 'bn'
                   ? `স্বাগতম, ${profile?.displayName || authUser.displayName || 'ক্লায়েন্ট'}`
@@ -485,7 +487,7 @@ export function MyPurchasesPage() {
         {/* Fixed Mobile Bottom Nav (strictly <= 15% viewport height) */}
         <nav
           aria-label="Mobile Portal Navigation"
-          className="portal-print-hidden fixed inset-x-0 bottom-0 z-[55] grid h-16 grid-cols-4 border-t border-white/[0.08] bg-[#0B0F14]/95 px-1 backdrop-blur-lg md:hidden"
+          className="portal-print-hidden fixed inset-x-0 bottom-0 z-[55] grid h-16 grid-cols-4 border-t border-white/[0.08] bg-[#0B0F14]/95 px-1 backdrop-blur-[12px] md:hidden"
         >
           {portalTabs.map((tab) => {
             const Icon = tab.icon;
@@ -613,32 +615,28 @@ export function MyPurchasesPage() {
 
   // Signed-Out Experience: Portal Auth + Guest Order Lookup Switch
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[90px] pb-20 sm:pt-[104px] md:pb-28">
-      <div className="mx-auto w-full max-w-[680px] px-4 sm:px-5">
-        <Link
-          to="/store"
-          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>{t.myPurchases.backToStore}</span>
-        </Link>
-
-        {/* Header */}
-        <header className="mt-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#12181F] px-3.5 py-1.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-            <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{lang === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : t.myPurchases.eyebrow}</span>
-          </span>
-          <h1 className="font-display mt-3.5 text-[clamp(1.85rem,4.5vw,2.6rem)] font-extrabold leading-[1.15] text-[#F4F1EA]">
-            {t.myPurchases.title}
-          </h1>
-          <p className="mt-2.5 text-[15px] leading-[1.65] text-[#9AA7B0]">
-            {t.myPurchases.subtitle}
-          </p>
-        </header>
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[90px] pb-20 sm:pt-[104px] md:pb-28">
+      <SceneBackdrop tone="teal" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[680px] px-4 sm:px-5">
+        <PageSceneHero
+          eyebrow={lang === 'bn' ? 'ক্লায়েন্ট পোর্টাল' : t.myPurchases.eyebrow}
+          title={t.myPurchases.title}
+          subtitle={t.myPurchases.subtitle}
+          tone="teal"
+          className="pb-6 sm:pb-8"
+          backLink={
+            <Link
+              to="/store"
+              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{t.myPurchases.backToStore}</span>
+            </Link>
+          }
+        />
 
         {/* Mode Switcher: Portal Login vs Guest Order Lookup */}
-        <div className="mt-6 flex gap-2 rounded-[16px] border border-white/[0.06] bg-[#12181F] p-1.5">
+        <div className="glass-instrument flex gap-2 rounded-[18px] border border-white/[0.1] p-1.5">
           <button
             type="button"
             onClick={() => setGuestModeOpen(false)}

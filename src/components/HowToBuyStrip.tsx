@@ -10,47 +10,11 @@ interface HowToBuyStripProps {
   className?: string;
 }
 
-function DashedConnectorArrow() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none hidden items-center justify-center md:flex"
-    >
-      <svg
-        width="44"
-        height="16"
-        viewBox="0 0 44 16"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="w-full max-w-[56px] text-[#2DD4BF]/60"
-      >
-        <line
-          x1="2"
-          y1="8"
-          x2="35"
-          y2="8"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeDasharray="4 4"
-          strokeLinecap="round"
-        />
-        <path
-          d="M32 3.5L39.5 8L32 12.5"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
-  );
-}
-
 export function HowToBuyStrip({
   hasPricedProducts = true,
   className = '',
 }: HowToBuyStripProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { payverify } = usePayVerifySettings();
   const prefersReducedMotion = useReducedMotion();
 
@@ -60,12 +24,16 @@ export function HowToBuyStrip({
   const steps = [
     {
       key: 'pick',
+      num: '01',
+      tag: lang === 'bn' ? 'অর্ডার' : 'Order',
       icon: ShoppingBag,
       title: t.howToBuy.step1Title,
       desc: t.howToBuy.step1Desc,
     },
     {
       key: 'pay',
+      num: '02',
+      tag: lang === 'bn' ? 'পেমেন্ট' : 'Pay',
       icon: onlinePayReady ? CreditCard : MessageCircle,
       title: onlinePayReady
         ? t.howToBuy.step2TitlePayVerify
@@ -76,6 +44,8 @@ export function HowToBuyStrip({
     },
     {
       key: 'deliver',
+      num: '03',
+      tag: lang === 'bn' ? 'ডেলিভারি' : 'Delivery',
       icon: PackageCheck,
       title: t.howToBuy.step3Title,
       desc: onlinePayReady
@@ -91,44 +61,75 @@ export function HowToBuyStrip({
       viewport={{ once: true, amount: 0.2 }}
       transition={{ duration: 0.55, ease: EASE_CURVE }}
       aria-label={t.howToBuy.title}
-      className={`rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 ${className}`}
+      className={`glass-instrument relative overflow-hidden rounded-[24px] border border-white/[0.08] p-5 sm:p-8 ${className}`}
     >
-      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+      {/* Subtle warm marigold ambient accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 right-0 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(233,164,38,0.09)_0%,transparent_70%)]"
+      />
+
+      <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.06] pb-5">
+        <p className="font-mono text-[11.5px] font-medium tracking-[0.14em] text-[#E9A426]">
           {t.howToBuy.eyebrow}
         </p>
-        <p className="font-display text-[15px] font-semibold text-[#F4F1EA]">
+        <p className="font-display text-[15.5px] font-bold text-[#F4F1EA]">
           {t.howToBuy.title}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)_44px_minmax(0,1fr)] md:items-start md:gap-2">
+      {/* Desktop horizontal numbered line / Mobile vertical numbered rail */}
+      <ol className="relative z-10 mt-6 grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
+        {/* Continuous connecting gradient hairline across steps on desktop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[22px] right-[16%] left-[44px] hidden h-px bg-gradient-to-r from-[#E9A426]/55 via-[#2DD4BF]/45 to-[#22D3EE]/35 md:block"
+        />
+
         {steps.map((step, index) => {
           const Icon = step.icon;
+          const isLast = index === steps.length - 1;
           return (
-            <div key={step.key} className="contents">
-              <div className="flex items-start gap-3.5 md:flex-col md:items-start md:gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[#2DD4BF]">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-display text-[15px] font-semibold leading-snug text-[#F4F1EA]">
-                    {step.title}
-                  </h3>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[#9AA7B0]">
-                    {step.desc}
-                  </p>
-                </div>
-              </div>
-              {index < steps.length - 1 && (
-                <div className="hidden h-11 items-center justify-center md:flex">
-                  <DashedConnectorArrow />
-                </div>
+            <li key={step.key} className="relative flex gap-4 md:flex-col md:gap-4">
+              {/* Vertical mobile connector */}
+              {!isLast && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-12 bottom-[-20px] left-[21px] w-px bg-gradient-to-b from-[#E9A426]/40 to-[#2DD4BF]/25 md:hidden"
+                />
               )}
-            </div>
+
+              <div className="relative flex items-center gap-3">
+                <span className="font-display relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E9A426]/45 bg-[#0E141B] text-[14px] font-extrabold text-[#E9A426] shadow-[0_0_24px_rgba(233,164,38,0.14)] tabular-nums">
+                  {step.num}
+                </span>
+                <span className="hidden items-center gap-1.5 text-[12px] font-medium text-[#9AA7B0] md:inline-flex">
+                  <Icon className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{step.tag}</span>
+                  {!isLast && (
+                    <span aria-hidden="true" className="ml-1 text-[#E9A426]/70">
+                      →
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="min-w-0 pt-0.5 md:pt-0">
+                <div className="flex items-center gap-2 text-[11.5px] font-medium text-[#9AA7B0] md:hidden">
+                  <Icon className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{step.tag}</span>
+                </div>
+                <h3 className="font-display mt-0.5 text-[16px] font-bold leading-snug text-[#F4F1EA] md:mt-0">
+                  {step.title}
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#9AA7B0]">
+                  {step.desc}
+                </p>
+              </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </motion.div>
   );
 }

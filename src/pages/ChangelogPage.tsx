@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { MOTION_EASE, useIsStaticMotion, WordMaskTitle } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
@@ -81,6 +83,7 @@ export function ChangelogPage() {
   const { lang } = useLanguage();
   const { settings } = useSettings();
   const prefersReducedMotion = useReducedMotion();
+  const staticMotion = useIsStaticMotion();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [entries, setEntries] = useState<ChangelogEntry[]>([]);
@@ -187,22 +190,26 @@ export function ChangelogPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[108px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[108px] md:pb-28">
+      <SceneBackdrop tone="cyan" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Header */}
         <motion.header
-          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0.45, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: EASE_CURVE }}
-          className="max-w-[720px] pb-8"
+          className="max-w-[740px] pb-8"
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#12181F] px-[14px] py-[6px] text-[12px] font-semibold tracking-[0.06em] uppercase text-[#2DD4BF]">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#22D3EE]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#22D3EE]/60" />
             <span>{lang === 'bn' ? 'নতুন যা এলো' : 'Changelog & Roadmap'}</span>
           </span>
-          <h1 className="font-display mt-3.5 text-[clamp(1.85rem,4.5vw,2.75rem)] font-extrabold leading-[1.15] text-[#F4F1EA]">
-            {lang === 'bn' ? 'প্রোডাক্ট আপডেট ও পাবলিক রোডম্যাপ' : 'Product Updates & Public Roadmap'}
-          </h1>
+          <WordMaskTitle
+            text={lang === 'bn' ? 'প্রোডাক্ট আপডেট ও পাবলিক রোডম্যাপ' : 'Product Updates & Public Roadmap'}
+            as="h1"
+            delay={0.04}
+            className="font-display mt-3.5 text-[clamp(1.95rem,4.6vw,3.1rem)] font-extrabold leading-[1.12] tracking-[-0.025em] text-[#F4F1EA]"
+          />
           <p className="mt-2.5 text-[15px] leading-[1.7] text-[#9AA7B0]">
             {lang === 'bn'
               ? 'প্রতিটি প্রোডাক্টে নতুন কী যোগ হলো, কী উন্নত হলো এবং সামনে কী আসছে — সব এক জায়গায়। আপনার পছন্দের ফিচারে ভোট দিন।'
@@ -282,20 +289,46 @@ export function ChangelogPage() {
               )}
             </div>
           ) : (
-            <div className="relative mt-6 space-y-4 before:absolute before:top-4 before:bottom-4 before:left-[15px] before:hidden before:w-px before:bg-white/[0.08] sm:before:block">
-              {filteredEntries.map((entry) => {
+            <div className="relative mt-6 space-y-4">
+              {/* Animated vertical gradient timeline line */}
+              <motion.span
+                aria-hidden="true"
+                initial={staticMotion ? false : { scaleY: 0 }}
+                whileInView={{ scaleY: 1 }}
+                viewport={{ once: true, amount: 0.05 }}
+                transition={{ duration: staticMotion ? 0 : 0.72, ease: MOTION_EASE }}
+                className="pointer-events-none absolute top-4 bottom-4 left-[15px] hidden w-[2px] origin-top rounded-full bg-gradient-to-b from-[#2DD4BF] via-[#22D3EE]/55 to-white/[0.06] sm:block"
+              />
+              {filteredEntries.map((entry, idx) => {
                 const typeMeta = getChangelogTypeMeta(entry.type, lang);
                 const TypeIcon = typeMeta.Icon;
                 const lines = lang === 'bn' ? entry.linesBn : entry.linesEn;
+                const slideX = idx % 2 === 0 ? -12 : 12;
 
                 return (
-                  <article
+                  <motion.article
                     key={entry.id}
+                    initial={staticMotion ? false : { opacity: 0, x: slideX, y: 12 }}
+                    whileInView={{ opacity: 1, x: 0, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.42,
+                      delay: staticMotion ? 0 : Math.min(idx, 5) * 0.06,
+                      ease: MOTION_EASE,
+                    }}
                     className="relative rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:ml-9 sm:p-6"
                   >
-                    <span
+                    <motion.span
                       aria-hidden="true"
-                      className="absolute top-7 -left-[27px] hidden h-3 w-3 rounded-full border-2 border-[#0B0F14] bg-[#2DD4BF] sm:block"
+                      initial={staticMotion ? false : { scale: 0 }}
+                      whileInView={{ scale: 1 }}
+                      viewport={{ once: true, amount: 0.2 }}
+                      transition={{
+                        duration: staticMotion ? 0 : 0.28,
+                        delay: staticMotion ? 0 : Math.min(idx, 5) * 0.06 + 0.08,
+                        ease: MOTION_EASE,
+                      }}
+                      className="absolute top-7 -left-[26px] hidden h-3 w-3 rounded-full border-2 border-[#0B0F14] bg-[#2DD4BF] sm:block"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-[12.5px] tabular-nums text-[#9AA7B0]">
@@ -318,8 +351,8 @@ export function ChangelogPage() {
 
                     {lines.length > 0 && (
                       <ul className="mt-3 space-y-1.5 text-[14.5px] leading-[1.65] text-[#9AA7B0]">
-                        {lines.map((line, idx) => (
-                          <li key={idx} className="flex items-start gap-2.5">
+                        {lines.map((line, lineIdx) => (
+                          <li key={lineIdx} className="flex items-start gap-2.5">
                             <span
                               aria-hidden="true"
                               className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2DD4BF]"
@@ -329,7 +362,7 @@ export function ChangelogPage() {
                         ))}
                       </ul>
                     )}
-                  </article>
+                  </motion.article>
                 );
               })}
             </div>

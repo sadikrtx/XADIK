@@ -618,8 +618,8 @@ export function AdminLayout({
 
       <div className="flex min-h-screen">
         {/* Desktop 248px Compact Executive Left Sidebar (>= 900px) — Scrollbar Hidden */}
-        <aside className="admin-print-hidden sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-white/[0.06] bg-[#0D1218] min-[900px]:flex">
-          <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
+        <aside className="admin-print-hidden sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-white/[0.08] bg-[#0C1117]/95 shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-md min-[900px]:flex">
+          <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4">
             <BrandWordmark variant="footer" />
             <span className="rounded-full border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 px-2 py-0.5 text-[10px] font-bold text-[#2DD4BF]">
               Admin
@@ -646,10 +646,10 @@ export function AdminLayout({
                           key={item.id}
                           type="button"
                           onClick={() => requestTabChange(item.id)}
-                          className={`flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-[6px] text-left text-[13px] font-semibold transition-colors ${
+                          className={`flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-[6px] text-left text-[13px] font-semibold transition-all duration-150 ${
                             active
                               ? 'border border-[#2DD4BF]/25 bg-[#2DD4BF]/12 text-[#2DD4BF] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
-                              : 'border border-transparent text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#F4F1EA]'
+                              : 'border border-transparent text-[#9AA7B0] hover:translate-x-0.5 hover:bg-white/[0.04] hover:text-[#F4F1EA]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
@@ -705,7 +705,7 @@ export function AdminLayout({
         {/* Right Column: Desktop Top Workspace Bar + Main Viewport */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Desktop Sticky Workspace Bar (>= 900px) */}
-          <header className="admin-print-hidden sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-white/[0.06] bg-[#0B0F14]/88 px-8 backdrop-blur-md min-[900px]:flex">
+          <header className="admin-print-hidden sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-white/[0.07] bg-[#0B0F14]/92 px-8 shadow-[0_8px_28px_rgba(0,0,0,0.22)] backdrop-blur-[12px] min-[900px]:flex">
             <div className="flex items-center gap-2 text-[13px] text-[#9AA7B0]">
               <button
                 type="button"
@@ -741,7 +741,15 @@ export function AdminLayout({
 
           {/* Main Content Area */}
           <main className="min-w-0 flex-1 px-4 pt-5 pb-24 min-[900px]:px-8 min-[900px]:py-6">
-            <div className="mx-auto w-full max-w-[1120px]">{children}</div>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0.4, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="mx-auto w-full max-w-[1120px]"
+            >
+              {children}
+            </motion.div>
           </main>
         </div>
       </div>

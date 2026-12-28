@@ -1,5 +1,7 @@
 import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { RevealBlock, WordMaskTitle } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -129,8 +131,9 @@ export function PrivacyPolicyPage() {
   const sections = lang === 'bn' ? PRIVACY_SECTIONS_BN : PRIVACY_SECTIONS_EN;
 
   return (
-    <div className="bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
-      <div className="mx-auto w-full max-w-[820px] px-5">
+    <div className="relative overflow-x-clip bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
+      <SceneBackdrop tone="slate" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[820px] px-5">
         {/* Back link */}
         <Link
           to="/"
@@ -146,9 +149,12 @@ export function PrivacyPolicyPage() {
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             <span>{lang === 'bn' ? 'আইনি ও গোপনীয়তা' : 'Legal & Privacy'}</span>
           </div>
-          <h1 className="font-display mt-3 text-[clamp(2rem,4.5vw,2.75rem)] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#F4F1EA]">
-            {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
-          </h1>
+          <WordMaskTitle
+            text={lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+            as="h1"
+            delay={0.04}
+            className="font-display mt-3 text-[clamp(2rem,4.5vw,2.75rem)] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#F4F1EA]"
+          />
           <p className="mt-3 text-[15px] leading-relaxed text-[#9AA7B0]">
             {lang === 'bn'
               ? `${brandName} আপনার ব্যক্তিগত তথ্য, পেমেন্ট নিরাপত্তা ও প্রজেক্টের গোপনীয়তা রক্ষায় প্রতিশ্রুতিবদ্ধ।`
@@ -170,17 +176,19 @@ export function PrivacyPolicyPage() {
           </article>
         ) : (
           <div className="mt-10 divide-y divide-white/[0.06]">
-            {sections.map((section) => (
-              <section key={section.title} className="py-7 first:pt-0 last:pb-0">
-                <h2 className="font-display text-[19px] font-bold text-[#F4F1EA]">
-                  {section.title}
-                </h2>
-                <div className="mt-3 space-y-3 text-[15px] leading-[1.8] text-[#9AA7B0]">
-                  {section.body.map((paragraph, idx) => (
-                    <p key={idx}>{paragraph}</p>
-                  ))}
-                </div>
-              </section>
+            {sections.map((section, idx) => (
+              <RevealBlock key={section.title} delay={Math.min(idx, 5) * 0.04} y={12}>
+                <section className="py-7 first:pt-0 last:pb-0">
+                  <h2 className="font-display text-[19px] font-bold text-[#F4F1EA]">
+                    {section.title}
+                  </h2>
+                  <div className="mt-3 space-y-3 text-[15px] leading-[1.8] text-[#9AA7B0]">
+                    {section.body.map((paragraph, pIdx) => (
+                      <p key={pIdx}>{paragraph}</p>
+                    ))}
+                  </div>
+                </section>
+              </RevealBlock>
             ))}
           </div>
         )}

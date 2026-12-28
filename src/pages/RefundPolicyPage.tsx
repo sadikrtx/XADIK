@@ -1,5 +1,6 @@
 import { ArrowLeft, Mail, RefreshCcw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -109,8 +110,9 @@ export function RefundPolicyPage() {
   const sections = lang === 'bn' ? REFUND_SECTIONS_BN : REFUND_SECTIONS_EN;
 
   return (
-    <div className="bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
-      <div className="mx-auto w-full max-w-[820px] px-5">
+    <div className="relative overflow-x-clip bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
+      <SceneBackdrop tone="slate" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[820px] px-5">
         {/* Back link */}
         <Link
           to="/"

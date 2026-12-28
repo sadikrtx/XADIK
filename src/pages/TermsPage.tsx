@@ -1,5 +1,7 @@
 import { ArrowLeft, FileText, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { RevealBlock, WordMaskTitle } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -133,8 +135,9 @@ export function TermsPage() {
   const sections = lang === 'bn' ? TERMS_SECTIONS_BN : TERMS_SECTIONS_EN;
 
   return (
-    <div className="bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
-      <div className="mx-auto w-full max-w-[820px] px-5">
+    <div className="relative overflow-x-clip bg-[#0B0F14] pt-[108px] pb-20 md:pt-[124px] md:pb-24">
+      <SceneBackdrop tone="slate" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[820px] px-5">
         {/* Back link */}
         <Link
           to="/"
@@ -150,9 +153,12 @@ export function TermsPage() {
             <FileText className="h-4 w-4" aria-hidden="true" />
             <span>{lang === 'bn' ? 'সার্ভিস ও ব্যবহারের নিয়ম' : 'Service Agreement'}</span>
           </div>
-          <h1 className="font-display mt-3 text-[clamp(2rem,4.5vw,2.75rem)] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#F4F1EA]">
-            {lang === 'bn' ? 'শর্তাবলি (Terms & Conditions)' : 'Terms & Conditions'}
-          </h1>
+          <WordMaskTitle
+            text={lang === 'bn' ? 'শর্তাবলি (Terms & Conditions)' : 'Terms & Conditions'}
+            as="h1"
+            delay={0.04}
+            className="font-display mt-3 text-[clamp(2rem,4.5vw,2.75rem)] font-extrabold leading-[1.15] tracking-[-0.02em] text-[#F4F1EA]"
+          />
           <p className="mt-3 text-[15px] leading-relaxed text-[#9AA7B0]">
             {lang === 'bn'
               ? `${brandName}-এর ওয়েব অ্যাপ সার্ভিস, ডিজিটাল প্রোডাক্ট স্টোর এবং পেমেন্ট ব্যবহারের স্পষ্ট নিয়মাবলি।`
@@ -174,17 +180,19 @@ export function TermsPage() {
           </article>
         ) : (
           <div className="mt-10 divide-y divide-white/[0.06]">
-            {sections.map((section) => (
-              <section key={section.title} className="py-7 first:pt-0 last:pb-0">
-                <h2 className="font-display text-[19px] font-bold text-[#F4F1EA]">
-                  {section.title}
-                </h2>
-                <div className="mt-3 space-y-3 text-[15px] leading-[1.8] text-[#9AA7B0]">
-                  {section.body.map((paragraph, idx) => (
-                    <p key={idx}>{paragraph}</p>
-                  ))}
-                </div>
-              </section>
+            {sections.map((section, idx) => (
+              <RevealBlock key={section.title} delay={Math.min(idx, 5) * 0.04} y={12}>
+                <section className="py-7 first:pt-0 last:pb-0">
+                  <h2 className="font-display text-[19px] font-bold text-[#F4F1EA]">
+                    {section.title}
+                  </h2>
+                  <div className="mt-3 space-y-3 text-[15px] leading-[1.8] text-[#9AA7B0]">
+                    {section.body.map((paragraph, pIdx) => (
+                      <p key={pIdx}>{paragraph}</p>
+                    ))}
+                  </div>
+                </section>
+              </RevealBlock>
             ))}
           </div>
         )}

@@ -1,7 +1,8 @@
-import { MotionConfig } from 'framer-motion';
+import { motion, MotionConfig, useReducedMotion } from 'framer-motion';
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { About } from './components/About';
+import { RouteTransitionBar } from './components/MotionPrimitives';
 import { AiChatWidget } from './components/AiChatWidget';
 import { Contact } from './components/Contact';
 import { DemoBookingModal } from './components/DemoBookingModal';
@@ -20,6 +21,7 @@ import { Process } from './components/Process';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { QuoteBuilderSection } from './components/QuoteBuilderSection';
 import { RoiCalculator } from './components/RoiCalculator';
+import { ScrollStoryShell } from './components/ScrollStoryShell';
 import { Services } from './components/Services';
 import { SkillsMarquee } from './components/SkillsMarquee';
 import { StorePreview } from './components/StorePreview';
@@ -35,6 +37,7 @@ import { ProductsProvider } from './context/ProductsContext';
 import { ProjectsProvider } from './context/ProjectsContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { SmoothScrollProvider } from './context/SmoothScrollContext';
+import { SoundProvider } from './context/SoundContext';
 import { StatusProvider } from './context/StatusContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { useSeo } from './hooks/useSeo';
@@ -121,7 +124,7 @@ function RouteLoader({ pathname = '' }: { pathname?: string }) {
           <div className="h-10 w-28 rounded-full bg-white/[0.04]" />
           <div className="h-10 w-24 rounded-full bg-white/[0.04]" />
         </div>
-        <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+        <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {[0, 1, 2, 3, 4, 5].map((idx) => (
             <div
               key={idx}
@@ -184,11 +187,19 @@ function HomePage() {
 
 function AppShell() {
   const location = useLocation();
+  const navigationType = useNavigationType();
+  const prefersReducedMotion = useReducedMotion();
   const { lang } = useLanguage();
   const { settings } = useSettings();
   const siteName = settings.siteName?.trim() || 'XADIK';
   const isAdminRoute =
     location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+
+  // Scroll to top on new route navigation (preserve browser back/forward POP and hash anchors)
+  useEffect(() => {
+    if (navigationType === 'POP' || location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname, location.hash, navigationType]);
 
   // Update title and meta synchronously before paint on every route change (before lazy chunks or data fetches)
   useLayoutEffect(() => {
@@ -225,7 +236,10 @@ function AppShell() {
                   <DemoBookingProvider>
                     <GoogleAnalyticsLoader />
                     <SmoothScrollProvider>
-                      <div className="flex min-h-screen flex-col bg-[#0B0F14] text-[#F4F1EA]">
+                      <div className="relative flex min-h-screen flex-col bg-[#0B0F14] text-[#F4F1EA]">
+                        <div aria-hidden="true" className="xadik-grain-overlay" />
+                        <RouteTransitionBar routeKey={location.pathname} />
+                        <ScrollStoryShell />
                         <a
                           href="#main-content"
                           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:rounded-[12px] focus:bg-[#2DD4BF] focus:px-4 focus:py-2 focus:text-[14px] focus:font-bold focus:text-[#0B0F14] focus:outline-none"
@@ -236,7 +250,13 @@ function AppShell() {
                         <OfflineIndicator />
                         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
                           <Suspense fallback={<RouteLoader pathname={location.pathname} />}>
-                            <Routes>
+                            <motion.div
+                              key={location.pathname}
+                              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                            >
+                              <Routes>
                               <Route path="/" element={<HomePage />} />
                               <Route path="/about" element={<AboutPage />} />
                               <Route path="/lp/:slug" element={<LandingPage />} />
@@ -261,7 +281,8 @@ function AppShell() {
                               <Route path="/terms" element={<TermsPage />} />
                               <Route path="/refund-policy" element={<RefundPolicyPage />} />
                               <Route path="*" element={<NotFoundPage />} />
-                            </Routes>
+                              </Routes>
+                            </motion.div>
                           </Suspense>
                         </main>
                         <Footer />
@@ -289,7 +310,9 @@ export default function App() {
         <BrowserRouter>
           <LanguageProvider>
             <SettingsProvider>
-              <AppShell />
+              <SoundProvider>
+                <AppShell />
+              </SoundProvider>
             </SettingsProvider>
           </LanguageProvider>
         </BrowserRouter>

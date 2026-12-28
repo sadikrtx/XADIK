@@ -14,6 +14,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  GhostParallaxWord,
+  InnerScrollProgressBar,
+  MagneticCta,
+  MOTION_EASE,
+  RevealBlock,
+  useIsStaticMotion,
+  WordMaskTitle,
+} from '../components/MotionPrimitives';
+import { SceneBackdrop, TiltGlassFrame } from '../components/PageSceneShell';
 import { PortfolioCard } from '../components/Portfolio';
 import {
   ProjectMedia,
@@ -132,7 +142,7 @@ function InteractiveScreenshotGallery({
           onError={() => setFailedUrls((prev) => ({ ...prev, [activeUrl]: true }))}
           className="block h-full w-full object-cover object-center transition-transform duration-350 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02]"
         />
-        <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/85 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA] backdrop-blur-sm">
+        <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/92 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA]">
           <Expand className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
           <span className="tabular-nums">
             {activeIdx + 1} / {visibleImages.length}
@@ -325,6 +335,7 @@ export function ProjectDetailPage() {
   const { scrollTo } = useSmoothScroll();
   const { openDemoModal } = useDemoBooking();
   const prefersReducedMotion = useReducedMotion();
+  const staticMotion = useIsStaticMotion();
 
   const cachedMatch = useMemo(
     () => projects.find((item) => item.slug === slug && item.active) ?? null,
@@ -563,41 +574,75 @@ export function ProjectDetailPage() {
         : 'grid-cols-1 md:grid-cols-3';
 
   return (
-    <article className="mx-auto w-full max-w-[900px] px-5 pt-[92px] pb-10 sm:pt-[112px] md:pb-16">
-      <StructuredData id="project-detail" data={projectJsonLd} />
-      <div>
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14]">
+      <InnerScrollProgressBar />
+      <SceneBackdrop tone="emerald" grid />
+      <GhostParallaxWord word={project.name.split(/\s+/)[0] || project.name} />
+      <article className="relative z-10 mx-auto w-full max-w-[900px] px-4 pt-[92px] pb-14 sm:px-5 sm:pt-[112px] md:pb-20">
+        <StructuredData id="project-detail" data={projectJsonLd} />
+        <div>
         {/* Top Back Link */}
-        <a
+        <motion.a
           href="#portfolio"
           onClick={(e) => handleAnchorReturn(e, '#portfolio')}
+          initial={staticMotion ? false : { opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: staticMotion ? 0 : 0.34, ease: MOTION_EASE }}
           className="inline-flex min-h-[40px] items-center text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
         >
           {t.portfolio.backToAll}
-        </a>
+        </motion.a>
 
-        {/* Header Block (paints immediately on frame 1) */}
-        <header className="mt-5">
-          <ProjectStatusBadge
-            status={project.status}
-            liveUrl={project.liveUrl}
-            className="mb-4"
+        {/* Giant Editorial Header (paints immediately on frame 1) */}
+        <header className="mt-5 border-b border-white/[0.08] pb-7 sm:pb-9">
+          <motion.div
+            initial={staticMotion ? false : { opacity: 0, scale: 0.94, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: staticMotion ? 0 : 0.38, ease: MOTION_EASE }}
+            className="mb-4 flex flex-wrap items-center gap-3"
+          >
+            <span className="inline-flex items-center gap-2.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+              <span aria-hidden="true" className="h-px w-6 bg-gradient-to-r from-[#2DD4BF] to-[#22D3EE]" />
+              <span>{inferProjectCategory(project)}</span>
+            </span>
+            <ProjectStatusBadge
+              status={project.status}
+              liveUrl={project.liveUrl}
+            />
+          </motion.div>
+
+          <WordMaskTitle
+            text={project.name}
+            as="h1"
+            delay={0.04}
+            className="font-display text-[clamp(2.2rem,5.5vw,3.8rem)] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#F4F1EA] [text-wrap:balance]"
           />
 
-          <h1 className="font-display text-[clamp(2rem,5vw,3rem)] font-extrabold leading-[1.12] text-[#F4F1EA] [text-wrap:balance]">
-            {project.name}
-          </h1>
-
-          <p className="mt-3 text-[18px] leading-[1.6] text-[#9AA7B0]">{tagline}</p>
+          <motion.p
+            initial={staticMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: staticMotion ? 0 : 0.44, delay: staticMotion ? 0 : 0.14, ease: MOTION_EASE }}
+            className="mt-3.5 max-w-[66ch] text-[16.5px] leading-[1.68] text-[#9AA7B0] sm:text-[18.5px]"
+          >
+            {tagline}
+          </motion.p>
 
           {/* Optional Metadata Row (Client/Industry + Timeline + Role) */}
           {metaItems.length > 0 && (
             <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {metaItems.map((meta) => {
+              {metaItems.map((meta, idx) => {
                 const Icon = meta.icon;
                 return (
-                  <div
+                  <motion.div
                     key={meta.key}
-                    className="rounded-[16px] border border-white/[0.06] bg-[#12181F] px-4 py-3.5"
+                    initial={staticMotion ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.38,
+                      delay: staticMotion ? 0 : 0.2 + idx * 0.06,
+                      ease: MOTION_EASE,
+                    }}
+                    className="glass-instrument rounded-[18px] border border-white/[0.09] px-4 py-3.5"
                   >
                     <dt className="flex items-center gap-1.5 text-[12px] font-medium text-[#9AA7B0]">
                       <Icon className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
@@ -606,181 +651,290 @@ export function ProjectDetailPage() {
                     <dd className="font-display mt-1 text-[14.5px] font-semibold text-[#F4F1EA]">
                       {meta.value}
                     </dd>
-                  </div>
+                  </motion.div>
                 );
               })}
             </dl>
           )}
         </header>
 
-        {/* Hero Visual Area (16/9, eager priority load; clickable to open Lightbox if real image exists) */}
-        {heroResolvedImage ? (
-          <button
-            type="button"
-            onClick={() => setLightboxIndex(0)}
-            className="group relative mt-8 block aspect-[16/9] w-full cursor-zoom-in overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-            aria-label={`${project.name} (${t.portfolio.tapToEnlarge})`}
-          >
-            <ProjectMedia name={project.name} imageUrl={heroResolvedImage} priority />
-            <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/80 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA] opacity-90 backdrop-blur-sm transition-opacity group-hover:opacity-100">
-              <Expand className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
-              <span>{t.portfolio.tapToEnlarge}</span>
-            </span>
-          </button>
-        ) : (
-          <div className="mt-8 aspect-[16/9] w-full overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]">
-            <ProjectMedia name={project.name} imageUrl="" priority />
-          </div>
-        )}
+        {/* Hero Visual Area (16/9, eager priority load inside 3D TiltGlassFrame; clickable to open Lightbox if real image exists) */}
+        <motion.div
+          initial={staticMotion ? false : { opacity: 0, y: 18, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: staticMotion ? 0 : 0.5, delay: staticMotion ? 0 : 0.14, ease: MOTION_EASE }}
+          className="relative mt-8"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-4 rounded-[34px] bg-[radial-gradient(circle_at_40%_30%,rgba(45,212,191,0.18)_0%,rgba(16,185,129,0.09)_48%,transparent_76%)] opacity-80"
+          />
+          {heroResolvedImage ? (
+            <TiltGlassFrame
+              maxDeg={6}
+              className="glass-instrument relative overflow-hidden rounded-[24px] border border-white/[0.12] shadow-[0_28px_72px_rgba(0,0,0,0.52)]"
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(0)}
+                className="group relative block min-h-[260px] w-full cursor-zoom-in bg-[#0A0E14] text-left sm:aspect-[16/9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                aria-label={`${project.name} (${t.portfolio.tapToEnlarge})`}
+              >
+                <ProjectMedia
+                  name={project.name}
+                  slug={project.slug}
+                  imageUrl={heroResolvedImage}
+                  category={inferProjectCategory(project)}
+                  chips={features.length > 0 ? features.slice(0, 3) : project.tech.slice(0, 3)}
+                  badgeText={
+                    liveHref
+                      ? t.portfolio.statusLive
+                      : project.status === 'coming-soon'
+                        ? t.portfolio.statusComingSoon
+                        : lang === 'bn'
+                          ? 'কেস স্টাডি'
+                          : 'Case Study'
+                  }
+                  variant="showcase"
+                  priority
+                />
+                <span className="pointer-events-none absolute right-3.5 bottom-3.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.15] bg-[#0B0F14]/92 px-3 py-1.5 text-[12px] font-medium text-[#F4F1EA] opacity-95 transition-opacity group-hover:opacity-100">
+                  <Expand className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
+                  <span>{t.portfolio.tapToEnlarge}</span>
+                </span>
+              </button>
+            </TiltGlassFrame>
+          ) : (
+            <TiltGlassFrame
+              maxDeg={6}
+              className="glass-instrument relative min-h-[320px] w-full overflow-hidden rounded-[24px] border border-white/[0.12] bg-[#0A0E14] shadow-[0_28px_72px_rgba(0,0,0,0.52)] sm:aspect-[16/9]"
+            >
+              <ProjectMedia
+                name={project.name}
+                slug={project.slug}
+                imageUrl=""
+                category={inferProjectCategory(project)}
+                chips={features.length > 0 ? features.slice(0, 3) : project.tech.slice(0, 3)}
+                badgeText={
+                  liveHref
+                    ? t.portfolio.statusLive
+                    : project.status === 'coming-soon'
+                      ? t.portfolio.statusComingSoon
+                      : lang === 'bn'
+                        ? 'কেস স্টাডি'
+                        : 'Case Study'
+                }
+                variant="showcase"
+                priority
+              />
+            </TiltGlassFrame>
+          )}
+        </motion.div>
 
         {/* Description Paragraph */}
-        <p className="mt-8 text-[16px] leading-[1.78] text-[#F4F1EA]/90">{description}</p>
+        <RevealBlock>
+          <p className="mt-8 text-[16px] leading-[1.78] text-[#F4F1EA]/90">{description}</p>
+        </RevealBlock>
 
         {/* Big Metrics Numbers Block (ONLY when owner entered real metrics pairs in Admin) */}
         {metrics.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
-              {t.portfolio.metricsTitle}
-            </h2>
-            <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-              {metrics.map((metric, idx) => (
-                <div
-                  key={`${metric.label}-${idx}`}
-                  className="rounded-[18px] border border-[#2DD4BF]/20 bg-[#12181F] p-5"
-                >
-                  <p className="font-display text-[clamp(1.6rem,3.5vw,2.25rem)] font-extrabold leading-none text-[#2DD4BF] tabular-nums">
-                    {metric.value}
-                  </p>
-                  <p className="mt-2 text-[13.5px] leading-snug text-[#9AA7B0]">{metric.label}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <RevealBlock>
+            <section className="mt-10">
+              <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+                {t.portfolio.metricsTitle}
+              </h2>
+              <div className="mt-4 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+                {metrics.map((metric, idx) => (
+                  <motion.div
+                    key={`${metric.label}-${idx}`}
+                    initial={staticMotion ? false : { opacity: 0, y: 14, scale: 0.96 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.4,
+                      delay: staticMotion ? 0 : idx * 0.06,
+                      ease: MOTION_EASE,
+                    }}
+                    className="glass-instrument rounded-[20px] border border-[#2DD4BF]/25 p-5"
+                  >
+                    <p className="font-display text-[clamp(1.6rem,3.5vw,2.25rem)] font-extrabold leading-none text-[#2DD4BF] tabular-nums">
+                      {metric.value}
+                    </p>
+                    <p className="mt-2 text-[13.5px] leading-snug text-[#9AA7B0]">{metric.label}</p>
+                  </motion.div>
+                ))}
+              </div>
+            </section>
+          </RevealBlock>
         )}
 
         {/* Editorial Case-Study Story: Problem → Solution → Result (ONLY when filled) */}
         {storySteps.length > 0 && (
-          <section className="mt-10">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
-              {t.portfolio.storyEyebrow}
-            </p>
-            <div className="mt-4 space-y-4">
-              {storySteps.map((step) => (
-                <div
-                  key={step.num}
-                  className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-6"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[13px] font-bold text-[#2DD4BF] tabular-nums">
-                      {step.num}
-                    </span>
-                    <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
-                      {step.title}
-                    </h2>
-                  </div>
-                  <p className="mt-3 whitespace-pre-line text-[15.5px] leading-[1.8] text-[#9AA7B0]">
-                    {step.body}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <RevealBlock>
+            <section className="mt-10">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#2DD4BF]">
+                {t.portfolio.storyEyebrow}
+              </p>
+              <div className="mt-4 space-y-4">
+                {storySteps.map((step, idx) => (
+                  <motion.div
+                    key={step.num}
+                    initial={staticMotion ? false : { opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.42,
+                      delay: staticMotion ? 0 : idx * 0.08,
+                      ease: MOTION_EASE,
+                    }}
+                    className="glass-instrument rounded-[22px] border border-white/[0.08] p-5 sm:p-6"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-display inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#2DD4BF]/30 bg-[#2DD4BF]/12 text-[13px] font-bold text-[#2DD4BF] tabular-nums">
+                        {step.num}
+                      </span>
+                      <h2 className="font-display text-[18px] font-bold text-[#F4F1EA]">
+                        {step.title}
+                      </h2>
+                    </div>
+                    <p className="mt-3 whitespace-pre-line text-[15.5px] leading-[1.8] text-[#9AA7B0]">
+                      {step.body}
+                    </p>
+                  </motion.div>
+                ))}
+              </div>
+            </section>
+          </RevealBlock>
         )}
 
         {/* Simple Results Lines Block (backward compatible when owner entered resultsBn/resultsEn) */}
         {results.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
-              {t.portfolio.resultsTitle}
-            </h2>
-            <div className={`mt-4 grid gap-4 ${resultsGridClass}`}>
-              {results.map((item, idx) => (
-                <div
-                  key={`${item}-${idx}`}
-                  className="flex items-start gap-3 rounded-[16px] border border-white/[0.06] bg-[#12181F] p-5"
-                >
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[rgba(45,212,191,0.12)] text-[#2DD4BF]">
-                    <TrendingUp className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <p className="font-display text-[15px] font-semibold leading-snug text-[#F4F1EA]">
-                    {item}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
+          <RevealBlock>
+            <section className="mt-10">
+              <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+                {t.portfolio.resultsTitle}
+              </h2>
+              <div className={`mt-4 grid gap-4 ${resultsGridClass}`}>
+                {results.map((item, idx) => (
+                  <motion.div
+                    key={`${item}-${idx}`}
+                    initial={staticMotion ? false : { opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.38,
+                      delay: staticMotion ? 0 : idx * 0.07,
+                      ease: MOTION_EASE,
+                    }}
+                    className="glass-instrument flex items-start gap-3 rounded-[18px] border border-white/[0.08] p-5"
+                  >
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[rgba(45,212,191,0.12)] text-[#2DD4BF]">
+                      <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <p className="font-display text-[15px] font-semibold leading-snug text-[#F4F1EA]">
+                      {item}
+                    </p>
+                  </motion.div>
+                ))}
+              </div>
+            </section>
+          </RevealBlock>
         )}
 
         {/* Interactive Screenshot Gallery + Lightbox (renders ONLY when gallery images exist in Admin) */}
         {galleryImages.length > 0 && (
-          <InteractiveScreenshotGallery
-            projectName={project.name}
-            images={galleryImages}
-            title={t.portfolio.galleryTitle}
-            tapToEnlargeLabel={t.portfolio.tapToEnlarge}
-            onOpenLightbox={(galleryIdx) => {
-              const targetUrl = galleryImages[galleryIdx];
-              const mapped = lightboxImages.indexOf(targetUrl);
-              setLightboxIndex(mapped >= 0 ? mapped : 0);
-            }}
-          />
+          <RevealBlock>
+            <InteractiveScreenshotGallery
+              projectName={project.name}
+              images={galleryImages}
+              title={t.portfolio.galleryTitle}
+              tapToEnlargeLabel={t.portfolio.tapToEnlarge}
+              onOpenLightbox={(galleryIdx) => {
+                const targetUrl = galleryImages[galleryIdx];
+                const mapped = lightboxImages.indexOf(targetUrl);
+                setLightboxIndex(mapped >= 0 ? mapped : 0);
+              }}
+            />
+          </RevealBlock>
         )}
 
         {/* Features Section */}
         {features.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
-              {t.portfolio.whatsInside}
-            </h2>
-            <ul className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              {features.map((feature) => (
-                <li
-                  key={feature}
-                  className="flex items-start gap-3 rounded-[14px] border border-white/[0.06] bg-[#12181F] px-4 py-3.5 text-[15px] leading-snug text-[#F4F1EA]"
-                >
-                  <Check
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#2DD4BF]"
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                  />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <RevealBlock>
+            <section className="mt-10">
+              <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+                {t.portfolio.whatsInside}
+              </h2>
+              <ul className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                {features.map((feature, idx) => (
+                  <motion.li
+                    key={feature}
+                    initial={staticMotion ? false : { opacity: 0, y: 10 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.34,
+                      delay: staticMotion ? 0 : Math.min(idx, 6) * 0.045,
+                      ease: MOTION_EASE,
+                    }}
+                    className="glass-instrument flex items-start gap-3 rounded-[16px] border border-white/[0.08] px-4 py-3.5 text-[15px] leading-snug text-[#F4F1EA]"
+                  >
+                    <Check
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#2DD4BF]"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                    <span>{feature}</span>
+                  </motion.li>
+                ))}
+              </ul>
+            </section>
+          </RevealBlock>
         )}
 
         {/* Tech Used Row */}
         {project.tech.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
-              {t.portfolio.techUsed}
-            </h2>
-            <div className="mt-4 flex flex-wrap gap-2.5">
-              {project.tech.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-[13px] font-medium text-[#9AA7B0]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </section>
+          <RevealBlock>
+            <section className="mt-10">
+              <h2 className="font-display text-[20px] font-bold text-[#F4F1EA]">
+                {t.portfolio.techUsed}
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {project.tech.map((tag, idx) => (
+                  <motion.span
+                    key={tag}
+                    initial={staticMotion ? false : { opacity: 0, scale: 0.9 }}
+                    whileInView={{ opacity: 1, scale: 1 }}
+                    viewport={{ once: true, amount: 0.12 }}
+                    transition={{
+                      duration: staticMotion ? 0 : 0.3,
+                      delay: staticMotion ? 0 : Math.min(idx, 8) * 0.035,
+                      ease: MOTION_EASE,
+                    }}
+                    className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-[13px] font-medium text-[#9AA7B0]"
+                  >
+                    {tag}
+                  </motion.span>
+                ))}
+              </div>
+            </section>
+          </RevealBlock>
         )}
 
         {/* Action Buttons Row: Live Demo + "এরকম প্রজেক্ট চাই" (opens Demo Booking modal prefilled) + Store Link */}
-        <div className="mt-10 flex flex-wrap items-center gap-3.5 border-t border-white/[0.06] pt-8">
+        <RevealBlock className="mt-10 flex flex-wrap items-center gap-3.5 border-t border-white/[0.06] pt-8">
           {liveHref ? (
-            <a
-              href={liveHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-gradient-accent inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-            >
-              <span>{t.portfolio.viewLiveProject}</span>
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <MagneticCta strength={5}>
+              <a
+                href={liveHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-gradient-accent btn-shine inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_30px_rgba(45,212,191,0.32)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_36px_rgba(45,212,191,0.42)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <span>{t.portfolio.viewLiveProject}</span>
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </MagneticCta>
           ) : project.status === 'coming-soon' ? (
             <span className="inline-flex min-h-[44px] items-center rounded-full border border-[#E9A426]/35 bg-[#E9A426]/10 px-5 py-2.5 text-[14px] font-semibold text-[#E9A426]">
               {t.portfolio.comingSoonNote}
@@ -804,7 +958,7 @@ export function ProjectDetailPage() {
               {t.portfolio.seeInStore}
             </Link>
           )}
-        </div>
+        </RevealBlock>
 
         {/* Related Projects ("আরও প্রজেক্ট") */}
         {relatedProjects.length > 0 && (
@@ -877,6 +1031,7 @@ export function ProjectDetailPage() {
         onClose={() => setLightboxIndex(null)}
         onChangeIndex={setLightboxIndex}
       />
-    </article>
+      </article>
+    </div>
   );
 }

@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmbeddedPaymentPanel } from '../components/EmbeddedPaymentPanel';
 import { setPaymentPanelActive } from '../components/GoogleAnalyticsLoader';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { useGrowth } from '../context/GrowthContext';
@@ -893,25 +894,27 @@ export function CheckoutPage() {
   );
 
   return (
-    <section className="mx-auto w-full max-w-[1000px] px-5 pt-[112px] pb-14 md:pb-24">
-      <div>
-        <Link
-          to="/store"
-          className="inline-flex min-h-[40px] items-center text-[15px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
-        >
-          {t.checkout.backToStore}
-        </Link>
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14]">
+      <SceneBackdrop tone="teal" grid />
+      <section className="relative z-10 mx-auto w-full max-w-[1000px] px-4 pt-[104px] pb-16 sm:px-5 sm:pt-[112px] md:pb-24">
+        <div>
+          <Link
+            to="/store"
+            className="inline-flex min-h-[40px] items-center text-[14.5px] font-medium text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+          >
+            {t.checkout.backToStore}
+          </Link>
 
-        <h1 className="font-display mt-3 text-[clamp(1.75rem,4vw,2.35rem)] font-extrabold leading-tight text-[#F4F1EA]">
-          {t.checkout.pageTitle}
-        </h1>
+          <h1 className="font-display mt-3 text-[clamp(1.85rem,4.2vw,2.65rem)] font-extrabold leading-tight tracking-[-0.025em] text-[#F4F1EA]">
+            {t.checkout.pageTitle}
+          </h1>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 min-[860px]:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] min-[860px]:items-start">
-          {/* Right on desktop (45%), Compact Top Card on mobile */}
-          <aside className="order-1 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 min-[860px]:order-2 min-[860px]:sticky min-[860px]:top-24">
-            <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
-              {t.checkout.summaryTitle}
-            </h2>
+          <div className="mt-8 grid grid-cols-1 gap-6 min-[860px]:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] min-[860px]:items-start">
+            {/* Right on desktop (45%), Compact Top Card on mobile */}
+            <aside className="glass-instrument glass-panel order-1 rounded-[22px] border border-white/[0.1] p-6 min-[860px]:order-2 min-[860px]:sticky min-[860px]:top-24">
+              <h2 className="font-display text-[16px] font-bold text-[#F4F1EA]">
+                {t.checkout.summaryTitle}
+              </h2>
 
             {flashMatch && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#E9A426]/35 bg-[#E9A426]/10 px-3 py-2 text-[12px] font-bold text-[#E9A426]">
@@ -1388,12 +1391,26 @@ export function CheckoutPage() {
                                 setErrors((prev) => ({ ...prev, method: undefined }));
                               }
                             }}
-                            className={`flex min-h-[52px] cursor-pointer items-center justify-center rounded-[14px] p-[14px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+                            className={`relative flex min-h-[52px] cursor-pointer items-center justify-center rounded-[14px] p-[14px] transition-[border-color,background-color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
                               isSelected
-                                ? 'border-2 border-[#2DD4BF] bg-[#2DD4BF]/[0.10]'
+                                ? 'border-2 border-[#2DD4BF] bg-[#2DD4BF]/[0.10] shadow-[0_0_20px_rgba(45,212,191,0.2)]'
                                 : 'border border-white/[0.08] bg-[#0B0F14] hover:border-white/[0.20]'
                             }`}
                           >
+                            <AnimatePresence>
+                              {isSelected && (
+                                <motion.span
+                                  aria-hidden="true"
+                                  initial={{ scale: 0, opacity: 0 }}
+                                  animate={{ scale: 1, opacity: 1 }}
+                                  exit={{ scale: 0, opacity: 0 }}
+                                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                                  className="absolute -right-1.5 -top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#2DD4BF] text-[#0B0F14]"
+                                >
+                                  <Check className="h-3 w-3 stroke-[3]" />
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
                             <span
                               className={`font-display whitespace-nowrap text-[15px] font-bold ${method.brandTextClass}`}
                             >
@@ -1527,6 +1544,7 @@ export function CheckoutPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+      </section>
+    </div>
   );
 }

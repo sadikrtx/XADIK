@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import sadikAboutPhoto from '../assets/images/sadik-about.webp';
 import { NewsletterSignupCard } from '../components/NewsletterSignupCard';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { ProjectMedia } from '../components/ProjectVisual';
 import { FacebookIcon, sanitizeExternalUrl, WhatsAppIcon } from '../components/SocialIcons';
 import { buildArticleJsonLd, StructuredData } from '../components/StructuredData';
@@ -185,10 +186,11 @@ export function BlogPostPage() {
   const authorBio = settings.footerAbout[lang]?.trim() || '';
 
   return (
-    <article className="min-h-screen bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
+    <article className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
+      <SceneBackdrop tone="teal" grid />
       <StructuredData id="blog-article" data={articleJsonLd} />
 
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
         {/* Back link */}
         <div className="mx-auto max-w-[720px]">
           <Link

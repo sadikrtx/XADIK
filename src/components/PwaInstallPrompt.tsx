@@ -24,11 +24,11 @@ export function PwaInstallPrompt() {
     return null;
   }
 
-  // Lift cleanly above bottom safe-area, XADIK AI pill, WhatsApp float, and product sticky buy bar
+  // Lift cleanly above bottom safe-area, XADIK AI pill (left), WhatsApp float (right), and product sticky buy bar
   const isProductPage = pathname.startsWith('/product/');
   const bottomOffsetClass = isProductPage
-    ? 'bottom-[156px] sm:bottom-[92px]'
-    : 'bottom-[calc(env(safe-area-inset-bottom)+84px)] sm:bottom-[92px]';
+    ? 'bottom-[158px] sm:bottom-[98px]'
+    : 'bottom-[calc(env(safe-area-inset-bottom)+88px)] sm:bottom-[98px]';
 
   return (
     <>
@@ -41,7 +41,7 @@ export function PwaInstallPrompt() {
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             transition={{ duration: 0.35, ease: EASE_CURVE }}
-            className={`fixed left-3 right-3 z-40 sm:left-6 sm:right-auto sm:w-[348px] ${bottomOffsetClass}`}
+            className={`fixed left-3 right-3 z-40 sm:left-1/2 sm:right-auto sm:w-[376px] sm:-translate-x-1/2 ${bottomOffsetClass}`}
           >
             <div className="flex items-center gap-2.5 rounded-[18px] border border-white/[0.10] bg-[#12181F]/96 px-3 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.58)] backdrop-blur-md sm:gap-3 sm:rounded-[20px] sm:p-3.5">
               <img

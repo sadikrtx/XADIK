@@ -1,7 +1,20 @@
-import { ArrowRight, ArrowUpDown, Layers, PackageSearch, ReceiptText, RotateCcw, Search, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  ArrowRight,
+  ArrowUpDown,
+  ChevronDown,
+  Layers,
+  PackageSearch,
+  ReceiptText,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HowToBuyStrip } from '../components/HowToBuyStrip';
+import { GhostParallaxWord, MOTION_EASE, useIsStaticMotion } from '../components/MotionPrimitives';
+import { PageSceneHero, SceneBackdrop } from '../components/PageSceneShell';
 import { PaymentProofWall } from '../components/PaymentProofWall';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
@@ -20,16 +33,16 @@ function ProductCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex flex-col overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#12181F]"
+      className="glass-instrument flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08]"
     >
-      <div className="aspect-[4/3] w-full animate-pulse bg-white/[0.04]" />
-      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
-        <div className="h-3 w-20 animate-pulse rounded bg-white/[0.06]" />
-        <div className="h-5 w-3/4 animate-pulse rounded bg-white/[0.08]" />
-        <div className="h-3.5 w-full animate-pulse rounded bg-white/[0.05]" />
-        <div className="mt-auto pt-3">
-          <div className="mb-3 h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
-          <div className="h-10 w-full animate-pulse rounded-[14px] bg-white/[0.07]" />
+      <div className="skeleton-shimmer aspect-[4/3] w-full bg-white/[0.04]" />
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <div className="skeleton-shimmer h-3 w-28 rounded bg-white/[0.06]" />
+        <div className="skeleton-shimmer h-5 w-3/4 rounded bg-white/[0.08]" />
+        <div className="skeleton-shimmer h-3.5 w-full rounded bg-white/[0.05]" />
+        <div className="mt-auto border-t border-white/[0.06] pt-4">
+          <div className="skeleton-shimmer mb-3.5 h-6 w-28 rounded bg-white/[0.07]" />
+          <div className="skeleton-shimmer h-12 w-full rounded-[14px] bg-white/[0.07]" />
         </div>
       </div>
     </div>
@@ -41,10 +54,13 @@ export function StorePage() {
   const { products, loading } = useProducts();
   const { settings } = useSettings();
   const { campaigns, now } = useGrowth();
+  const prefersReducedMotion = useReducedMotion();
+  const staticMotion = useIsStaticMotion();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('popular');
+  const [sortFocused, setSortFocused] = useState(false);
 
   const siteName = settings.siteName?.trim() || 'XADIK';
 
@@ -117,42 +133,39 @@ export function StorePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[84px] pb-20 sm:pt-[96px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
-        {/* Page Header */}
-        <header className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
-          <div className="max-w-[660px]">
-            <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-[#12181F] px-[14px] py-[6px] text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-              {t.store.eyebrow}
-            </span>
-            <h1 className="font-display mt-3.5 text-[clamp(1.95rem,4.6vw,3rem)] font-extrabold leading-[1.12] text-[#F4F1EA] [text-wrap:balance]">
-              {t.store.pageTitle}
-            </h1>
-            <p className="mt-2.5 text-[15px] leading-[1.65] text-[#9AA7B0] sm:text-[16.5px]">
-              {t.store.pageSubtitle}
-            </p>
-          </div>
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[88px] pb-20 sm:pt-[104px] md:pb-28">
+      <SceneBackdrop tone="marigold" grid />
+      <GhostParallaxWord word={lang === 'bn' ? 'স্টোর' : 'STORE'} />
 
-          <Link
-            to="/my-purchases"
-            className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-2 rounded-[14px] border border-white/[0.12] bg-[#12181F] px-4 py-2.5 text-[14px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
-          >
-            <ReceiptText className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
-            <span>{t.store.myPurchasesLink}</span>
-          </Link>
-        </header>
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+        {/* Page Header */}
+        <PageSceneHero
+          eyebrow={t.store.eyebrow}
+          title={t.store.pageTitle}
+          subtitle={t.store.pageSubtitle}
+          tone="marigold"
+          action={
+            <Link
+              to="/my-purchases"
+              className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.15] bg-[#12181F]/92 px-5 py-2.5 text-[14px] font-semibold whitespace-nowrap text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+            >
+              <ReceiptText className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+              <span>{t.store.myPurchasesLink}</span>
+            </Link>
+          }
+        />
 
         {/* How-to-Buy Strip directly under Store page header */}
         <HowToBuyStrip
           hasPricedProducts={products.some((p) => p.price > 0)}
-          className="mb-7"
+          className="mb-8"
         />
 
         {/* Real Payment Proof Strip (automatically hidden when 0 paid orders or disabled) */}
         <PaymentProofWall variant="store" />
 
-        {/* Sticky Toolbar */}
-        <div className="sticky top-[64px] z-30 -mx-4 border-y border-white/[0.06] bg-[#0B0F14]/92 px-4 py-3.5 backdrop-blur-md sm:-mx-5 sm:px-5 min-[900px]:top-[72px]">
+        {/* Sticky Glass Filter Toolbar */}
+        <div className="glass-instrument sticky top-[64px] z-30 -mx-4 border-y border-white/[0.1] bg-[#0B0F14]/96 px-4 py-3.5 shadow-[0_16px_42px_rgba(0,0,0,0.42)] sm:mx-0 sm:rounded-[22px] sm:border sm:px-4 min-[900px]:top-[78px]">
           <div className="flex flex-col gap-3">
             {/* Top row: Search + Sort */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -190,8 +203,10 @@ export function StorePage() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    onFocus={() => setSortFocused(true)}
+                    onBlur={() => setSortFocused(false)}
                     aria-label={t.store.sortLabel}
-                    className="min-h-[44px] w-full cursor-pointer appearance-none rounded-[12px] border border-white/[0.08] bg-[#12181F] py-2.5 pr-8 pl-9 text-[14px] font-medium text-[#F4F1EA] transition-colors duration-200 focus:border-[#2DD4BF] focus:outline-none sm:w-auto sm:min-w-[185px]"
+                    className="min-h-[44px] w-full cursor-pointer appearance-none rounded-[12px] border border-white/[0.08] bg-[#12181F] py-2.5 pr-9 pl-9 text-[14px] font-medium text-[#F4F1EA] transition-[border-color,box-shadow] duration-200 focus:border-[#2DD4BF] focus:shadow-[0_0_0_3px_rgba(45,212,191,0.16)] focus:outline-none sm:w-auto sm:min-w-[192px]"
                   >
                     <option value="popular" className="bg-[#12181F]">
                       {t.store.sortPopular}
@@ -206,13 +221,23 @@ export function StorePage() {
                       {t.store.sortNewest}
                     </option>
                   </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#9AA7B0] transition-transform duration-200 ${
+                      sortFocused ? 'rotate-180 text-[#2DD4BF]' : ''
+                    }`}
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Bottom row: Category chips + Result count */}
+            {/* Bottom row: Segmented Category Controls + Result count */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Categories">
+              <div
+                className="flex flex-wrap items-center gap-1 rounded-[12px] border border-white/[0.07] bg-[#0B0F14]/75 p-1"
+                role="tablist"
+                aria-label="Categories"
+              >
                 {categoryChips.map((chip) => {
                   const active = category === chip.id;
                   return (
@@ -222,20 +247,32 @@ export function StorePage() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setCategory(chip.id)}
-                      className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+                      className={`relative min-h-[40px] cursor-pointer whitespace-nowrap rounded-[9px] px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
                         active
-                          ? 'border-[#2DD4BF] bg-[#2DD4BF]/15 text-[#2DD4BF]'
-                          : 'border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-white/[0.18] hover:text-[#F4F1EA]'
+                          ? 'text-[#2DD4BF]'
+                          : 'text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#F4F1EA]'
                       }`}
                     >
-                      {chip.label}
+                      {active && (
+                        <motion.span
+                          layoutId="store-filter-pill"
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 420, damping: 34 }
+                          }
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-[9px] bg-[#2DD4BF]/18 shadow-[inset_0_0_0_1px_rgba(45,212,191,0.35)]"
+                        />
+                      )}
+                      <span className="relative z-10">{chip.label}</span>
                     </button>
                   );
                 })}
               </div>
 
               <div className="flex items-center text-[13px] text-[#9AA7B0]">
-                <span className="tabular-nums">
+                <span className="font-mono text-[12px] tabular-nums">
                   {t.store.resultsCountTemplate.replace('{count}', String(filteredProducts.length))}
                 </span>
               </div>
@@ -245,10 +282,10 @@ export function StorePage() {
 
         {/* Active Bundle Offers (strictly hidden when none active) */}
         {activeBundles.length > 0 && (
-          <section className="mt-7" aria-label={lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offers'}>
-            <div className="mb-3 flex items-center gap-2">
-              <Layers className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
-              <h2 className="font-display text-[17px] font-extrabold text-[#F4F1EA] sm:text-[19px]">
+          <section className="mt-8" aria-label={lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offers'}>
+            <div className="mb-3.5 flex items-center gap-2">
+              <Layers className="h-4 w-4 text-[#E9A426]" aria-hidden="true" />
+              <h2 className="font-display text-[18px] font-extrabold text-[#F4F1EA] sm:text-[20px]">
                 {lang === 'bn' ? 'বান্ডেল অফার' : 'Bundle Offers'}
               </h2>
             </div>
@@ -261,11 +298,11 @@ export function StorePage() {
                 return (
                   <article
                     key={bundle.campaign.id}
-                    className="flex flex-col justify-between rounded-[20px] border border-[#2DD4BF]/25 bg-[#12181F] p-5"
+                    className="glass-instrument flex flex-col justify-between rounded-[22px] border border-[#E9A426]/25 p-5 sm:p-6"
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-display text-[16.5px] font-bold text-[#F4F1EA]">
+                        <h3 className="font-display text-[17px] font-bold text-[#F4F1EA]">
                           {title || bundle.products.map((p) => p.name).join(' + ')}
                         </h3>
                         {bundle.savingsPercent > 0 && (
@@ -274,21 +311,14 @@ export function StorePage() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
-                        {bundle.products.map((p) => (
-                          <span
-                            key={p.slug}
-                            className="rounded-lg border border-white/[0.08] bg-[#0B0F14] px-2.5 py-1 text-[12px] font-medium text-[#F4F1EA]/90"
-                          >
-                            {p.name}
-                          </span>
-                        ))}
-                      </div>
+                      <p className="mt-2 text-[13px] text-[#9AA7B0]">
+                        {bundle.products.map((p) => p.name).join(' · ')}
+                      </p>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
                       <div className="flex items-baseline gap-2 tabular-nums">
-                        <span className="font-display text-[20px] font-extrabold text-[#E9A426]">
+                        <span className="font-display text-[22px] font-extrabold text-[#E9A426]">
                           {formatTaka(bundle.bundlePrice)}
                         </span>
                         {bundle.originalTotal > bundle.bundlePrice && (
@@ -304,7 +334,7 @@ export function StorePage() {
                       </div>
                       <Link
                         to={`/checkout/${bundle.products[0].slug}?bundle=${encodeURIComponent(bundle.campaign.id)}`}
-                        className="bg-gradient-accent inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] px-4 py-2 text-[13px] font-bold text-[#0B0F14]"
+                        className="bg-gradient-accent inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] px-5 py-2 text-[13.5px] font-bold text-[#0B0F14]"
                       >
                         <span>{lang === 'bn' ? 'বান্ডেল নিন' : 'Get Bundle'}</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -318,16 +348,21 @@ export function StorePage() {
         )}
 
         {/* Product Grid / Skeleton / Empty State */}
-        <section className="mt-7 sm:mt-8" aria-live="polite">
+        <section className="mt-8 sm:mt-9" aria-live="polite">
           {loading && products.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <ProductCardSkeleton key={idx} />
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="mx-auto flex max-w-[460px] flex-col items-center rounded-[20px] border border-white/[0.06] bg-[#12181F] px-6 py-12 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B0F14] text-[#2DD4BF]">
+            <motion.div
+              initial={staticMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: staticMotion ? 0 : 0.35, ease: MOTION_EASE }}
+              className="glass-instrument mx-auto flex max-w-[460px] flex-col items-center rounded-[22px] border border-white/[0.08] px-6 py-12 text-center"
+            >
+              <div className="notfound-float-glow flex h-14 w-14 items-center justify-center rounded-2xl border border-[#2DD4BF]/25 bg-[#0B0F14] text-[#2DD4BF]">
                 <PackageSearch className="h-6 w-6" aria-hidden="true" />
               </div>
               <h2 className="font-display mt-4 text-[19px] font-bold text-[#F4F1EA]">
@@ -337,22 +372,60 @@ export function StorePage() {
                 {t.store.emptySubtitle}
               </p>
               {hasActiveFilters && (
-                <button
+                <motion.button
                   type="button"
                   onClick={resetFilters}
-                  className="mt-5 inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[14px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-5 py-2 text-[14px] font-semibold text-[#2DD4BF] transition-colors duration-200 hover:bg-[#2DD4BF]/20"
+                  whileTap={staticMotion ? undefined : { scale: 0.96 }}
+                  initial={staticMotion ? false : { scale: 0.92, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ duration: staticMotion ? 0 : 0.28, ease: MOTION_EASE }}
+                  className="mt-5 inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[14px] border border-[#2DD4BF]/40 bg-[#2DD4BF]/12 px-5 py-2 text-[14px] font-semibold text-[#2DD4BF] transition-colors duration-200 hover:bg-[#2DD4BF]/20"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>{t.store.resetFilters}</span>
-                </button>
+                </motion.button>
               )}
-            </div>
+            </motion.div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <motion.div
+              layout={!staticMotion}
+              className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
+            >
+              <AnimatePresence mode="popLayout">
+                {filteredProducts.map((product, idx) => (
+                  <motion.div
+                    key={product.id}
+                    layout={!staticMotion}
+                    initial={staticMotion ? false : { opacity: 0, y: 16, scale: 0.97 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                      transition: {
+                        duration: staticMotion ? 0 : 0.42,
+                        delay: staticMotion ? 0 : Math.min(idx, 6) * 0.045,
+                        ease: MOTION_EASE,
+                      },
+                    }}
+                    exit={
+                      staticMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            scale: 0.96,
+                            transition: { duration: 0.22, ease: MOTION_EASE },
+                          }
+                    }
+                    transition={{
+                      layout: { duration: staticMotion ? 0 : 0.38, ease: MOTION_EASE },
+                    }}
+                    className="h-full"
+                  >
+                    <ProductCard product={product} showcase />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
           )}
         </section>
 

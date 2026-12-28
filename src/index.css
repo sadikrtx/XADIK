@@ -58,10 +58,15 @@ button {
 }
 
 .text-gradient-accent {
-  background: linear-gradient(90deg, #2DD4BF 0%, #22D3EE 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #2DD4BF;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .text-gradient-accent {
+    background: linear-gradient(90deg, #2DD4BF 0%, #22D3EE 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 .bg-gradient-accent {
@@ -70,23 +75,29 @@ button {
 
 .hero-grid-pattern {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 44px 44px;
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.hero-static-mesh {
+  background:
+    radial-gradient(ellipse 60% 54% at 74% 44%, rgba(45, 212, 191, 0.16) 0%, rgba(34, 211, 238, 0.07) 42%, transparent 74%),
+    radial-gradient(ellipse 46% 38% at 24% 82%, rgba(34, 211, 238, 0.08) 0%, transparent 72%),
+    radial-gradient(ellipse 30% 26% at 88% 18%, rgba(233, 164, 38, 0.045) 0%, transparent 70%);
 }
 
 @keyframes tealGlowDrift {
   0% {
-    transform: translate3d(-20px, -16px, 0);
+    transform: translate3d(-18px, -14px, 0);
   }
   100% {
-    transform: translate3d(20px, 16px, 0);
+    transform: translate3d(18px, 14px, 0);
   }
 }
 
 .hero-glow-drift {
   animation: tealGlowDrift 20s ease-in-out infinite alternate;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -108,7 +119,6 @@ button {
   display: flex;
   width: max-content;
   animation: skillsMarqueeScroll 30s linear infinite;
-  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -148,7 +158,6 @@ button {
     transparent 100%
   );
   animation: skeletonShimmer 1.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -158,14 +167,19 @@ button {
 }
 
 .brand-x-glossy {
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 45%),
-    linear-gradient(90deg, #2DD4BF 0%, #22D3EE 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #2DD4BF;
   filter: drop-shadow(0 0 14px rgba(45, 212, 191, 0.35));
   transition: filter 0.3s ease;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .brand-x-glossy {
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 45%),
+      linear-gradient(90deg, #2DD4BF 0%, #22D3EE 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 .group:hover .brand-x-glossy,
@@ -174,10 +188,15 @@ button {
 }
 
 .brand-ivory-metallic {
-  background-image: linear-gradient(180deg, #FFFFFF 0%, #F4F1EA 52%, #CFC8B8 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #F4F1EA;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .brand-ivory-metallic {
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #F4F1EA 52%, #CFC8B8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 .brand-logo-x {
@@ -264,17 +283,14 @@ body.admin-active::-webkit-scrollbar,
 
 .voice-orb-ring {
   animation: voiceOrbPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  will-change: transform, opacity;
 }
 
 .voice-orb-ring-fast {
   animation: voiceOrbPulse 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  will-change: transform, opacity;
 }
 
 .voice-orb-breathe {
   animation: voiceOrbBreathe 2.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -343,5 +359,1234 @@ body.admin-active::-webkit-scrollbar,
     color: #0b0f14 !important;
     border: 1px solid #d1d5db !important;
     box-shadow: none !important;
+  }
+}
+
+/* Scroll storytelling reveal choreography — ALWAYS safe (never traps headings invisible when scrolling up) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes storyImageSettle {
+    from {
+      transform: scale(1.06);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  .story-reveal-section.is-revealed img {
+    animation: storyImageSettle 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes headingGentleRise {
+    from {
+      opacity: 0.25;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .story-reveal-section.is-revealed h2 {
+    animation: headingGentleRise 0.58s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+/* Tactile ultra-subtle film grain overlay across every page (zero image download) */
+.xadik-grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Per-scene hue-balanced ambient gradient meshes */
+.scene-mesh-teal {
+  background:
+    radial-gradient(ellipse 64% 48% at 14% 16%, rgba(45, 212, 191, 0.14) 0%, rgba(34, 211, 238, 0.05) 45%, transparent 72%),
+    radial-gradient(ellipse 46% 36% at 86% 80%, rgba(15, 118, 110, 0.12) 0%, transparent 70%);
+}
+
+.scene-mesh-cyan {
+  background:
+    radial-gradient(ellipse 60% 48% at 82% 18%, rgba(34, 211, 238, 0.13) 0%, rgba(14, 165, 233, 0.05) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 36% at 18% 76%, rgba(45, 212, 191, 0.08) 0%, transparent 72%);
+}
+
+.scene-mesh-marigold {
+  background:
+    radial-gradient(ellipse 58% 46% at 50% 8%, rgba(233, 164, 38, 0.13) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 74%),
+    radial-gradient(ellipse 44% 38% at 88% 82%, rgba(233, 164, 38, 0.07) 0%, transparent 70%);
+}
+
+.scene-mesh-emerald {
+  background:
+    radial-gradient(ellipse 62% 48% at 22% 18%, rgba(16, 185, 129, 0.12) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 72%),
+    radial-gradient(ellipse 46% 38% at 82% 72%, rgba(34, 211, 238, 0.08) 0%, transparent 72%);
+}
+
+.scene-mesh-slate {
+  background:
+    radial-gradient(ellipse 64% 52% at 50% 4%, rgba(56, 189, 248, 0.1) 0%, rgba(45, 212, 191, 0.05) 44%, transparent 74%),
+    radial-gradient(ellipse 48% 36% at 12% 84%, rgba(30, 58, 95, 0.14) 0%, transparent 70%);
+}
+
+.scene-mesh-finale {
+  background:
+    radial-gradient(ellipse 72% 56% at 20% 24%, rgba(45, 212, 191, 0.17) 0%, transparent 66%),
+    radial-gradient(ellipse 60% 52% at 82% 74%, rgba(34, 211, 238, 0.15) 0%, transparent 68%),
+    radial-gradient(ellipse 38% 30% at 52% 8%, rgba(233, 164, 38, 0.07) 0%, transparent 70%);
+}
+
+/* Services scene outlined index numbers filling to teal-cyan gradient on expand */
+.service-index-outlined {
+  color: transparent;
+  -webkit-text-stroke: 1.25px rgba(244, 241, 234, 0.34);
+  transition:
+    -webkit-text-stroke-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .service-index-outlined {
+  -webkit-text-stroke-color: rgba(45, 212, 191, 0.72);
+}
+
+.service-index-filled {
+  color: #2DD4BF;
+  -webkit-text-stroke: 0 transparent;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .service-index-filled {
+    background: linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Portfolio gallery giant outlined background numeral */
+.portfolio-index-bg {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(244, 241, 234, 0.16);
+}
+
+/* Xona voice demo CSS waveform bars */
+@keyframes xonaWave {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.xona-wave-bar {
+  transform-origin: center;
+  animation: xonaWave 1.35s ease-in-out infinite;
+}
+
+.xona-wave-paused .xona-wave-bar {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xona-wave-bar {
+    animation: none;
+    transform: scaleY(0.5);
+    opacity: 0.6;
+  }
+}
+
+/* Universal premium card surface + inner specular highlight + gradient border hover (NO GPU backdrop-blur on cards/lists) */
+.store-card-shell,
+.glass-panel {
+  position: relative;
+  background: linear-gradient(168deg, rgba(22, 31, 41, 0.94) 0%, rgba(12, 17, 24, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 36px rgba(0, 0, 0, 0.36);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.store-card-shell::before,
+.glass-panel-hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(233, 164, 38, 0.45) 0%,
+    rgba(45, 212, 191, 0.48) 48%,
+    rgba(34, 211, 238, 0.16) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-panel-teal::before {
+  background: linear-gradient(
+    135deg,
+    rgba(45, 212, 191, 0.58) 0%,
+    rgba(34, 211, 238, 0.34) 55%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .store-card-shell:hover,
+  .glass-panel-hover:hover {
+    transform: translate3d(0, -4px, 0);
+  }
+
+  .store-card-shell:hover::before,
+  .glass-panel-hover:hover::before {
+    opacity: 1;
+  }
+}
+
+.glass-instrument {
+  background: linear-gradient(162deg, rgba(21, 29, 39, 0.96) 0%, rgba(11, 16, 23, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 24px 60px rgba(0, 0, 0, 0.46),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.glass-specular-glare {
+  background: radial-gradient(
+    circle 260px at var(--glare-x, 50%) var(--glare-y, 35%),
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(45, 212, 191, 0.06) 36%,
+    transparent 72%
+  );
+  transition: opacity 260ms ease;
+}
+
+.xadik-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 4px rgba(45, 212, 191, 0.36),
+    0 0 16px rgba(45, 212, 191, 0.45);
+}
+
+.xadik-range:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 4px rgba(45, 212, 191, 0.36),
+    0 0 16px rgba(45, 212, 191, 0.45);
+}
+
+/* Subtle contact form validation/error shake */
+@keyframes formErrorShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20%,
+  60% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  40%,
+  80% {
+    transform: translate3d(5px, 0, 0);
+  }
+}
+
+.form-error-shake {
+  animation: formErrorShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-error-shake,
+  .story-reveal-section.is-revealed img,
+  .story-reveal-section.is-revealed h2 {
+    animation: none;
+  }
+
+  .store-card-shell:hover,
+  .glass-panel-hover:hover {
+    transform: none;
+  }
+}
+
+/* =====================================================================
+ * PROMPT 39 — Unified motion system (transform/opacity/filter, 60fps)
+ * ===================================================================== */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --xadik-scroll-pct: 0;
+}
+
+/* Crisp teal-cyan gradient text (zero repainted background-position animation, solid fallback) */
+.text-gradient-shift {
+  color: #2DD4BF;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .text-gradient-shift {
+    background-image: linear-gradient(95deg, #2DD4BF 0%, #22D3EE 52%, #5EEAD4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Diagonal specular shine sweep on CTAs, Buy buttons, and brand wordmark */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    transparent 74%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 620ms var(--ease-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-shine:hover::after,
+  .btn-shine:focus-visible::after {
+    transform: translate3d(120%, 0, 0);
+  }
+}
+
+/* Subtle compositor-safe logo X brightness/scale feedback on hover */
+.brand-wordmark-link:hover .brand-x-glossy,
+.group:hover .brand-x-glossy {
+  opacity: 0.92;
+}
+
+/* Organic gentle floats (Hero portrait & Live Demo phone) */
+@keyframes gentleFloatY {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.portrait-float {
+  animation: gentleFloatY 6.8s ease-in-out infinite;
+}
+
+.phone-float {
+  animation: gentleFloatY 5.8s ease-in-out infinite;
+}
+
+/* Drifting ambient glow orbs (subtle, never neon blowout) */
+@keyframes ambientOrbDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes ambientOrbDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 20px, 0) scale(1.08);
+  }
+}
+
+.ambient-orb-drift-a {
+  animation: ambientOrbDriftA 14s ease-in-out infinite;
+}
+
+.ambient-orb-drift-b {
+  animation: ambientOrbDriftB 17s ease-in-out infinite;
+}
+
+/* Giant outlined ghost background typography behind key scenes (no permanent will-change) */
+.ghost-word-bg {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(244, 241, 234, 0.055);
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: 0.08em;
+  line-height: 0.9;
+}
+
+/* Chart bar rise animation inside Live Demo phone mock */
+@keyframes chartBarRise {
+  0% {
+    transform: scaleY(0.14);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 0.86;
+  }
+}
+
+.chart-bar-rise {
+  transform-origin: bottom center;
+  animation: chartBarRise 680ms var(--ease-spring) backwards;
+}
+
+/* Demo CTA gentle pulse ring */
+@keyframes demoPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  75%,
+  100% {
+    transform: scale(1.06, 1.32);
+    opacity: 0;
+  }
+}
+
+.demo-cta-pulse::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid rgba(45, 212, 191, 0.65);
+  pointer-events: none;
+  animation: demoPulseRing 2.6s var(--ease-spring) infinite;
+}
+
+/* Wishlist heart burst ring */
+@keyframes heartBurstRing {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.heart-burst-ring {
+  animation: heartBurstRing 420ms var(--ease-spring) forwards;
+}
+
+/* Status beacon dot gentle pulse */
+@keyframes statusBeaconPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.status-dot-pulse {
+  position: relative;
+}
+
+.status-dot-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.55;
+  animation: statusBeaconPulse 2.2s var(--ease-spring) infinite;
+}
+
+/* 404 numeral smooth float (transform only; static glow avoids filter repaint) */
+@keyframes notFoundFloatGlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.notfound-float-glow {
+  filter: drop-shadow(0 0 24px rgba(45, 212, 191, 0.28));
+  animation: notFoundFloatGlow 4.6s ease-in-out infinite;
+}
+
+/* Footer link slide underline */
+.footer-link-slide {
+  position: relative;
+}
+
+.footer-link-slide::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: linear-gradient(90deg, #2DD4BF, #22D3EE);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 240ms var(--ease-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer-link-slide:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+/* Marquee pause on touch/press too */
+.skills-marquee-wrapper:active .skills-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Off-screen & background-tab pause rules (Prompt 40 v2) */
+.is-offscreen,
+.is-offscreen::before,
+.is-offscreen::after,
+html.xadik-tab-hidden .portrait-float,
+html.xadik-tab-hidden .phone-float,
+html.xadik-tab-hidden .ambient-orb-drift-a,
+html.xadik-tab-hidden .ambient-orb-drift-b,
+html.xadik-tab-hidden .skills-marquee-track,
+html.xadik-tab-hidden .demo-cta-pulse::before,
+html.xadik-tab-hidden .status-dot-pulse::after,
+html.xadik-tab-hidden .notfound-float-glow,
+html.xadik-tab-hidden .hero-glow-drift,
+html.xadik-tab-hidden .voice-orb-ring,
+html.xadik-tab-hidden .voice-orb-ring-fast,
+html.xadik-tab-hidden .voice-orb-breathe {
+  animation-play-state: paused !important;
+}
+
+/* Automatic Lite Mode (low-power / save-data / sustained <45fps / reduced motion)
+ * Keeps every section premium & visible; slows marquee, disables heavy floats/orbs/pulses */
+html.xadik-lite-mode .portrait-float,
+html.xadik-lite-mode .phone-float,
+html.xadik-lite-mode .ambient-orb-drift-a,
+html.xadik-lite-mode .ambient-orb-drift-b,
+html.xadik-lite-mode .hero-glow-drift,
+html.xadik-lite-mode .demo-cta-pulse::before,
+html.xadik-lite-mode .status-dot-pulse::after,
+html.xadik-lite-mode .notfound-float-glow,
+html.xadik-lite-mode .voice-orb-ring,
+html.xadik-lite-mode .voice-orb-ring-fast,
+html.xadik-lite-mode .voice-orb-breathe {
+  animation: none !important;
+}
+
+html.xadik-lite-mode .skills-marquee-track {
+  animation-duration: 52s;
+}
+
+html.xadik-lite-mode .xadik-grain-overlay {
+  display: none;
+}
+
+/* Global reduced-motion kill switch — every element stays static & crisp */
+@media (prefers-reduced-motion: reduce) {
+  .portrait-float,
+  .phone-float,
+  .ambient-orb-drift-a,
+  .ambient-orb-drift-b,
+  .chart-bar-rise,
+  .demo-cta-pulse::before,
+  .heart-burst-ring,
+  .status-dot-pulse::after,
+  .notfound-float-glow {
+    animation: none !important;
+  }
+
+  .btn-shine::after,
+  .footer-link-slide::after,
+  .quote-card-shine::after,
+  .quote-shine-loop::after {
+    transition: none !important;
+    display: none;
+  }
+}
+
+/* Quote Builder (Prompt 41 v2) — compositor-only transform/opacity motion */
+@keyframes quoteOrbDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(34px, -22px, 0) scale(1.07);
+  }
+}
+
+@keyframes quoteOrbDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-30px, 24px, 0) scale(1.08);
+  }
+}
+
+.quote-orb-drift-a {
+  animation: quoteOrbDriftA 18s ease-in-out infinite;
+}
+
+.quote-orb-drift-b {
+  animation: quoteOrbDriftB 18s ease-in-out infinite;
+}
+
+@keyframes quoteNodePulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  75%,
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.quote-node-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(45, 212, 191, 0.72);
+  pointer-events: none;
+  animation: quoteNodePulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.quote-card-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.quote-card-shine::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(45, 212, 191, 0.12) 52%,
+    transparent 64%
+  );
+  transform: translate3d(-120%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quote-card-shine:hover::after {
+    transform: translate3d(120%, 0, 0);
+  }
+}
+
+@keyframes quoteShineLoop {
+  0%,
+  72% {
+    transform: translate3d(-135%, 0, 0);
+  }
+  100% {
+    transform: translate3d(135%, 0, 0);
+  }
+}
+
+.quote-shine-loop {
+  position: relative;
+  overflow: hidden;
+}
+
+.quote-shine-loop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 68%
+  );
+  transform: translate3d(-135%, 0, 0);
+  animation: quoteShineLoop 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+html.xadik-tab-hidden .quote-orb-drift-a,
+html.xadik-tab-hidden .quote-orb-drift-b,
+html.xadik-tab-hidden .quote-node-pulse::after,
+html.xadik-tab-hidden .quote-shine-loop::after {
+  animation-play-state: paused !important;
+}
+
+html.xadik-lite-mode .quote-orb-drift-a,
+html.xadik-lite-mode .quote-orb-drift-b,
+html.xadik-lite-mode .quote-node-pulse::after,
+html.xadik-lite-mode .quote-shine-loop::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-orb-drift-a,
+  .quote-orb-drift-b,
+  .quote-node-pulse::after,
+  .quote-shine-loop::after,
+  .panel-glow-spin,
+  .heart-burst-dot {
+    animation: none !important;
+  }
+}
+
+/* Inner pages (Prompt 42 v2): 6-dot wishlist burst + slow rotating visual panel ring */
+@keyframes heartBurstDot {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.4);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dot-x, 0px), var(--dot-y, -20px), 0) scale(0.15);
+    opacity: 0;
+  }
+}
+
+.heart-burst-dot {
+  animation: heartBurstDot 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes panelGlowSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.panel-glow-spin {
+  animation: panelGlowSpin 26s linear infinite;
+}
+
+html.xadik-tab-hidden .panel-glow-spin,
+html.xadik-lite-mode .panel-glow-spin {
+  animation: none !important;
+}
+
+/* =====================================================================
+ * PROMPT 43 v2 — Live Demo Phone & Xona Voice Scene (transform/opacity only)
+ * ===================================================================== */
+
+@keyframes phoneFloat6s {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.phone-float-6s {
+  animation: phoneFloat6s 6s ease-in-out infinite;
+}
+
+@keyframes demoOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes demoOrbitSpinRev {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.demo-orbit-ring-a {
+  animation: demoOrbitSpin 32s linear infinite;
+}
+
+.demo-orbit-ring-b {
+  animation: demoOrbitSpinRev 44s linear infinite;
+}
+
+/* Gentle continuous chart bar breath inside Live Demo phone mock (scaleY only) */
+@keyframes demoBarLoop {
+  0%,
+  100% {
+    transform: scaleY(0.76);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.demo-bar-loop {
+  transform-origin: bottom center;
+  animation: demoBarLoop 2.8s ease-in-out infinite;
+}
+
+.demo-loop-paused,
+.demo-loop-paused .demo-bar-loop,
+.demo-loop-paused .xona-wave-bar-live,
+.demo-loop-paused .xona-concentric-ring,
+.demo-loop-paused .xona-orb-core,
+.demo-loop-paused .xona-avatar-ring {
+  animation-play-state: paused !important;
+}
+
+/* Floating payment mini chips gentle bob */
+@keyframes chipFloatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.demo-chip-float {
+  animation: chipFloatSlow 5.4s ease-in-out infinite;
+}
+
+/* Xona Voice Orb 3 concentric pulse rings + core shimmer */
+@keyframes xonaConcentricPulse {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.58;
+  }
+  75% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.xona-concentric-ring {
+  animation: xonaConcentricPulse 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.xona-concentric-ring-active {
+  animation: xonaConcentricPulse 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes xonaOrbFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) scale(1.035);
+  }
+}
+
+.xona-orb-core {
+  animation: xonaOrbFloat 4.2s ease-in-out infinite;
+}
+
+@keyframes xonaAvatarPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  80%,
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.xona-avatar-ring::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(45, 212, 191, 0.72);
+  pointer-events: none;
+  animation: xonaAvatarPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* 28-bar Xona waveform (transform: scaleY ONLY — zero layout thrash) */
+@keyframes xonaWaveIdle {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(0.68);
+    opacity: 0.85;
+  }
+}
+
+@keyframes xonaWaveStrong {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.68;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.xona-wave-bar-live {
+  transform-origin: center center;
+  animation: xonaWaveIdle 1.6s ease-in-out infinite;
+}
+
+.xona-wave-active .xona-wave-bar-live {
+  animation-name: xonaWaveStrong;
+  animation-duration: 0.78s;
+}
+
+.xona-wave-mini-bar {
+  transform-origin: center center;
+  animation: xonaWaveIdle 1.2s ease-in-out infinite;
+}
+
+/* Pause / disable rules for tab hidden, Lite Mode, and reduced motion */
+html.xadik-tab-hidden .phone-float-6s,
+html.xadik-tab-hidden .demo-orbit-ring-a,
+html.xadik-tab-hidden .demo-orbit-ring-b,
+html.xadik-tab-hidden .demo-bar-loop,
+html.xadik-tab-hidden .demo-chip-float,
+html.xadik-tab-hidden .xona-concentric-ring,
+html.xadik-tab-hidden .xona-concentric-ring-active,
+html.xadik-tab-hidden .xona-orb-core,
+html.xadik-tab-hidden .xona-avatar-ring::after,
+html.xadik-tab-hidden .xona-wave-bar-live,
+html.xadik-tab-hidden .xona-wave-mini-bar {
+  animation-play-state: paused !important;
+}
+
+html.xadik-lite-mode .phone-float-6s,
+html.xadik-lite-mode .demo-orbit-ring-a,
+html.xadik-lite-mode .demo-orbit-ring-b,
+html.xadik-lite-mode .demo-bar-loop,
+html.xadik-lite-mode .demo-chip-float,
+html.xadik-lite-mode .xona-concentric-ring,
+html.xadik-lite-mode .xona-concentric-ring-active,
+html.xadik-lite-mode .xona-orb-core,
+html.xadik-lite-mode .xona-avatar-ring::after,
+html.xadik-lite-mode .xona-wave-bar-live,
+html.xadik-lite-mode .xona-wave-mini-bar {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-float-6s,
+  .demo-orbit-ring-a,
+  .demo-orbit-ring-b,
+  .demo-bar-loop,
+  .demo-chip-float,
+  .xona-concentric-ring,
+  .xona-concentric-ring-active,
+  .xona-orb-core,
+  .xona-avatar-ring::after,
+  .xona-wave-bar-live,
+  .xona-wave-mini-bar {
+    animation: none !important;
+  }
+
+  .xona-wave-bar-live,
+  .xona-wave-mini-bar {
+    transform: scaleY(0.45);
+    opacity: 0.65;
+  }
+}
+
+/* =====================================================================
+ * PROMPT 44 v2 — ROI Calculator Custom Glass Slider (22px thumb)
+ * ===================================================================== */
+.xadik-roi-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  outline: none;
+}
+
+.xadik-roi-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.xadik-roi-range::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.xadik-roi-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, 0.92) 0%, rgba(153, 246, 228, 0.92) 45%, rgba(45, 212, 191, 0.95) 100%);
+  border: 2px solid #0B0F14;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.28), 0 4px 14px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+
+.xadik-roi-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, 0.92) 0%, rgba(153, 246, 228, 0.92) 45%, rgba(45, 212, 191, 0.95) 100%);
+  border: 2px solid #0B0F14;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.28), 0 4px 14px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+
+.xadik-roi-range:hover::-webkit-slider-thumb,
+.xadik-roi-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.4), 0 0 18px rgba(45, 212, 191, 0.52);
+}
+
+.xadik-roi-range:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.15);
+  box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.45), 0 0 22px rgba(45, 212, 191, 0.62);
+}
+
+.xadik-roi-range:hover::-moz-range-thumb,
+.xadik-roi-range:focus-visible::-moz-range-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.4), 0 0 18px rgba(45, 212, 191, 0.52);
+}
+
+.xadik-roi-range:active::-moz-range-thumb {
+  cursor: grabbing;
+  transform: scale(1.15);
+  box-shadow: 0 0 0 5px rgba(34, 211, 238, 0.45), 0 0 22px rgba(45, 212, 191, 0.62);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xadik-roi-range::-webkit-slider-thumb,
+  .xadik-roi-range::-moz-range-thumb {
+    transition: none;
+  }
+  .xadik-roi-range:hover::-webkit-slider-thumb,
+  .xadik-roi-range:active::-webkit-slider-thumb,
+  .xadik-roi-range:hover::-moz-range-thumb,
+  .xadik-roi-range:active::-moz-range-thumb {
+    transform: none;
+  }
+}
+
+/* =====================================================================
+ * PROMPT 45 v2 — Store Card Lift (-6px), Shadow Pseudo Layer & Panel Shine
+ * ===================================================================== */
+.store-card-v2 {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease;
+}
+
+.store-card-v2::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62), 0 0 28px rgba(45, 212, 191, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: -1;
+}
+
+.store-panel-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 26%,
+    rgba(255, 255, 255, 0.16) 49%,
+    rgba(45, 212, 191, 0.12) 54%,
+    transparent 74%
+  );
+  transform: translate3d(-125%, 0, 0);
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .store-card-v2:hover {
+    transform: translate3d(0, -6px, 0);
+  }
+
+  .store-card-v2:hover::after {
+    opacity: 1;
+  }
+
+  .store-card-v2:hover .store-panel-shine::after {
+    transform: translate3d(125%, 0, 0);
+  }
+}
+
+.store-card-v2:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-card-v2:hover,
+  .store-card-v2:active {
+    transform: none;
+  }
+  .store-panel-shine::after {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * PROMPT 46 v2 — About Portrait Border Breathe & Skill Sweep
+ * ===================================================================== */
+@keyframes aboutBorderBreathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.about-border-breathe {
+  animation: aboutBorderBreathe 4.6s ease-in-out infinite;
+}
+
+.about-skill-pill {
+  position: relative;
+  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, color 200ms ease;
+}
+
+.about-skill-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, rgba(45, 212, 191, 0.16) 0%, rgba(34, 211, 238, 0.12) 100%);
+  transform: translate3d(-101%, 0, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .about-skill-pill:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+  .about-skill-pill:hover::before {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html.xadik-tab-hidden .about-border-breathe {
+  animation-play-state: paused !important;
+}
+
+html.xadik-lite-mode .about-border-breathe {
+  animation: none !important;
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-border-breathe {
+    animation: none !important;
+    opacity: 0.65;
+  }
+  .about-skill-pill:hover {
+    transform: none;
+  }
+  .about-skill-pill::before {
+    display: none;
+  }
+}
+
+/* Navbar ambient music equalizer bars (compositor transform only) */
+@keyframes musicEqBar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.music-eq-bar {
+  transform-origin: bottom center;
+  animation: musicEqBar 0.95s ease-in-out infinite;
+  will-change: transform;
+}
+
+.music-eq-bar:nth-child(2) {
+  animation-duration: 0.78s;
+  animation-delay: -0.28s;
+}
+
+.music-eq-bar:nth-child(3) {
+  animation-duration: 1.08s;
+  animation-delay: -0.52s;
+}
+
+html.xadik-tab-hidden .music-eq-bar {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-eq-bar {
+    animation: none !important;
+    transform: scaleY(0.75);
   }
 }

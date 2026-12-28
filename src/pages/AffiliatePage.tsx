@@ -10,6 +10,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { MOTION_EASE, RevealBlock, useIsStaticMotion, WordMaskTitle } from '../components/MotionPrimitives';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { useSeo } from '../hooks/useSeo';
@@ -26,6 +28,7 @@ export function AffiliatePage() {
   const { lang } = useLanguage();
   const { settings } = useSettings();
   const prefersReducedMotion = useReducedMotion();
+  const staticMotion = useIsStaticMotion();
 
   const siteName = settings.siteName?.trim() || 'XADIK';
   const refCfg = settings.referralSettings ?? DEFAULT_REFERRAL_SETTINGS;
@@ -84,24 +87,30 @@ export function AffiliatePage() {
         ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[92px] pb-24 sm:pt-[108px]">
-      <div className="mx-auto w-full max-w-[1040px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[92px] pb-24 sm:pt-[108px]">
+      <SceneBackdrop tone="marigold" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1040px] px-4 sm:px-5">
         <motion.header
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          initial={prefersReducedMotion ? false : { opacity: 0.45, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: EASE_CURVE }}
-          className="max-w-[720px]"
+          className="max-w-[740px]"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#12181F] px-3.5 py-1.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#2DD4BF]">
-            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+          <p className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] uppercase text-[#E9A426]">
+            <span aria-hidden="true" className="h-px w-5 bg-[#E9A426]/60" />
             <span>{lang === 'bn' ? 'অ্যাফিলিয়েট প্রোগ্রাম' : 'Affiliate Program'}</span>
-          </span>
+          </p>
 
-          <h1 className="font-display mt-4 text-[clamp(1.9rem,4.5vw,2.75rem)] font-extrabold leading-[1.14] tracking-[-0.02em] text-[#F4F1EA]">
-            {lang === 'bn'
-              ? 'শেয়ার করুন, রেফার করুন এবং পোর্টাল থেকে আয় ট্র্যাক করুন'
-              : 'Share Digital Products & Track Referrals in One Place'}
-          </h1>
+          <WordMaskTitle
+            text={
+              lang === 'bn'
+                ? 'শেয়ার করুন, রেফার করুন এবং পোর্টাল থেকে আয় ট্র্যাক করুন'
+                : 'Share Digital Products & Track Referrals in One Place'
+            }
+            as="h1"
+            delay={0.04}
+            className="font-display mt-3.5 text-[clamp(1.95rem,4.6vw,3.1rem)] font-extrabold leading-[1.12] tracking-[-0.025em] text-[#F4F1EA] [text-wrap:balance]"
+          />
 
           <p className="mt-3 text-[15.5px] leading-[1.7] text-[#9AA7B0]">
             {lang === 'bn'
@@ -126,29 +135,48 @@ export function AffiliatePage() {
           </div>
         </motion.header>
 
-        {/* 3-Step Guide */}
-        <section className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {steps.map((step) => {
-            const Icon = step.icon;
-            return (
-              <div
-                key={step.title}
-                className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6"
-              >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[#2DD4BF]">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="font-display mt-4 text-[17px] font-bold text-[#F4F1EA]">
-                  {step.title}
-                </h2>
-                <p className="mt-2 text-[14px] leading-[1.65] text-[#9AA7B0]">{step.desc}</p>
-              </div>
-            );
-          })}
+        {/* 3-Step Guide with animated connecting line */}
+        <section className="relative mt-12">
+          <motion.span
+            aria-hidden="true"
+            initial={staticMotion ? false : { scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: staticMotion ? 0 : 0.72, ease: MOTION_EASE }}
+            className="pointer-events-none absolute top-[44px] right-[16%] left-[16%] hidden h-[2px] origin-left rounded-full bg-gradient-to-r from-[#2DD4BF]/50 via-[#22D3EE]/45 to-[#E9A426]/45 md:block"
+          />
+          <div className="relative z-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {steps.map((step, idx) => {
+              const Icon = step.icon;
+              return (
+                <motion.div
+                  key={step.title}
+                  initial={staticMotion ? false : { opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.14 }}
+                  transition={{
+                    duration: staticMotion ? 0 : 0.42,
+                    delay: staticMotion ? 0 : idx * 0.09,
+                    ease: MOTION_EASE,
+                  }}
+                  className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#2DD4BF]/25"
+                >
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#2DD4BF]/25 bg-[#2DD4BF]/10 text-[#2DD4BF]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <h2 className="font-display mt-4 text-[17px] font-bold text-[#F4F1EA]">
+                    {step.title}
+                  </h2>
+                  <p className="mt-2 text-[14px] leading-[1.65] text-[#9AA7B0]">{step.desc}</p>
+                </motion.div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Honest Owner-Configured Rates Card (never invents percentages if owner hasn't set any) */}
-        <section className="mt-8 rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 sm:p-7">
+        <RevealBlock className="mt-8">
+          <section className="rounded-[20px] border border-white/[0.06] bg-[#12181F] p-6 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-[19px] font-bold text-[#F4F1EA]">
@@ -241,6 +269,7 @@ export function AffiliatePage() {
             </span>
           </div>
         </section>
+        </RevealBlock>
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import sadikAboutAvif from '../assets/images/sadik-about.avif';
 import sadikAboutPhoto from '../assets/images/sadik-about.webp';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { SocialRow, sanitizeExternalUrl } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
@@ -96,8 +97,9 @@ export function AboutPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[106px] md:pb-28">
-      <div className="mx-auto w-full max-w-[1120px] px-4 sm:px-5">
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14] pt-[92px] pb-20 sm:pt-[106px] md:pb-28">
+      <SceneBackdrop tone="teal" grid />
+      <div className="relative z-10 mx-auto w-full max-w-[1120px] px-4 sm:px-5">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#9AA7B0] transition-colors hover:text-[#2DD4BF]"
@@ -107,7 +109,7 @@ export function AboutPage() {
         </Link>
 
         {/* Hero / Intro */}
-        <section className="mt-6 grid grid-cols-1 items-center gap-8 rounded-[24px] border border-white/[0.06] bg-[#12181F] p-5 sm:p-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-10">
+        <section className="glass-instrument glass-panel mt-6 grid grid-cols-1 items-center gap-8 rounded-[26px] border border-white/[0.1] p-5 sm:p-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-10">
           <div className="mx-auto aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#0B0F14]">
             <picture className="block h-full w-full">
               {imgSrc === sadikAboutPhoto && (

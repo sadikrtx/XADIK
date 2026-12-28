@@ -809,11 +809,11 @@ export function Testimonials() {
           <motion.div
             role="status"
             aria-live="polite"
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
             transition={{ duration: 0.25, ease: EASE_CURVE }}
-            className="fixed bottom-5 left-1/2 z-[90] flex w-[min(calc(100vw-32px),380px)] -translate-x-1/2 items-center gap-3 rounded-[16px] border border-[rgba(45,212,191,0.35)] bg-[#12181F] px-4 py-3 text-[14px] font-medium text-[#F4F1EA] shadow-[0_18px_48px_rgba(0,0,0,0.55)] sm:right-6 sm:left-auto sm:w-auto sm:translate-x-0"
+            className="fixed top-[78px] left-1/2 z-[90] flex w-[min(calc(100vw-32px),380px)] -translate-x-1/2 items-center gap-3 rounded-[16px] border border-[rgba(45,212,191,0.35)] bg-[#12181F]/96 px-4 py-3 text-[14px] font-medium text-[#F4F1EA] shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-md min-[900px]:top-[88px] sm:right-6 sm:left-auto sm:w-auto sm:translate-x-0"
           >
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(45,212,191,0.16)] text-[#2DD4BF]">
               <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />

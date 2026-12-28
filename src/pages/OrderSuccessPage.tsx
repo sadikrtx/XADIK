@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Check, Clock, Copy, Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { SceneBackdrop } from '../components/PageSceneShell';
 import { ReferralShareCard } from '../components/ReferralShareCard';
 import { sanitizeExternalUrl } from '../components/SocialIcons';
 import { useLanguage } from '../context/LanguageContext';
@@ -46,9 +47,9 @@ async function copyTextSafe(value: string): Promise<boolean> {
 function TealCheckCircle({ reducedMotion }: { reducedMotion: boolean | null }) {
   return (
     <motion.div
-      initial={reducedMotion ? false : { scale: 0.8, opacity: 0 }}
+      initial={reducedMotion ? false : { scale: 0.82, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ duration: 0.45, ease: EASE_CURVE }}
+      transition={{ duration: 0.36, ease: EASE_CURVE }}
       className="mx-auto flex h-16 w-16 items-center justify-center"
     >
       <svg
@@ -59,20 +60,26 @@ function TealCheckCircle({ reducedMotion }: { reducedMotion: boolean | null }) {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <circle
+        <motion.circle
           cx="32"
           cy="32"
           r="30"
           fill="rgba(45, 212, 191, 0.12)"
           stroke="#2DD4BF"
           strokeWidth="2.5"
+          initial={reducedMotion ? false : { pathLength: 0, opacity: 0.4 }}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={{ duration: reducedMotion ? 0 : 0.48, ease: EASE_CURVE }}
         />
-        <path
+        <motion.path
           d="M21 33L28.5 40.5L43.5 24.5"
           stroke="#2DD4BF"
           strokeWidth="3.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          initial={reducedMotion ? false : { pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={{ duration: reducedMotion ? 0 : 0.36, delay: reducedMotion ? 0 : 0.28, ease: EASE_CURVE }}
         />
       </svg>
     </motion.div>
@@ -201,13 +208,15 @@ export function OrderSuccessPage() {
   const displayDate = formatOrderDate(order.paidAt || order.createdAt, lang);
 
   return (
-    <section className="mx-auto w-full max-w-[720px] px-5 pt-[112px] pb-14 md:pb-24">
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: EASE_CURVE }}
-        className="space-y-6"
-      >
+    <div className="relative min-h-screen overflow-x-clip bg-[#0B0F14]">
+      <SceneBackdrop tone="emerald" grid />
+      <section className="relative z-10 mx-auto w-full max-w-[740px] px-4 pt-[108px] pb-16 sm:px-5 sm:pt-[116px] md:pb-24">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0.45, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, ease: EASE_CURVE }}
+          className="space-y-6"
+        >
         {/* Top Status Header */}
         <header className="text-center">
           {isConfirmed && (
@@ -445,6 +454,7 @@ export function OrderSuccessPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+      </section>
+    </div>
   );
 }
