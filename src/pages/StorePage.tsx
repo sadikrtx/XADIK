@@ -137,7 +137,7 @@ export function StorePage() {
       <SceneBackdrop tone="marigold" grid />
       <GhostParallaxWord word={lang === 'bn' ? 'স্টোর' : 'STORE'} />
 
-      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5">
         {/* Page Header */}
         <PageSceneHero
           eyebrow={t.store.eyebrow}

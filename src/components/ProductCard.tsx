@@ -234,7 +234,7 @@ export function ProductCard({
       </div>
 
       {/* Body */}
-      <div className={`flex flex-1 flex-col ${showcase ? 'p-5 sm:p-6' : 'p-4 sm:p-5'}`}>
+      <div className={`flex flex-1 flex-col ${showcase ? 'p-5 sm:p-6' : 'p-5'}`}>
         {/* Metadata kicker: Category chip · Honest delivery */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-[#9AA7B0]">
           <span className="rounded-md border border-[#2DD4BF]/25 bg-[#2DD4BF]/[0.08] px-2 py-0.5 text-[11px] font-semibold text-[#2DD4BF]">

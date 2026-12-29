@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { buildWhatsAppLink } from '../utils/format';
-import { subscribeScroll, subscribeScrollActive } from '../utils/scrollHub';
+import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
 import { WhatsAppIcon } from './SocialIcons';
 
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/8801887713212';
@@ -55,7 +55,7 @@ export function WhatsAppFloat() {
 
   useEffect(() => {
     if (isAdmin) return;
-    return subscribeScrollActive(setIsScrolling, 220);
+    return subscribeScrollDimDown(setIsScrolling, 220);
   }, [isAdmin]);
 
   // Never render inside /admin
@@ -71,11 +71,11 @@ export function WhatsAppFloat() {
   // Lift cleanly above sticky mobile buy bar on product/checkout pages, respect iOS safe-area-inset-bottom
   const positionClass =
     hasBottomMobileBar && !footerInView
-      ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 sm:right-4 lg:bottom-6 lg:right-6'
-      : 'bottom-[calc(16px+env(safe-area-inset-bottom))] right-3 sm:bottom-6 sm:right-6';
+      ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:right-6'
+      : 'bottom-[calc(14px+env(safe-area-inset-bottom))] right-2.5 sm:bottom-6 sm:right-6';
 
   const scrollDimClass = isScrolling
-    ? 'opacity-45 scale-90 lg:opacity-100 lg:scale-100'
+    ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100'
     : 'opacity-100 scale-100';
 
   const handleTap = () => {

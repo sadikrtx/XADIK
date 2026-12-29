@@ -19,7 +19,7 @@ import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
-import { subscribeScroll, subscribeScrollActive } from '../utils/scrollHub';
+import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
 import {
   isValidBdMobile,
   submitAiChatLead,
@@ -238,7 +238,7 @@ export function AiChatWidget() {
 
   useEffect(() => {
     if (isAdmin) return;
-    return subscribeScrollActive(setIsScrolling, 220);
+    return subscribeScrollDimDown(setIsScrolling, 220);
   }, [isAdmin]);
 
   const activeProducts = useMemo(() => products.filter((p) => p.active), [products]);
@@ -649,12 +649,12 @@ export function AiChatWidget() {
 
   const bubbleBottomClass =
     hasBottomMobileBar && !footerInView
-      ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] left-3 sm:left-4 lg:bottom-6 lg:left-6'
-      : 'bottom-[calc(16px+env(safe-area-inset-bottom))] left-3 sm:bottom-6 sm:left-6';
+      ? 'bottom-[calc(144px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto'
+      : 'bottom-[calc(70px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto';
 
   const scrollDimClass =
     isScrolling && !open
-      ? 'opacity-45 scale-90 lg:opacity-100 lg:scale-100'
+      ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100'
       : 'opacity-100 scale-100';
 
   const quickChips =
@@ -671,7 +671,7 @@ export function AiChatWidget() {
 
   return (
     <>
-      {/* Bottom-Left Floating Chat Trigger (48px icon-only circle on mobile, pill on sm+, zero overlap with right stack) */}
+      {/* Mobile: Single right-edge stack above WhatsApp (left side 100% clear); Desktop lg+: bottom-left pill unchanged */}
       <div
         data-testid="ai-chat-launcher-wrap"
         className={`fixed z-40 transition-[bottom,opacity,transform] duration-200 ${bubbleBottomClass} ${scrollDimClass}`}
@@ -682,7 +682,7 @@ export function AiChatWidget() {
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-label={lang === 'bn' ? 'XADIK AI চ্যাট খুলুন' : 'Open XADIK AI chat'}
-          className="group relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[#2DD4BF]/40 bg-[#12181F]/95 text-[#F4F1EA] shadow-[0_12px_32px_rgba(0,0,0,0.52),0_0_24px_rgba(45,212,191,0.18)] backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] sm:h-14 sm:w-auto sm:gap-2.5 sm:px-4.5"
+          className="group relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[#2DD4BF]/40 bg-[#12181F]/95 text-[#F4F1EA] shadow-[0_12px_32px_rgba(0,0,0,0.52),0_0_24px_rgba(45,212,191,0.18)] backdrop-blur-md transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:h-14 lg:w-auto lg:gap-2.5 lg:px-4.5"
         >
           <span className="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-accent text-[#0B0F14]">
             {open ? (
@@ -695,13 +695,13 @@ export function AiChatWidget() {
               className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#12181F] bg-[#2DD4BF]"
             />
           </span>
-          <span className="font-display hidden text-[13.5px] font-bold tracking-[-0.01em] text-[#F4F1EA] sm:inline">
+          <span className="font-display hidden text-[13.5px] font-bold tracking-[-0.01em] text-[#F4F1EA] lg:inline">
             XADIK AI
           </span>
           {unreadCount > 0 && !open && (
             <span
               data-testid="ai-chat-unread-dot"
-              className="absolute -top-1 -right-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E9A426] px-1 text-[10.5px] font-extrabold text-[#0B0F14] tabular-nums sm:static sm:px-1.5 sm:text-[11px]"
+              className="absolute -top-1 -right-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E9A426] px-1 text-[10.5px] font-extrabold text-[#0B0F14] tabular-nums lg:static lg:px-1.5 lg:text-[11px]"
             >
               {unreadCount}
             </span>

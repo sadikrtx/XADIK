@@ -66,7 +66,7 @@ export function StorePreview() {
         {lang === 'bn' ? 'স্টোর' : 'STORE'}
       </span>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5">
         {/* Chapter Header */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-[680px]">

@@ -177,3 +177,53 @@ export function subscribeScrollActive(
   };
 }
 
+/**
+ * Fires `true` while the user is actively scrolling DOWN, and `false` as soon as
+ * they scroll UP or stop scrolling for `idleMs`. Reuses the single scrollHub listener.
+ */
+export function subscribeScrollDimDown(
+  onChange: (dimmed: boolean) => void,
+  idleMs = 200
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let dimmed = false;
+  let lastY = window.scrollY || 0;
+  let idleTimer = 0;
+
+  const setDim = (next: boolean) => {
+    if (dimmed === next) return;
+    dimmed = next;
+    onChange(next);
+  };
+
+  const unsubscribe = subscribeScroll((snap) => {
+    const dy = snap.y - lastY;
+    if (Math.abs(dy) < 2) return;
+    lastY = snap.y;
+
+    if (dy > 0) {
+      setDim(true);
+      if (idleTimer) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        idleTimer = 0;
+        setDim(false);
+      }, idleMs);
+    } else {
+      if (idleTimer) {
+        window.clearTimeout(idleTimer);
+        idleTimer = 0;
+      }
+      setDim(false);
+    }
+  }, false);
+
+  return () => {
+    if (idleTimer) {
+      window.clearTimeout(idleTimer);
+      idleTimer = 0;
+    }
+    unsubscribe();
+  };
+}
+
+

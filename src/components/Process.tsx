@@ -64,7 +64,7 @@ export function Process() {
       className="scene-mesh-slate relative scroll-mt-20 overflow-x-clip border-t border-white/[0.06] bg-[#0B0F14] py-16 md:py-24"
     >
 
-      <div className="relative z-10 mx-auto w-full max-w-[1160px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1160px] px-5">
         {/* Chapter Header */}
         <div className="mx-auto max-w-[680px] text-center">
           <p className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold tracking-[0.06em] text-[#2DD4BF]">

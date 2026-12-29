@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, CalendarCheck, Check, Smartphone } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, CalendarCheck, Check, ChevronRight, Smartphone } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDemoBooking } from '../context/DemoBookingContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -63,6 +63,9 @@ export function HomeLiveDemoSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const ghostRef = useRef<HTMLSpanElement | null>(null);
   const chipRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const mobileTabListRef = useRef<HTMLDivElement | null>(null);
+  const mobileTabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
 
   const demoProducts = useMemo<Product[]>(() => {
     const ownLive = products.filter(
@@ -109,6 +112,40 @@ export function HomeLiveDemoSection() {
       });
     });
   }, [staticMotion]);
+
+  const updateTabsScrollHint = useCallback(() => {
+    const el = mobileTabListRef.current;
+    if (!el) {
+      setCanScrollTabsRight(false);
+      return;
+    }
+    setCanScrollTabsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
+
+  useEffect(() => {
+    updateTabsScrollHint();
+    window.addEventListener('resize', updateTabsScrollHint, { passive: true });
+    return () => window.removeEventListener('resize', updateTabsScrollHint);
+  }, [updateTabsScrollHint, demoProducts.length]);
+
+  // Smoothly auto-scroll active tab horizontally inside mobile tab strip (never scrolls page vertically)
+  useEffect(() => {
+    const list = mobileTabListRef.current;
+    const btn = mobileTabBtnRefs.current[selectedSlug];
+    if (!list || !btn) return;
+    if (list.scrollWidth <= list.clientWidth + 4) return;
+    const targetLeft = Math.max(
+      0,
+      Math.min(
+        list.scrollWidth - list.clientWidth,
+        btn.offsetLeft - list.clientWidth / 2 + btn.offsetWidth / 2
+      )
+    );
+    list.scrollTo({
+      left: targetLeft,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [selectedSlug, prefersReducedMotion]);
 
   if (!activeProduct) return null;
 
@@ -203,7 +240,7 @@ export function HomeLiveDemoSection() {
         ))}
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1240px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1240px] px-5">
         {/* Centered Header: eyebrow chip pop-in + word-mask rise H2 + subtitle fade/rise */}
         <div className="mx-auto max-w-[660px] text-center">
           <motion.p
@@ -253,44 +290,71 @@ export function HomeLiveDemoSection() {
           </motion.p>
         </div>
 
-        {/* Mobile Horizontal Scroll Pill Tabs (stacked above phone on < lg, subtle right fade hint) */}
-        <div
-          role="tablist"
-          aria-label={lang === 'bn' ? 'প্রোডাক্ট নির্বাচন করুন' : 'Select product demo'}
-          className="no-scrollbar scroll-fade-right-mask -mx-4 mt-8 flex items-center gap-2 overflow-x-auto px-4 pr-12 pb-1 sm:mx-0 sm:justify-center sm:px-0 lg:hidden"
-        >
-          {demoProducts.map((item) => {
-            const selected = item.slug === activeProduct.slug;
-            const shortLabel = item.name.replace(' Customized E-commerce Website', '');
-            return (
-              <button
-                key={`mob-${item.slug}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setSelectedSlug(item.slug)}
-                className={`relative inline-flex min-h-[42px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
-                  selected
-                    ? 'text-[#0B0F14]'
-                    : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#2DD4BF]/40 hover:text-[#F4F1EA]'
-                }`}
-              >
-                {selected && (
-                  <motion.span
-                    layoutId="live-demo-tab-pill-mobile"
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0 }
-                        : { type: 'spring', stiffness: 420, damping: 34 }
-                    }
-                    aria-hidden="true"
-                    className="bg-gradient-accent absolute inset-0 rounded-full shadow-[0_6px_22px_rgba(45,212,191,0.3)]"
-                  />
-                )}
-                <span className="relative z-10">{shortLabel}</span>
-              </button>
-            );
-          })}
+        {/* Mobile Horizontal Scroll Pill Tabs (stacked above phone on < lg, snap + right fade + chevron hint + auto-scroll active) */}
+        <div className="relative -mx-5 mt-8 sm:mx-0 lg:hidden">
+          <div
+            ref={mobileTabListRef}
+            onScroll={updateTabsScrollHint}
+            role="tablist"
+            aria-label={lang === 'bn' ? 'প্রোডাক্ট নির্বাচন করুন' : 'Select product demo'}
+            className="no-scrollbar flex snap-x snap-mandatory scroll-px-5 items-center gap-2 overflow-x-auto px-5 pr-14 pb-1 sm:justify-center sm:px-0 sm:pr-0"
+          >
+            {demoProducts.map((item) => {
+              const selected = item.slug === activeProduct.slug;
+              const shortLabel = item.name.replace(' Customized E-commerce Website', '');
+              return (
+                <button
+                  key={`mob-${item.slug}`}
+                  ref={(el) => {
+                    mobileTabBtnRefs.current[item.slug] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setSelectedSlug(item.slug)}
+                  className={`relative inline-flex min-h-[44px] shrink-0 cursor-pointer snap-start items-center whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+                    selected
+                      ? 'text-[#0B0F14]'
+                      : 'border border-white/[0.08] bg-[#12181F] text-[#9AA7B0] hover:border-[#2DD4BF]/40 hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId="live-demo-tab-pill-mobile"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 420, damping: 34 }
+                      }
+                      aria-hidden="true"
+                      className="bg-gradient-accent absolute inset-0 rounded-full shadow-[0_6px_22px_rgba(45,212,191,0.3)]"
+                    />
+                  )}
+                  <span className="relative z-10">{shortLabel}</span>
+                </button>
+              );
+            })}
+            {/* Explicit spacer so last tab scrolls cleanly past right fade gradient */}
+            <span aria-hidden="true" className="w-6 shrink-0 sm:hidden" />
+          </div>
+
+          {canScrollTabsRight && (
+            <button
+              type="button"
+              aria-label={lang === 'bn' ? 'আরও ট্যাব দেখুন' : 'Scroll tabs right'}
+              onClick={() => {
+                mobileTabListRef.current?.scrollBy({
+                  left: 160,
+                  behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                });
+              }}
+              className="absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-end bg-gradient-to-l from-[#0B0F14] via-[#0B0F14]/88 to-transparent pr-2 pb-1 text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:hidden"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#2DD4BF]/35 bg-[#12181F]/95 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </button>
+          )}
         </div>
 
         {/* 3-Column Award Stage (Desktop lg: Left vertical tabs | Centre phone | Right feature/price card) */}

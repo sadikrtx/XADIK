@@ -476,7 +476,7 @@ export function Portfolio() {
 
       {/* MOBILE & TABLET (<1024px): Native swipe snap carousel with dots + counter (zero pin jank) */}
       <div className="py-16 lg:hidden">
-        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+        <div className="mx-auto w-full max-w-[1200px] px-5">
           <div className="flex items-end justify-between gap-4">
             <div className="min-w-0">
               <p className="inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.06em] text-[#2DD4BF]">
@@ -515,10 +515,10 @@ export function Portfolio() {
           ))}
         </div>
 
-        {/* Dots Indicator (>=28px tap target around 8px visual dot) */}
+        {/* Dots Indicator (>=36px clickable tap target around 8px visual dot / active pill) */}
         <div
           aria-label={lang === 'bn' ? 'প্রজেক্ট স্লাইড' : 'Project slides'}
-          className="mt-4 flex items-center justify-center gap-0.5"
+          className="mt-3 flex items-center justify-center"
         >
           {projects.map((project, index) => {
             const active = index === activeMobileIdx;
@@ -529,14 +529,14 @@ export function Portfolio() {
                 aria-label={`${String(index + 1).padStart(2, '0')} ${project.name}`}
                 aria-current={active ? 'true' : undefined}
                 onClick={() => scrollMobileTo(index)}
-                className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-full p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-full px-2 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#2DD4BF]"
               >
                 <span
                   aria-hidden="true"
                   className={`block h-2 rounded-full transition-all duration-250 ${
                     active
                       ? 'w-6 bg-gradient-to-r from-[#2DD4BF] to-[#22D3EE]'
-                      : 'w-2 bg-white/[0.24]'
+                      : 'w-2 bg-white/[0.26]'
                   }`}
                 />
               </button>

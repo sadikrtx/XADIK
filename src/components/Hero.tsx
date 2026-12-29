@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown, Layers, MessageCircle, Zap } from 'lucide-react';
 import {
+  Component,
   lazy,
   Suspense,
   useCallback,
@@ -8,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ErrorInfo,
   type MouseEvent,
   type ReactNode,
 } from 'react';
@@ -22,9 +24,48 @@ import { isAbVariantBReady } from '../types/brandSeoAnalytics';
 import { toBengaliDigits } from '../utils/format';
 import { isLiteModeActive, subscribeLiteMode } from '../utils/performanceMode';
 
-const LazyHeroScene3D = lazy(() =>
-  import('./HeroScene3D').then((m) => ({ default: m.HeroScene3D }))
-);
+function HeroScene3DFallback({ onError }: { onError?: () => void }) {
+  useEffect(() => {
+    onError?.();
+  }, [onError]);
+  return <></>;
+}
+
+const LazyHeroScene3D = lazy(async () => {
+  try {
+    const mod = await import('./HeroScene3D');
+    return { default: mod.HeroScene3D };
+  } catch {
+    // Retry once in case the dev server or network had a brief hiccup during HMR/restart
+    await new Promise((resolve) => window.setTimeout(resolve, 250));
+    try {
+      const mod = await import('./HeroScene3D');
+      return { default: mod.HeroScene3D };
+    } catch {
+      return { default: HeroScene3DFallback };
+    }
+  }
+});
+
+class Hero3DErrorBoundary extends Component<
+  { onError?: () => void; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    this.props.onError?.();
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 const HERO_DEFAULT_WEBP = '/images/sadik-hero.webp';
 const HERO_DEFAULT_SRCSET = '/images/sadik-hero-560.webp 560w, /images/sadik-hero.webp 800w';
@@ -489,14 +530,16 @@ export function Hero() {
             sceneReady ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <Suspense fallback={null}>
-            <LazyHeroScene3D
-              pointerRef={pointerRef}
-              containerRef={sectionRef}
-              onReady={() => setSceneReady(true)}
-              onError={() => setWebglFailed(true)}
-            />
-          </Suspense>
+          <Hero3DErrorBoundary onError={() => setWebglFailed(true)}>
+            <Suspense fallback={null}>
+              <LazyHeroScene3D
+                pointerRef={pointerRef}
+                containerRef={sectionRef}
+                onReady={() => setSceneReady(true)}
+                onError={() => setWebglFailed(true)}
+              />
+            </Suspense>
+          </Hero3DErrorBoundary>
         </div>
       )}
 

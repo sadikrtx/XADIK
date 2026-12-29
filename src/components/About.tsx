@@ -219,7 +219,7 @@ export function About() {
         SADIK
       </span>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5">
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-14">
           {/* LEFT: Sticky Portrait Column (top offset header+24px on desktop, top-stacked on mobile 360px) */}
           <motion.div

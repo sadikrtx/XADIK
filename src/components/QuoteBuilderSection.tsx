@@ -652,7 +652,7 @@ export function QuoteBuilderSection() {
         {lang === 'bn' ? 'দাম?' : 'PRICE?'}
       </span>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1140px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1140px] px-5">
         {/* Heading: eyebrow pop-in + H2 word-by-word masked rise + sub-line fade+rise */}
         <div className="mx-auto max-w-[760px] text-center">
           <motion.div
@@ -696,21 +696,15 @@ export function QuoteBuilderSection() {
           onTouchEnd={handleTouchEnd}
           className="relative mx-auto mt-10 max-w-[1080px] scroll-mt-[88px] rounded-[24px] bg-gradient-to-br from-[#2DD4BF]/55 via-white/[0.06] to-[#22D3EE]/50 p-[1px] shadow-[0_32px_90px_rgba(0,0,0,0.62)] md:mt-12 md:scroll-mt-[96px]"
         >
-          <div className="relative overflow-hidden rounded-[23px] bg-[rgba(18,24,31,0.92)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-            {/* Inner top specular highlight line */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#2DD4BF]/65 to-transparent"
-            />
-            {/* Soft corner radial tints (no GPU blur filter) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.11)_0%,transparent_70%)]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.09)_0%,transparent_70%)]"
-            />
+          <div className="relative overflow-x-clip rounded-[23px] bg-[rgba(18,24,31,0.92)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+            {/* Clipped decorative highlights layer (separate from sticky content so position:sticky works reliably) */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[23px]">
+              {/* Inner top specular highlight line */}
+              <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#2DD4BF]/65 to-transparent" />
+              {/* Soft corner radial tints (no GPU blur filter) */}
+              <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.11)_0%,transparent_70%)]" />
+              <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.09)_0%,transparent_70%)]" />
+            </div>
 
             {/* Two-column desktop layout: 300px left rail | flexible right content */}
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -1701,52 +1695,76 @@ export function QuoteBuilderSection() {
                   </AnimatePresence>
                 </div>
 
-                {/* MOBILE STICKY BOTTOM BAR (steps 1-3): Full-width estimate + range directly ABOVE equal-half 52px Back/Next */}
+                {/* MOBILE STICKY ESTIMATE BAR (steps 1-3): position:sticky bottom:12px inside card, z-[45] (above floats, below chat panel) */}
                 {step <= 3 && (
-                  <div className="sticky bottom-2 z-20 mt-6 space-y-2.5 rounded-[18px] border border-[#2DD4BF]/28 bg-[#0B0F14]/96 p-3 shadow-[0_14px_38px_rgba(0,0,0,0.68)] backdrop-blur-md lg:hidden">
-                    <div className="flex items-center justify-between gap-2.5 border-b border-white/[0.08] pb-2.5">
-                      <div className="min-w-0">
-                        <span className="block text-[10.5px] font-semibold leading-none text-[#9AA7B0]">
-                          {lang === 'bn' ? 'আনুমানিক দাম' : 'Estimated'}
-                        </span>
-                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="font-display text-[19px] font-extrabold leading-none text-[#E9A426] tabular-nums">
+                  <>
+                    <div
+                      data-testid="quote-mobile-sticky-bar"
+                      className="sticky bottom-3 z-[45] mt-6 rounded-[18px] border border-[#2DD4BF]/38 bg-[#0B0F14]/94 px-4 py-3 shadow-[0_14px_42px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-md lg:hidden"
+                    >
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <span className="block text-[10.5px] font-semibold leading-none text-[#9AA7B0]">
+                            {lang === 'bn' ? 'আনুমানিক' : 'Estimate'}
+                          </span>
+                          <span className="font-display mt-1 block truncate text-[16.5px] font-extrabold leading-tight text-[#E9A426] tabular-nums">
                             {calc.hasOwnerPricing
-                              ? formatTaka(rollingEstimate)
+                              ? calc.rangeMax > calc.estimatedTotal
+                                ? `${formatTaka(calc.estimatedTotal)} – ${formatTaka(calc.rangeMax)}`
+                                : formatTaka(rollingEstimate)
                               : lang === 'bn'
                                 ? 'আলোচনায়'
                                 : 'Custom'}
                           </span>
-                          {calc.hasOwnerPricing && calc.rangeMax > calc.estimatedTotal && (
-                            <span className="font-mono text-[11px] font-medium text-[#9AA7B0] tabular-nums">
-                              ({formatTaka(calc.estimatedTotal)} – {formatTaka(calc.rangeMax)})
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <AnimatePresence mode="popLayout">
+                            {deltaFlash && (
+                              <motion.span
+                                key={`m-${deltaFlash.key}`}
+                                initial={staticMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                                animate={{ opacity: [0, 1, 1, 0], y: staticMotion ? 0 : -10 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 1, ease: EASE_CURVE }}
+                                className={`font-display shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                                  deltaFlash.amount > 0
+                                    ? 'bg-[#2DD4BF]/18 text-[#2DD4BF]'
+                                    : 'bg-white/[0.08] text-[#9AA7B0]'
+                                }`}
+                              >
+                                {deltaFlash.amount > 0 ? '+' : '-'}
+                                {formatTaka(Math.abs(deltaFlash.amount))}
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
+
+                          {/* Mini Step Progress */}
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="font-mono text-[10.5px] font-bold leading-none text-[#2DD4BF] tabular-nums">
+                              0{activeStepDisplay}/04
                             </span>
-                          )}
+                            <div className="flex items-center gap-1" aria-hidden="true">
+                              {progressSteps.map((s) => (
+                                <span
+                                  key={`mini-${s.num}`}
+                                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                                    s.num === step
+                                      ? 'w-3.5 bg-[#2DD4BF]'
+                                      : s.num < step
+                                        ? 'w-1.5 bg-[#2DD4BF]/65'
+                                        : 'w-1.5 bg-white/[0.18]'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       </div>
-
-                      <AnimatePresence mode="popLayout">
-                        {deltaFlash && (
-                          <motion.span
-                            key={`m-${deltaFlash.key}`}
-                            initial={staticMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                            animate={{ opacity: [0, 1, 1, 0], y: staticMotion ? 0 : -12 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 1, ease: EASE_CURVE }}
-                            className={`font-display shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
-                              deltaFlash.amount > 0
-                                ? 'bg-[#2DD4BF]/18 text-[#2DD4BF]'
-                                : 'bg-white/[0.08] text-[#9AA7B0]'
-                            }`}
-                          >
-                            {deltaFlash.amount > 0 ? '+' : '-'}
-                            {formatTaka(Math.abs(deltaFlash.amount))}
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    {/* Back / Next stay BELOW the sticky estimate bar in normal document flow */}
+                    <div className="mt-4 flex items-center gap-3 lg:hidden">
                       {step > 1 && (
                         <button
                           type="button"
@@ -1776,7 +1794,7 @@ export function QuoteBuilderSection() {
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                       </button>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             </div>

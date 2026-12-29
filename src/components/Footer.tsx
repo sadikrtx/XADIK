@@ -17,7 +17,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { useSystemStatus } from '../context/StatusContext';
 import { NAV_ITEMS } from '../i18n/translations';
-import { subscribeScroll, subscribeScrollActive } from '../utils/scrollHub';
+import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
 import { sanitizeExternalUrl, SocialRow, WhatsAppIcon } from './SocialIcons';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -100,7 +100,7 @@ export function Footer() {
   }, []);
 
   useEffect(() => {
-    return subscribeScrollActive(setIsScrolling, 220);
+    return subscribeScrollDimDown(setIsScrolling, 220);
   }, []);
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -430,14 +430,14 @@ export function Footer() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
             transition={{ duration: 0.24, ease: EASE_CURVE }}
-            className={`fixed right-3 z-40 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-[bottom,opacity,transform,border-color,color] duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:right-4 lg:right-6 lg:h-11 lg:w-11 ${
-              isScrolling ? 'opacity-45 scale-90 lg:opacity-100 lg:scale-100' : 'opacity-100 scale-100'
+            className={`fixed right-2.5 z-40 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-[bottom,opacity,transform,border-color,color] duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:right-4 lg:right-6 lg:h-11 lg:w-11 ${
+              isScrolling ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100' : 'opacity-100 scale-100'
             } ${
               hasBottomMobileBar && !footerInView
-                ? 'bottom-[calc(146px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
+                ? 'bottom-[calc(200px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
                 : isHome
-                  ? 'bottom-[calc(74px+env(safe-area-inset-bottom))] lg:bottom-[136px]'
-                  : 'bottom-[calc(74px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
+                  ? 'bottom-[calc(126px+env(safe-area-inset-bottom))] lg:bottom-[136px]'
+                  : 'bottom-[calc(126px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
             }`}
           >
             <svg
