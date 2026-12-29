@@ -193,10 +193,10 @@ export function Services() {
   return (
     <section
       id="services"
-      className="scene-mesh-teal relative flex flex-col justify-center scroll-mt-20 overflow-x-clip bg-[#0B0F14] py-16 md:py-24 lg:min-h-[100svh]"
+      className="scene-mesh-teal relative flex flex-col justify-center scroll-mt-20 overflow-x-clip bg-[#0B0F14] pt-16 pb-24 md:py-24 lg:min-h-[100svh]"
     >
 
-      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5">
         {/* Chapter Header */}
         <div className="max-w-[760px]">
           <p className="inline-flex items-center gap-2.5 text-[12.5px] font-medium tracking-[0.06em] text-[#2DD4BF]">
@@ -522,11 +522,11 @@ export function Services() {
         )}
 
         {/* Instant Quote Builder + Free Demo Booking CTAs (preserved) */}
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-10 flex flex-col items-start gap-3 pr-14 sm:flex-row sm:items-center sm:justify-center sm:pr-0">
           <button
             type="button"
             onClick={() => scrollTo('#quote-builder')}
-            className="bg-gradient-accent inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full px-7 py-3 text-[15px] font-semibold text-[#0B0F14] shadow-[0_8px_28px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(45,212,191,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+            className="bg-gradient-accent inline-flex min-h-[48px] w-full max-w-[300px] cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold text-[#0B0F14] shadow-[0_8px_28px_rgba(45,212,191,0.28)] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(45,212,191,0.38)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto sm:max-w-none sm:gap-2.5 sm:px-7 sm:text-[15px]"
           >
             <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -537,9 +537,9 @@ export function Services() {
           <button
             type="button"
             onClick={() => openDemoModal()}
-            className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-white/[0.14] bg-[#12181F]/90 px-7 py-3 text-[15px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto"
+            className="inline-flex min-h-[48px] w-full max-w-[300px] cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-[#12181F]/90 px-5 py-3 text-[14px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF] hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:w-auto sm:max-w-none sm:gap-2.5 sm:px-7 sm:text-[15px]"
           >
-            <CalendarCheck className="h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+            <CalendarCheck className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
             <span>{t.demoBooking.ctaButton}</span>
           </button>
         </div>

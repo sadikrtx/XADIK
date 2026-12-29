@@ -625,7 +625,7 @@ export function QuoteBuilderSection() {
       ref={sectionRef}
       id="quote-builder"
       aria-labelledby="quote-builder-heading"
-      className="relative scroll-mt-[88px] overflow-x-clip border-t border-white/[0.06] bg-[#0B0F14] py-14 md:scroll-mt-[96px] md:py-24"
+      className="relative scroll-mt-[88px] overflow-x-clip border-t border-white/[0.06] bg-[#0B0F14] pt-14 pb-24 md:scroll-mt-[96px] md:py-24"
     >
       {/* Pre-feathered drifting gradient orbs (opacity 0.18, slow 18s drift, paused off-screen / Lite Mode) */}
       <div

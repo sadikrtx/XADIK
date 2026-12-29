@@ -695,8 +695,8 @@ export function RoiCalculator({ mode, variant = 'section' }: RoiCalculatorProps)
             style={{ background: accent.wash }}
           />
 
-          {/* Top Bar: Sliding Product Switcher Tabs + Reset Button */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
+          {/* Top Bar: Sliding Product Switcher Tabs + Reset Button (Reset aligned left on mobile to clear float zone) */}
+          <div className="relative z-10 flex flex-col items-start gap-2.5 border-b border-white/[0.08] pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
             {!mode ? (
               <div
                 role="tablist"
@@ -1217,7 +1217,7 @@ export function RoiCalculator({ mode, variant = 'section' }: RoiCalculatorProps)
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
                 transition={{ duration: staticMotion ? 0 : 0.25, ease: MOTION_EASE }}
-                className="sticky bottom-3 z-20 mt-4 flex items-center justify-between gap-3 rounded-full border border-[#2DD4BF]/35 bg-[#0E171F]/96 px-4 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.52)] lg:hidden"
+                className="sticky bottom-3 z-20 mt-4 mr-[56px] flex items-center justify-between gap-3 rounded-full border border-[#2DD4BF]/35 bg-[#0E171F]/96 px-4 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.52)] lg:mr-0 lg:hidden"
               >
                 <span className="truncate text-[12px] font-semibold text-[#9AA7B0]">
                   {targetProductName}
@@ -1246,7 +1246,7 @@ export function RoiCalculator({ mode, variant = 'section' }: RoiCalculatorProps)
       ref={sectionRef}
       id="roi-calculator"
       aria-label="ROI Calculator"
-      className="relative scroll-mt-20 overflow-x-clip border-t border-white/[0.06] bg-[#0B0F14] py-14 md:py-24"
+      className="relative scroll-mt-20 overflow-x-clip border-t border-white/[0.06] bg-[#0B0F14] pt-14 pb-24 md:py-24"
     >
       {/* Drifting Ambient Background Orbs (paused off-screen via performanceMode.ts) */}
       <div
@@ -1282,7 +1282,7 @@ export function RoiCalculator({ mode, variant = 'section' }: RoiCalculatorProps)
         {lang === 'bn' ? 'হিসাব' : 'ROI'}
       </span>
 
-      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-5">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5">
         {calculatorBody}
       </div>
     </section>

@@ -17,7 +17,11 @@ import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { useSystemStatus } from '../context/StatusContext';
 import { NAV_ITEMS } from '../i18n/translations';
-import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
+import {
+  subscribeMobileFloatContext,
+  subscribeScroll,
+  subscribeScrollActive,
+} from '../utils/scrollHub';
 import { sanitizeExternalUrl, SocialRow, WhatsAppIcon } from './SocialIcons';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -72,6 +76,8 @@ export function Footer() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [isScrolling, setIsScrolling] = useState(false);
+  const [quoteInView, setQuoteInView] = useState(false);
+  const [portfolioInView, setPortfolioInView] = useState(false);
   const [footerInView, setFooterInView] = useState(false);
 
   const phone = settings.contactPhone.trim();
@@ -100,8 +106,20 @@ export function Footer() {
   }, []);
 
   useEffect(() => {
-    return subscribeScrollDimDown(setIsScrolling, 220);
+    return subscribeScrollActive(setIsScrolling, 600);
   }, []);
+
+  useEffect(() => {
+    if (!isHome) {
+      setQuoteInView(false);
+      setPortfolioInView(false);
+      return;
+    }
+    return subscribeMobileFloatContext((ctx) => {
+      setQuoteInView(ctx.quoteInView);
+      setPortfolioInView(ctx.portfolioInView);
+    });
+  }, [isHome]);
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
@@ -422,57 +440,63 @@ export function Footer() {
       {/* Back-to-top button with live circular SVG scroll-progress ring: right stack directly above WhatsApp on mobile & desktop */}
       <AnimatePresence>
         {showBackToTop && (
-          <motion.button
-            type="button"
-            onClick={handleBackToTop}
-            aria-label={`${lang === 'bn' ? 'উপরে ফিরে যান' : 'Back to top'} (${scrollPct}%)`}
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
-            transition={{ duration: 0.24, ease: EASE_CURVE }}
-            className={`fixed right-2.5 z-40 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-[bottom,opacity,transform,border-color,color] duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:right-4 lg:right-6 lg:h-11 lg:w-11 ${
-              isScrolling ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100' : 'opacity-100 scale-100'
+          <div
+            className={`fixed right-2.5 z-40 transition-[bottom,opacity,transform] duration-200 sm:right-4 lg:right-6 ${
+              isScrolling || (isHome && portfolioInView)
+                ? 'opacity-[0.55] scale-[0.833] lg:opacity-100 lg:scale-100'
+                : 'opacity-100 scale-100'
             } ${
-              hasBottomMobileBar && !footerInView
+              (hasBottomMobileBar && !footerInView) || (isHome && quoteInView)
                 ? 'bottom-[calc(200px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
                 : isHome
                   ? 'bottom-[calc(126px+env(safe-area-inset-bottom))] lg:bottom-[136px]'
                   : 'bottom-[calc(126px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
             }`}
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 44 44"
-              className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+            <motion.button
+              type="button"
+              onClick={handleBackToTop}
+              aria-label={`${lang === 'bn' ? 'উপরে ফিরে যান' : 'Back to top'} (${scrollPct}%)`}
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
+              transition={{ duration: 0.24, ease: EASE_CURVE }}
+              className="relative inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-[border-color,color] duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:h-11 lg:w-11"
             >
-              <circle
-                cx="22"
-                cy="22"
-                r="19"
-                fill="none"
-                stroke="rgba(255,255,255,0.08)"
-                strokeWidth="2"
-              />
-              <circle
-                cx="22"
-                cy="22"
-                r="19"
-                fill="none"
-                stroke="url(#xadikScrollRing)"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 19}`}
-                strokeDashoffset={`${(2 * Math.PI * 19) * (1 - scrollPct / 100)}`}
-              />
-              <defs>
-                <linearGradient id="xadikScrollRing" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#2DD4BF" />
-                  <stop offset="100%" stopColor="#22D3EE" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <ArrowUp className="relative z-10 h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
-          </motion.button>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 44 44"
+                className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+              >
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="19"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="19"
+                  fill="none"
+                  stroke="url(#xadikScrollRing)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 19}`}
+                  strokeDashoffset={`${(2 * Math.PI * 19) * (1 - scrollPct / 100)}`}
+                />
+                <defs>
+                  <linearGradient id="xadikScrollRing" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#2DD4BF" />
+                    <stop offset="100%" stopColor="#22D3EE" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <ArrowUp className="relative z-10 h-4 w-4 text-[#2DD4BF]" aria-hidden="true" />
+            </motion.button>
+          </div>
         )}
       </AnimatePresence>
     </>

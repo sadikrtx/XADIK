@@ -5,7 +5,11 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { buildWhatsAppLink } from '../utils/format';
-import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
+import {
+  subscribeMobileFloatContext,
+  subscribeScroll,
+  subscribeScrollActive,
+} from '../utils/scrollHub';
 import { WhatsAppIcon } from './SocialIcons';
 
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/8801887713212';
@@ -28,6 +32,8 @@ export function WhatsAppFloat() {
   const [isHovered, setIsHovered] = useState(false);
   const [footerInView, setFooterInView] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
+  const [quoteInView, setQuoteInView] = useState(false);
+  const [portfolioInView, setPortfolioInView] = useState(false);
 
   const isAdmin = pathname.startsWith('/admin');
   const hasBottomMobileBar =
@@ -55,8 +61,20 @@ export function WhatsAppFloat() {
 
   useEffect(() => {
     if (isAdmin) return;
-    return subscribeScrollDimDown(setIsScrolling, 220);
+    return subscribeScrollActive(setIsScrolling, 600);
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin || pathname !== '/') {
+      setQuoteInView(false);
+      setPortfolioInView(false);
+      return;
+    }
+    return subscribeMobileFloatContext((ctx) => {
+      setQuoteInView(ctx.quoteInView);
+      setPortfolioInView(ctx.portfolioInView);
+    });
+  }, [isAdmin, pathname]);
 
   // Never render inside /admin
   if (isAdmin) {
@@ -68,15 +86,16 @@ export function WhatsAppFloat() {
     buildWhatsAppLink(rawBase, t.whatsappFloat.prefillMessage) ||
     `${DEFAULT_WHATSAPP_URL}?text=${encodeURIComponent(t.whatsappFloat.prefillMessage)}`;
 
-  // Lift cleanly above sticky mobile buy bar on product/checkout pages, respect iOS safe-area-inset-bottom
-  const positionClass =
-    hasBottomMobileBar && !footerInView
-      ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:right-6'
-      : 'bottom-[calc(14px+env(safe-area-inset-bottom))] right-2.5 sm:bottom-6 sm:right-6';
+  // Lift cleanly above sticky mobile buy bar on product/checkout pages OR Quote Builder sticky estimate pill; desktop lg: unchanged
+  const liftMobile = (hasBottomMobileBar && !footerInView) || (pathname === '/' && quoteInView);
+  const positionClass = liftMobile
+    ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:right-6'
+    : 'bottom-[calc(14px+env(safe-area-inset-bottom))] right-2.5 sm:bottom-6 sm:right-6';
 
-  const scrollDimClass = isScrolling
-    ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100'
-    : 'opacity-100 scale-100';
+  const scrollDimClass =
+    isScrolling || (pathname === '/' && portfolioInView)
+      ? 'opacity-[0.55] scale-[0.833] lg:opacity-100 lg:scale-100'
+      : 'opacity-100 scale-100';
 
   const handleTap = () => {
     void trackPublicEvent({

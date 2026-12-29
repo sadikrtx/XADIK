@@ -209,7 +209,7 @@ function GalleryPanel({ project, index, className = '' }: GalleryPanelProps) {
           {project.name}
         </h3>
 
-        <p className="mt-2.5 line-clamp-2 max-w-[600px] text-[14.5px] leading-[1.65] text-[#9AA7B0] sm:text-[15.5px]">
+        <p className="mt-2.5 line-clamp-2 max-w-[600px] pr-6 text-[14.5px] leading-[1.65] text-[#9AA7B0] sm:pr-0 sm:text-[15.5px]">
           {tagline}
         </p>
 
@@ -475,7 +475,7 @@ export function Portfolio() {
       </div>
 
       {/* MOBILE & TABLET (<1024px): Native swipe snap carousel with dots + counter (zero pin jank) */}
-      <div className="py-16 lg:hidden">
+      <div className="pt-16 pb-24 lg:hidden">
         <div className="mx-auto w-full max-w-[1200px] px-5">
           <div className="flex items-end justify-between gap-4">
             <div className="min-w-0">

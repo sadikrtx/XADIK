@@ -19,7 +19,11 @@ import { usePayVerifySettings } from '../context/PayVerifySettingsContext';
 import { useProducts } from '../context/ProductsContext';
 import { useProjects } from '../context/ProjectsContext';
 import { useSettings } from '../context/SettingsContext';
-import { subscribeScroll, subscribeScrollDimDown } from '../utils/scrollHub';
+import {
+  subscribeMobileFloatContext,
+  subscribeScroll,
+  subscribeScrollActive,
+} from '../utils/scrollHub';
 import {
   isValidBdMobile,
   submitAiChatLead,
@@ -238,8 +242,23 @@ export function AiChatWidget() {
 
   useEffect(() => {
     if (isAdmin) return;
-    return subscribeScrollDimDown(setIsScrolling, 220);
+    return subscribeScrollActive(setIsScrolling, 600);
   }, [isAdmin]);
+
+  const [quoteInView, setQuoteInView] = useState(false);
+  const [portfolioInView, setPortfolioInView] = useState(false);
+
+  useEffect(() => {
+    if (isAdmin || pathname !== '/') {
+      setQuoteInView(false);
+      setPortfolioInView(false);
+      return;
+    }
+    return subscribeMobileFloatContext((ctx) => {
+      setQuoteInView(ctx.quoteInView);
+      setPortfolioInView(ctx.portfolioInView);
+    });
+  }, [isAdmin, pathname]);
 
   const activeProducts = useMemo(() => products.filter((p) => p.active), [products]);
   const productBySlug = useMemo(() => {
@@ -647,14 +666,14 @@ export function AiChatWidget() {
 
   if (isAdmin) return null;
 
-  const bubbleBottomClass =
-    hasBottomMobileBar && !footerInView
-      ? 'bottom-[calc(144px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto'
-      : 'bottom-[calc(70px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto';
+  const liftMobile = (hasBottomMobileBar && !footerInView) || (pathname === '/' && quoteInView);
+  const bubbleBottomClass = liftMobile
+    ? 'bottom-[calc(144px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto'
+    : 'bottom-[calc(70px+env(safe-area-inset-bottom))] right-2.5 sm:right-4 lg:bottom-6 lg:left-6 lg:right-auto';
 
   const scrollDimClass =
-    isScrolling && !open
-      ? 'opacity-60 scale-[0.833] lg:opacity-100 lg:scale-100'
+    (isScrolling || (pathname === '/' && portfolioInView)) && !open
+      ? 'opacity-[0.55] scale-[0.833] lg:opacity-100 lg:scale-100'
       : 'opacity-100 scale-100';
 
   const quickChips =

@@ -226,4 +226,59 @@ export function subscribeScrollDimDown(
   };
 }
 
+export interface MobileFloatContext {
+  quoteInView: boolean;
+  portfolioInView: boolean;
+}
 
+/**
+ * Tracks whether #quote-builder or #portfolio currently overlaps the mobile bottom float zone.
+ * Reuses the single passive scrollHub listener with cached element references.
+ */
+export function subscribeMobileFloatContext(
+  onChange: (ctx: MobileFloatContext) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let quoteEl: HTMLElement | null = document.getElementById('quote-builder');
+  let portfolioEl: HTMLElement | null = document.getElementById('portfolio');
+  let prevQuote = false;
+  let prevPortfolio = false;
+
+  const unsubscribe = subscribeScroll((snap) => {
+    if (snap.vw >= 1024) {
+      if (prevQuote || prevPortfolio) {
+        prevQuote = false;
+        prevPortfolio = false;
+        onChange({ quoteInView: false, portfolioInView: false });
+      }
+      return;
+    }
+
+    if (!quoteEl || !quoteEl.isConnected) {
+      quoteEl = document.getElementById('quote-builder');
+    }
+    if (!portfolioEl || !portfolioEl.isConnected) {
+      portfolioEl = document.getElementById('portfolio');
+    }
+
+    let nextQuote = false;
+    if (quoteEl) {
+      const r = quoteEl.getBoundingClientRect();
+      nextQuote = r.top < snap.vh - 100 && r.bottom > 160;
+    }
+
+    let nextPortfolio = false;
+    if (portfolioEl) {
+      const r = portfolioEl.getBoundingClientRect();
+      nextPortfolio = r.top < snap.vh - 80 && r.bottom > 160;
+    }
+
+    if (nextQuote !== prevQuote || nextPortfolio !== prevPortfolio) {
+      prevQuote = nextQuote;
+      prevPortfolio = nextPortfolio;
+      onChange({ quoteInView: nextQuote, portfolioInView: nextPortfolio });
+    }
+  });
+
+  return unsubscribe;
+}
