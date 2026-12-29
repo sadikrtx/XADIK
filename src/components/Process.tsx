@@ -75,7 +75,7 @@ export function Process() {
           <h2 className="font-display mt-3.5 text-[clamp(2rem,4.8vw,3.35rem)] font-extrabold leading-[1.08] tracking-[-0.025em] text-[#F4F1EA] [text-wrap:balance]">
             {t.process.title}
           </h2>
-          <p className="mx-auto mt-3.5 max-w-[54ch] text-[15.5px] leading-[1.68] text-[#9AA7B0] sm:text-[16.5px]">
+          <p className="mx-auto mt-3.5 max-w-[44ch] text-[15px] leading-[1.66] text-[#9AA7B0] [text-wrap:balance] sm:max-w-[54ch] sm:text-[16.5px]">
             {t.process.subtitle}
           </p>
         </div>

@@ -962,7 +962,7 @@ export function QuoteBuilderSection() {
                                   data-testid={`quote-type-${item.id}`}
                                   aria-pressed={selected}
                                   onClick={() => setProjectType(item.id)}
-                                  className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-4.5 text-left transition-colors duration-200 ${
+                                  className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-4 text-left transition-colors duration-200 sm:p-4.5 ${
                                     selected
                                       ? 'bg-[rgba(16,28,32,0.96)]'
                                       : 'bg-[#0B0F14]/92 hover:bg-[#10171E]'
@@ -993,25 +993,35 @@ export function QuoteBuilderSection() {
                                     )}
                                   </AnimatePresence>
 
-                                  <span
-                                    className={`relative z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] transition-all duration-200 ${
-                                      selected
-                                        ? 'bg-gradient-to-br from-[#2DD4BF] to-[#22D3EE] text-[#0B0F14] shadow-[0_0_20px_rgba(45,212,191,0.42)] brightness-110'
-                                        : 'bg-gradient-to-br from-[#2DD4BF]/20 to-[#22D3EE]/12 text-[#2DD4BF] ring-1 ring-white/[0.08] group-hover:from-[#2DD4BF]/30 group-hover:to-[#22D3EE]/22'
-                                    }`}
-                                  >
-                                    <Icon className="h-5 w-5" aria-hidden="true" />
-                                  </span>
+                                  {/* Mobile: compact icon+title row with price chip right; Desktop: stacked editorial card */}
+                                  <div className="relative z-10 flex w-full items-center gap-3 pr-7 sm:block sm:pr-0">
+                                    <span
+                                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] transition-all duration-200 sm:h-11 sm:w-11 sm:rounded-[13px] ${
+                                        selected
+                                          ? 'bg-gradient-to-br from-[#2DD4BF] to-[#22D3EE] text-[#0B0F14] shadow-[0_0_20px_rgba(45,212,191,0.42)] brightness-110'
+                                          : 'bg-gradient-to-br from-[#2DD4BF]/20 to-[#22D3EE]/12 text-[#2DD4BF] ring-1 ring-white/[0.08] group-hover:from-[#2DD4BF]/30 group-hover:to-[#22D3EE]/22'
+                                      }`}
+                                    >
+                                      <Icon className="h-5 w-5" aria-hidden="true" />
+                                    </span>
 
-                                  <span className="font-display relative z-10 mt-3.5 pr-6 text-[16px] font-bold text-[#F4F1EA]">
-                                    {lang === 'bn' ? item.labelBn : item.labelEn}
-                                  </span>
-                                  <p className="relative z-10 mt-1 text-[12.5px] leading-relaxed text-[#9AA7B0]">
+                                    <span className="font-display min-w-0 flex-1 text-[15.5px] font-bold leading-snug text-[#F4F1EA] sm:mt-3.5 sm:block sm:pr-6 sm:text-[16px]">
+                                      {lang === 'bn' ? item.labelBn : item.labelEn}
+                                    </span>
+
+                                    {base > 0 && (
+                                      <span className="font-display inline-flex shrink-0 items-center rounded-full border border-[#E9A426]/30 bg-[#E9A426]/10 px-2.5 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums sm:hidden">
+                                        {formatTaka(base)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <p className="relative z-10 mt-2 text-[12.5px] leading-relaxed text-[#9AA7B0] sm:mt-1">
                                     {lang === 'bn' ? item.descBn : item.descEn}
                                   </p>
 
                                   {base > 0 && (
-                                    <span className="relative z-10 mt-auto block pt-3.5">
+                                    <span className="relative z-10 mt-auto hidden pt-3.5 sm:block">
                                       <span className="font-display inline-flex items-center rounded-full border border-[#E9A426]/30 bg-[#E9A426]/10 px-2.5 py-0.5 text-[12.5px] font-bold text-[#E9A426] tabular-nums">
                                         {formatTaka(base)}
                                       </span>
@@ -1023,7 +1033,7 @@ export function QuoteBuilderSection() {
                           })}
                         </motion.div>
 
-                        <div className="mt-8 flex justify-end">
+                        <div className="mt-8 hidden justify-end lg:flex">
                           <QuoteMagneticButton>
                             <button
                               type="button"
@@ -1128,12 +1138,12 @@ export function QuoteBuilderSection() {
                                     <FeatIcon className="h-5 w-5" aria-hidden="true" />
                                   </span>
 
-                                  <div className="relative z-10 min-w-0 flex-1 pr-6">
-                                    <span className="font-display block text-[15px] font-bold leading-snug text-[#F4F1EA]">
+                                  <div className="relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2 pr-6">
+                                    <span className="font-display block text-[14.5px] font-bold leading-snug text-[#F4F1EA] sm:text-[15px]">
                                       {lang === 'bn' ? feat.labelBn : feat.labelEn}
                                     </span>
                                     {feat.price > 0 && (
-                                      <span className="font-display mt-1 inline-flex rounded-full border border-[#E9A426]/30 bg-[#E9A426]/10 px-2 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums">
+                                      <span className="font-display inline-flex shrink-0 rounded-full border border-[#E9A426]/30 bg-[#E9A426]/10 px-2 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums">
                                         +{formatTaka(feat.price)}
                                       </span>
                                     )}
@@ -1144,7 +1154,7 @@ export function QuoteBuilderSection() {
                           })}
                         </motion.div>
 
-                        <div className="mt-8 flex items-center justify-between gap-3">
+                        <div className="mt-8 hidden items-center justify-between gap-3 lg:flex">
                           <button
                             type="button"
                             onClick={() => goToStep(1)}
@@ -1211,7 +1221,7 @@ export function QuoteBuilderSection() {
                               data-testid="quote-timeline-normal"
                               aria-pressed={timeline === 'normal'}
                               onClick={() => setTimeline('normal')}
-                              className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-5 text-left transition-colors duration-200 ${
+                              className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-4 text-left transition-colors duration-200 sm:p-5 ${
                                 timeline === 'normal'
                                   ? 'bg-[rgba(16,28,32,0.96)]'
                                   : 'bg-[#0B0F14]/92 hover:bg-[#10171E]'
@@ -1237,19 +1247,21 @@ export function QuoteBuilderSection() {
                                 )}
                               </AnimatePresence>
 
-                              <span
-                                className={`relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-[13px] transition-all duration-200 ${
-                                  timeline === 'normal'
-                                    ? 'bg-gradient-to-br from-[#2DD4BF] to-[#22D3EE] text-[#0B0F14] shadow-[0_0_20px_rgba(45,212,191,0.4)] brightness-110'
-                                    : 'bg-gradient-to-br from-[#2DD4BF]/20 to-[#22D3EE]/12 text-[#2DD4BF] ring-1 ring-white/[0.08]'
-                                }`}
-                              >
-                                <Clock className="h-5 w-5" aria-hidden="true" />
-                              </span>
-                              <span className="font-display relative z-10 mt-4 text-[17px] font-bold text-[#F4F1EA]">
-                                {lang === 'bn' ? 'সাধারণ টাইমলাইন' : 'Standard Timeline'}
-                              </span>
-                              <p className="relative z-10 mt-1.5 text-[13px] leading-relaxed text-[#9AA7B0]">
+                              <div className="relative z-10 flex w-full items-center gap-3 pr-7 sm:block sm:pr-0">
+                                <span
+                                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] transition-all duration-200 sm:h-11 sm:w-11 sm:rounded-[13px] ${
+                                    timeline === 'normal'
+                                      ? 'bg-gradient-to-br from-[#2DD4BF] to-[#22D3EE] text-[#0B0F14] shadow-[0_0_20px_rgba(45,212,191,0.4)] brightness-110'
+                                      : 'bg-gradient-to-br from-[#2DD4BF]/20 to-[#22D3EE]/12 text-[#2DD4BF] ring-1 ring-white/[0.08]'
+                                  }`}
+                                >
+                                  <Clock className="h-5 w-5" aria-hidden="true" />
+                                </span>
+                                <span className="font-display text-[16px] font-bold text-[#F4F1EA] sm:mt-4 sm:block sm:text-[17px]">
+                                  {lang === 'bn' ? 'সাধারণ টাইমলাইন' : 'Standard Timeline'}
+                                </span>
+                              </div>
+                              <p className="relative z-10 mt-2 text-[13px] leading-relaxed text-[#9AA7B0] sm:mt-1.5">
                                 {lang === 'bn'
                                   ? 'নিয়মিত শিডিউলে ধাপে ধাপে ডেলিভারি (অতিরিক্ত চার্জ নেই)।'
                                   : 'Regular step-by-step schedule (no rush fee).'}
@@ -1274,7 +1286,7 @@ export function QuoteBuilderSection() {
                               data-testid="quote-timeline-urgent"
                               aria-pressed={timeline === 'urgent'}
                               onClick={() => setTimeline('urgent')}
-                              className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-5 text-left transition-colors duration-200 ${
+                              className={`quote-card-shine group relative flex h-full w-full cursor-pointer flex-col items-start rounded-[17px] p-4 text-left transition-colors duration-200 sm:p-5 ${
                                 timeline === 'urgent'
                                   ? 'bg-[rgba(16,28,32,0.96)]'
                                   : 'bg-[#0B0F14]/92 hover:bg-[#10171E]'
@@ -1300,9 +1312,9 @@ export function QuoteBuilderSection() {
                                 )}
                               </AnimatePresence>
 
-                              <div className="relative z-10 flex w-full items-center gap-3">
+                              <div className="relative z-10 flex w-full items-center gap-3 pr-7 sm:pr-0">
                                 <span
-                                  className={`inline-flex h-11 w-11 items-center justify-center rounded-[13px] transition-all duration-200 ${
+                                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] transition-all duration-200 sm:h-11 sm:w-11 sm:rounded-[13px] ${
                                     timeline === 'urgent'
                                       ? 'bg-gradient-to-br from-[#2DD4BF] to-[#22D3EE] text-[#0B0F14] shadow-[0_0_20px_rgba(45,212,191,0.4)] brightness-110'
                                       : 'bg-gradient-to-br from-[#E9A426]/22 to-[#2DD4BF]/12 text-[#E9A426] ring-1 ring-white/[0.08]'
@@ -1310,16 +1322,19 @@ export function QuoteBuilderSection() {
                                 >
                                   <Zap className="h-5 w-5" aria-hidden="true" />
                                 </span>
+                                <span className="font-display min-w-0 flex-1 text-[16px] font-bold text-[#F4F1EA] sm:hidden">
+                                  {lang === 'bn' ? 'জরুরি ডেলিভারি' : 'Urgent Delivery'}
+                                </span>
                                 {calc.hasOwnerPricing && quoteConfig.urgentMultiplier > 1 && (
-                                  <span className="font-display rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2.5 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums">
+                                  <span className="font-display shrink-0 rounded-full border border-[#E9A426]/35 bg-[#E9A426]/12 px-2.5 py-0.5 text-[12px] font-bold text-[#E9A426] tabular-nums">
                                     ×{quoteConfig.urgentMultiplier}
                                   </span>
                                 )}
                               </div>
-                              <span className="font-display relative z-10 mt-4 text-[17px] font-bold text-[#F4F1EA]">
+                              <span className="font-display relative z-10 mt-4 hidden text-[17px] font-bold text-[#F4F1EA] sm:block">
                                 {lang === 'bn' ? 'জরুরি ডেলিভারি' : 'Urgent Delivery'}
                               </span>
-                              <p className="relative z-10 mt-1.5 text-[13px] leading-relaxed text-[#9AA7B0]">
+                              <p className="relative z-10 mt-2 text-[13px] leading-relaxed text-[#9AA7B0] sm:mt-1.5">
                                 {lang === 'bn'
                                   ? 'অগ্রাধিকার ভিত্তিতে দ্রুত সম্পন্ন করার জন্য ডেডিকেটেড ফোকাস।'
                                   : 'Priority turnaround with dedicated focus.'}
@@ -1328,7 +1343,7 @@ export function QuoteBuilderSection() {
                           </motion.div>
                         </motion.div>
 
-                        <div className="mt-8 flex items-center justify-between gap-3">
+                        <div className="mt-8 hidden items-center justify-between gap-3 lg:flex">
                           <button
                             type="button"
                             onClick={() => goToStep(2)}
@@ -1686,21 +1701,28 @@ export function QuoteBuilderSection() {
                   </AnimatePresence>
                 </div>
 
-                {/* MOBILE STICKY BOTTOM PRICE PILL (steps 1-3, clear of right-corner WhatsApp/Chat floats) */}
+                {/* MOBILE STICKY BOTTOM BAR (steps 1-3): Full-width estimate + range directly ABOVE equal-half 52px Back/Next */}
                 {step <= 3 && (
-                  <div className="sticky bottom-3 z-20 mt-6 lg:hidden">
-                    <div className="inline-flex max-w-[calc(100%-74px)] items-center gap-2.5 rounded-full border border-[#2DD4BF]/32 bg-[#0B0F14]/95 px-4 py-2 shadow-[0_14px_34px_rgba(0,0,0,0.62)]">
+                  <div className="sticky bottom-2 z-20 mt-6 space-y-2.5 rounded-[18px] border border-[#2DD4BF]/28 bg-[#0B0F14]/96 p-3 shadow-[0_14px_38px_rgba(0,0,0,0.68)] backdrop-blur-md lg:hidden">
+                    <div className="flex items-center justify-between gap-2.5 border-b border-white/[0.08] pb-2.5">
                       <div className="min-w-0">
                         <span className="block text-[10.5px] font-semibold leading-none text-[#9AA7B0]">
                           {lang === 'bn' ? 'আনুমানিক দাম' : 'Estimated'}
                         </span>
-                        <span className="font-display mt-0.5 block truncate text-[17px] font-extrabold leading-tight text-[#E9A426] tabular-nums">
-                          {calc.hasOwnerPricing
-                            ? formatTaka(rollingEstimate)
-                            : lang === 'bn'
-                              ? 'আলোচনায়'
-                              : 'Custom'}
-                        </span>
+                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="font-display text-[19px] font-extrabold leading-none text-[#E9A426] tabular-nums">
+                            {calc.hasOwnerPricing
+                              ? formatTaka(rollingEstimate)
+                              : lang === 'bn'
+                                ? 'আলোচনায়'
+                                : 'Custom'}
+                          </span>
+                          {calc.hasOwnerPricing && calc.rangeMax > calc.estimatedTotal && (
+                            <span className="font-mono text-[11px] font-medium text-[#9AA7B0] tabular-nums">
+                              ({formatTaka(calc.estimatedTotal)} – {formatTaka(calc.rangeMax)})
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <AnimatePresence mode="popLayout">
@@ -1708,7 +1730,7 @@ export function QuoteBuilderSection() {
                           <motion.span
                             key={`m-${deltaFlash.key}`}
                             initial={staticMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                            animate={{ opacity: [0, 1, 1, 0], y: staticMotion ? 0 : -14 }}
+                            animate={{ opacity: [0, 1, 1, 0], y: staticMotion ? 0 : -12 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: 1, ease: EASE_CURVE }}
                             className={`font-display shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
@@ -1722,6 +1744,37 @@ export function QuoteBuilderSection() {
                           </motion.span>
                         )}
                       </AnimatePresence>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {step > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => goToStep((step - 1) as 1 | 2 | 3)}
+                          className="inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/[0.15] bg-[#12181F] px-4 text-[14.5px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#2DD4BF]/55 hover:text-[#2DD4BF]"
+                        >
+                          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{lang === 'bn' ? 'আগের ধাপ' : 'Back'}</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        data-testid={`quote-next-mobile-${step}`}
+                        onClick={() => goToStep((step + 1) as 2 | 3 | 4)}
+                        className="bg-gradient-accent btn-shine inline-flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[14.5px] font-bold text-[#0B0F14] shadow-[0_8px_24px_rgba(45,212,191,0.3)]"
+                      >
+                        <span>
+                          {step === 3
+                            ? lang === 'bn'
+                              ? 'হিসাব দেখুন'
+                              : 'See Estimate'
+                            : lang === 'bn'
+                              ? 'পরবর্তী ধাপ'
+                              : 'Next Step'}
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      </button>
                     </div>
                   </div>
                 )}

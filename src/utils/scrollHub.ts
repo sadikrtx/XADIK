@@ -139,3 +139,41 @@ export function subscribeScroll(listener: ScrollListener, emitInitial = true): (
     detachIfEmpty();
   };
 }
+
+/**
+ * Fires `true` immediately when scrolling begins and `false` after `idleMs` of stillness.
+ * Reuses the single passive scrollHub listener so floating buttons never add extra listeners.
+ */
+export function subscribeScrollActive(
+  onChange: (active: boolean) => void,
+  idleMs = 200
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let active = false;
+  let lastY = window.scrollY || 0;
+  let idleTimer = 0;
+
+  const unsubscribe = subscribeScroll((snap) => {
+    if (Math.abs(snap.y - lastY) < 1) return;
+    lastY = snap.y;
+    if (!active) {
+      active = true;
+      onChange(true);
+    }
+    if (idleTimer) window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => {
+      idleTimer = 0;
+      active = false;
+      onChange(false);
+    }, idleMs);
+  }, false);
+
+  return () => {
+    if (idleTimer) {
+      window.clearTimeout(idleTimer);
+      idleTimer = 0;
+    }
+    unsubscribe();
+  };
+}
+

@@ -231,10 +231,10 @@ export function StorePage() {
               </div>
             </div>
 
-            {/* Bottom row: Segmented Category Controls + Result count */}
+            {/* Bottom row: Segmented Category Controls (horizontal scroll + fade hint on mobile) + Result count */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div
-                className="flex flex-wrap items-center gap-1 rounded-[12px] border border-white/[0.07] bg-[#0B0F14]/75 p-1"
+                className="no-scrollbar scroll-fade-right-mask flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-[12px] border border-white/[0.07] bg-[#0B0F14]/75 p-1 pr-6 sm:flex-wrap sm:overflow-visible sm:pr-1"
                 role="tablist"
                 aria-label="Categories"
               >
@@ -247,7 +247,7 @@ export function StorePage() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setCategory(chip.id)}
-                      className={`relative min-h-[40px] cursor-pointer whitespace-nowrap rounded-[9px] px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+                      className={`relative min-h-[42px] shrink-0 cursor-pointer whitespace-nowrap rounded-[9px] px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:min-h-[40px] ${
                         active
                           ? 'text-[#2DD4BF]'
                           : 'text-[#9AA7B0] hover:bg-white/[0.04] hover:text-[#F4F1EA]'

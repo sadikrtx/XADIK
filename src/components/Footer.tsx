@@ -17,7 +17,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { useSystemStatus } from '../context/StatusContext';
 import { NAV_ITEMS } from '../i18n/translations';
-import { subscribeScroll } from '../utils/scrollHub';
+import { subscribeScroll, subscribeScrollActive } from '../utils/scrollHub';
 import { sanitizeExternalUrl, SocialRow, WhatsAppIcon } from './SocialIcons';
 
 const EASE_CURVE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -65,8 +65,14 @@ export function Footer() {
 
   const { pathname } = useLocation();
   const isHome = pathname === '/';
+  const hasBottomMobileBar =
+    pathname.startsWith('/product/') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/compare/');
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const [footerInView, setFooterInView] = useState(false);
 
   const phone = settings.contactPhone.trim();
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '';
@@ -84,12 +90,17 @@ export function Footer() {
       setScrollPct((prev) => (prev === pct ? prev : pct));
 
       if (!footerEl) footerEl = document.querySelector('footer');
-      const footerNear = footerEl
-        ? footerEl.getBoundingClientRect().top < snap.vh + 120
-        : false;
+      const footerTop = footerEl ? footerEl.getBoundingClientRect().top : Infinity;
+      const footerNear = footerTop < snap.vh + 120;
+      const inView = footerTop < snap.vh - 24;
+      setFooterInView((prev) => (prev === inView ? prev : inView));
       const shouldShow = footerNear || snap.y > 560;
       setShowBackToTop((prev) => (prev === shouldShow ? prev : shouldShow));
     });
+  }, []);
+
+  useEffect(() => {
+    return subscribeScrollActive(setIsScrolling, 220);
   }, []);
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -129,7 +140,7 @@ export function Footer() {
 
   return (
     <>
-      <footer className="relative overflow-x-clip border-t border-white/[0.08] bg-[#090D12] pt-16 pb-24">
+      <footer className="relative overflow-x-clip border-t border-white/[0.08] bg-[#090D12] pt-16 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-24">
         {/* Subtle teal highlight hairline across top of footer */}
         <div
           aria-hidden="true"
@@ -184,13 +195,13 @@ export function Footer() {
               <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-[#F4F1EA]">
                 {t.footer.quickLinks}
               </h2>
-              <ul className="mt-4 flex flex-col gap-2.5">
+              <ul className="mt-3 flex flex-col gap-0.5 lg:mt-4 lg:gap-2.5">
                 {NAV_ITEMS.map((item) => (
                   <li key={item.id}>
                     {item.href.startsWith('/') ? (
                       <Link
                         to={item.href}
-                        className="footer-link-slide inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                        className="footer-link-slide inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                       >
                         {t.nav[item.id]}
                       </Link>
@@ -198,7 +209,7 @@ export function Footer() {
                       <a
                         href={`/${item.href}`}
                         onClick={(e) => handleNavClick(e, item.href)}
-                        className="footer-link-slide inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                        className="footer-link-slide inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                       >
                         {t.nav[item.id]}
                       </a>
@@ -209,7 +220,7 @@ export function Footer() {
                   <li>
                     <Link
                       to="/blog"
-                      className="footer-link-slide inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                      className="footer-link-slide inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                     >
                       {t.footer.blogLink}
                     </Link>
@@ -218,7 +229,7 @@ export function Footer() {
                 <li>
                   <Link
                     to="/changelog"
-                    className="footer-link-slide inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="footer-link-slide inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {lang === 'bn' ? 'নতুন যা এলো' : 'Changelog'}
                   </Link>
@@ -226,7 +237,7 @@ export function Footer() {
                 <li>
                   <Link
                     to="/status"
-                    className="inline-flex items-center gap-2 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center gap-2 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {aggregateStatus === 'all-up' && (
                       <span
@@ -252,7 +263,7 @@ export function Footer() {
                 <li>
                   <Link
                     to="/affiliate"
-                    className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {lang === 'bn' ? 'অ্যাফিলিয়েট' : 'Affiliate'}
                   </Link>
@@ -260,7 +271,7 @@ export function Footer() {
                 <li>
                   <Link
                     to="/my-purchases"
-                    className="inline-block text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {t.footer.myPurchasesLink}
                   </Link>
@@ -273,12 +284,12 @@ export function Footer() {
               <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-[#F4F1EA]">
                 {t.footer.solutionsTitle}
               </h2>
-              <ul className="mt-4 flex flex-col gap-2.5">
+              <ul className="mt-3 flex flex-col gap-0.5 lg:mt-4 lg:gap-2.5">
                 {FEATURED_SOLUTIONS.map((solution) => (
                   <li key={solution.slug}>
                     <Link
                       to={`/project/${solution.slug}`}
-                      className="group inline-flex items-center gap-1.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                      className="group inline-flex min-h-[44px] items-center gap-1.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                     >
                       <span>{solution.label}</span>
                       <ArrowUpRight
@@ -288,10 +299,10 @@ export function Footer() {
                     </Link>
                   </li>
                 ))}
-                <li className="mt-1.5 border-t border-white/[0.06] pt-2.5">
+                <li className="mt-1.5 border-t border-white/[0.06] pt-2">
                   <Link
                     to="/compare/payverify"
-                    className="inline-block text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {lang === 'bn'
                       ? 'তুলনা: ম্যানুয়াল বনাম PayVerify'
@@ -301,7 +312,7 @@ export function Footer() {
                 <li>
                   <Link
                     to="/compare/xadik-ai"
-                    className="inline-block text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center text-[13.5px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     {lang === 'bn'
                       ? 'তুলনা: মডারেটর বনাম XADIK AI'
@@ -316,11 +327,11 @@ export function Footer() {
               <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-[#F4F1EA]">
                 {t.footer.contact}
               </h2>
-              <div className="mt-4 flex flex-col items-start gap-3">
+              <div className="mt-3 flex flex-col items-start gap-1 lg:mt-4 lg:gap-3">
                 {phone && (
                   <a
                     href={phoneHref}
-                    className="inline-flex items-center gap-2.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center gap-2.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     <Phone className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
                     <span className="tabular-nums">{phone}</span>
@@ -330,7 +341,7 @@ export function Footer() {
                 {email && (
                   <a
                     href={`mailto:${email}`}
-                    className="inline-flex items-center gap-2.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF]"
+                    className="inline-flex min-h-[44px] items-center gap-2.5 text-[14px] text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2DD4BF] lg:min-h-0"
                   >
                     <Mail className="h-4 w-4 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
                     <span className="break-all">{email}</span>
@@ -361,36 +372,36 @@ export function Footer() {
               {`© 2026 ${brandName}. ${t.footer.allRightsReserved}`}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 md:justify-end">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 sm:gap-x-4 md:justify-end">
               <Link
                 to="/privacy"
-                className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                className="inline-flex min-h-[44px] items-center transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:min-h-0"
               >
                 {t.footer.privacy}
               </Link>
-              <span aria-hidden="true" className="text-white/20">·</span>
+              <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
               <Link
                 to="/terms"
-                className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                className="inline-flex min-h-[44px] items-center transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:min-h-0"
               >
                 {t.footer.terms}
               </Link>
-              <span aria-hidden="true" className="text-white/20">·</span>
+              <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
               <Link
                 to="/refund-policy"
-                className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                className="inline-flex min-h-[44px] items-center transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:min-h-0"
               >
                 {t.footer.refundPolicy}
               </Link>
-              <span aria-hidden="true" className="text-white/20">·</span>
+              <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
               <Link
                 to="/sitemap"
-                className="transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+                className="inline-flex min-h-[44px] items-center transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:min-h-0"
               >
                 {t.footer.sitemapLink}
               </Link>
               <span aria-hidden="true" className="hidden text-white/20 sm:inline">·</span>
-              <span className="inline-flex items-center gap-1.5 text-[#9AA7B0]/90">
+              <span className="inline-flex min-h-[44px] items-center gap-1.5 text-[#9AA7B0]/90 lg:min-h-0">
                 {payverify.enabled ? (
                   <>
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" aria-hidden="true" />
@@ -405,26 +416,10 @@ export function Footer() {
               </span>
             </div>
           </motion.div>
-
-          {/* Mobile Back-to-top button (hidden on desktop where floating progress ring sits cleanly bottom-right) */}
-          <motion.div
-            variants={itemVariants}
-            className="mt-6 flex justify-center lg:hidden"
-          >
-            <button
-              type="button"
-              onClick={handleBackToTop}
-              aria-label={lang === 'bn' ? 'উপরে ফিরে যান' : 'Back to top'}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#0E141B]/90 px-4 text-[12.5px] font-semibold text-[#F4F1EA] transition-colors duration-200 hover:border-[#2DD4BF]/60 hover:text-[#2DD4BF]"
-            >
-              <ArrowUp className="h-3.5 w-3.5 text-[#2DD4BF]" aria-hidden="true" />
-              <span>{lang === 'bn' ? 'উপরে ফিরে যান' : 'Back to top'}</span>
-            </button>
-          </motion.div>
         </motion.div>
       </footer>
 
-      {/* Back-to-top button with live circular SVG scroll-progress ring: stacked cleanly bottom-right above WhatsApp (and scene counter on home) */}
+      {/* Back-to-top button with live circular SVG scroll-progress ring: right stack directly above WhatsApp on mobile & desktop */}
       <AnimatePresence>
         {showBackToTop && (
           <motion.button
@@ -435,8 +430,14 @@ export function Footer() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: 10 }}
             transition={{ duration: 0.24, ease: EASE_CURVE }}
-            className={`fixed right-6 z-30 hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:inline-flex ${
-              isHome ? 'bottom-[136px]' : 'bottom-[92px]'
+            className={`fixed right-3 z-40 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0E141B]/95 text-[#F4F1EA] shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-[bottom,opacity,transform,border-color,color] duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] sm:right-4 lg:right-6 lg:h-11 lg:w-11 ${
+              isScrolling ? 'opacity-45 scale-90 lg:opacity-100 lg:scale-100' : 'opacity-100 scale-100'
+            } ${
+              hasBottomMobileBar && !footerInView
+                ? 'bottom-[calc(146px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
+                : isHome
+                  ? 'bottom-[calc(74px+env(safe-area-inset-bottom))] lg:bottom-[136px]'
+                  : 'bottom-[calc(74px+env(safe-area-inset-bottom))] lg:bottom-[92px]'
             }`}
           >
             <svg

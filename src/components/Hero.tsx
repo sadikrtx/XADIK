@@ -550,7 +550,7 @@ export function Hero() {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.52, delay: 0.24, ease: KINETIC_EASE }}
-              className="mt-4 max-w-[520px] text-[15px] leading-[1.6] text-[#9AA7B0] sm:mt-5 sm:text-[16.5px]"
+              className="mt-4 max-w-[46ch] text-[15px] leading-[1.6] text-[#9AA7B0] [text-wrap:balance] sm:mt-5 sm:max-w-[520px] sm:text-[16.5px]"
             >
               {heroSubtitle}
             </motion.p>
@@ -582,39 +582,39 @@ export function Hero() {
               </MagneticAnchor>
             </motion.div>
 
-            {/* Redesigned Stats Row — NO Total Orders, reserved height, crisp dividers */}
-            <div className="mt-7 grid min-h-[68px] grid-cols-3 divide-x divide-white/[0.08] border-t border-white/[0.08] pt-6 sm:mt-9 lg:mt-10">
-              <div className="min-w-0 pr-3 sm:pr-5" data-metric-id="products">
-                <div className="font-display text-[24px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
+            {/* Redesigned Stats Row — NO Total Orders, reserved height, crisp dividers, tight 2-line mobile labels */}
+            <div className="mt-7 grid min-h-[72px] grid-cols-3 divide-x divide-white/[0.08] border-t border-white/[0.08] pt-6 sm:mt-9 sm:min-h-[68px] lg:mt-10">
+              <div className="min-w-0 pr-2.5 sm:pr-5" data-metric-id="products">
+                <div className="font-display text-[23px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
                   <HeroStatCount
                     target={activeProductsCount}
                     lang={lang}
                     instant={prefersReducedMotion}
                   />
                 </div>
-                <p className="mt-2 truncate text-[11.5px] leading-snug text-[#9AA7B0] sm:text-[13px]">
+                <p className="mt-2 line-clamp-2 text-[11px] leading-[1.3] text-[#9AA7B0] [text-wrap:balance] sm:line-clamp-none sm:truncate sm:text-[13px] sm:leading-snug">
                   {statsLabels.products}
                 </p>
               </div>
 
-              <div className="min-w-0 px-3 sm:px-5" data-metric-id="projects">
-                <div className="font-display text-[24px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
+              <div className="min-w-0 px-2.5 sm:px-5" data-metric-id="projects">
+                <div className="font-display text-[23px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
                   <HeroStatCount
                     target={activeProjectsCount}
                     lang={lang}
                     instant={prefersReducedMotion}
                   />
                 </div>
-                <p className="mt-2 truncate text-[11.5px] leading-snug text-[#9AA7B0] sm:text-[13px]">
+                <p className="mt-2 line-clamp-2 text-[11px] leading-[1.3] text-[#9AA7B0] [text-wrap:balance] sm:line-clamp-none sm:truncate sm:text-[13px] sm:leading-snug">
                   {statsLabels.projects}
                 </p>
               </div>
 
-              <div className="min-w-0 pl-3 sm:pl-5" data-metric-id="support">
-                <div className="font-display text-[24px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
+              <div className="min-w-0 pl-2.5 sm:pl-5" data-metric-id="support">
+                <div className="font-display text-[23px] font-extrabold leading-none text-[#F4F1EA] tabular-nums sm:text-[30px]">
                   {statsLabels.supportVal}
                 </div>
-                <p className="mt-2 truncate text-[11.5px] leading-snug text-[#9AA7B0] sm:text-[13px]">
+                <p className="mt-2 line-clamp-2 text-[11px] leading-[1.3] text-[#9AA7B0] [text-wrap:balance] sm:line-clamp-none sm:truncate sm:text-[13px] sm:leading-snug">
                   {statsLabels.support}
                 </p>
               </div>

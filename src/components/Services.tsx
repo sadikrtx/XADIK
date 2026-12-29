@@ -45,52 +45,52 @@ const SERVICE_EXAMPLE_LINKS: Record<
 function ServiceMiniSchematic({ id }: { id: ServiceItemCopy['id'] }) {
   if (id === 'webApp') {
     return (
-      <div aria-hidden="true" className="mt-5 grid grid-cols-3 gap-2 opacity-80">
-        <div className="col-span-3 flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0B0F14]/70 px-2.5 py-2">
+      <div aria-hidden="true" className="mt-3 grid grid-cols-3 gap-1.5 opacity-80 lg:mt-5 lg:gap-2">
+        <div className="col-span-3 flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0B0F14]/70 px-2.5 py-1.5 lg:py-2">
           <span className="h-1.5 w-1.5 rounded-full bg-[#2DD4BF]/70" />
           <span className="h-1.5 w-10 rounded-full bg-white/[0.18]" />
           <span className="ml-auto h-1.5 w-6 rounded-full bg-[#22D3EE]/45" />
         </div>
-        <div className="h-9 rounded-lg border border-white/[0.07] bg-white/[0.03]" />
-        <div className="col-span-2 h-9 rounded-lg border border-[#2DD4BF]/25 bg-[#2DD4BF]/[0.07]" />
+        <div className="h-6 rounded-lg border border-white/[0.07] bg-white/[0.03] lg:h-9" />
+        <div className="col-span-2 h-6 rounded-lg border border-[#2DD4BF]/25 bg-[#2DD4BF]/[0.07] lg:h-9" />
       </div>
     );
   }
   if (id === 'aiAgent') {
     return (
-      <div aria-hidden="true" className="mt-5 space-y-2 opacity-85">
-        <div className="w-3/4 rounded-xl rounded-bl-sm border border-white/[0.08] bg-white/[0.04] px-3 py-2">
+      <div aria-hidden="true" className="mt-3 space-y-1.5 opacity-85 lg:mt-5 lg:space-y-2">
+        <div className="w-3/4 rounded-xl rounded-bl-sm border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5 lg:px-3 lg:py-2">
           <span className="block h-1.5 w-full rounded-full bg-white/[0.2]" />
         </div>
-        <div className="ml-auto w-4/5 rounded-xl rounded-br-sm border border-[#2DD4BF]/30 bg-[#2DD4BF]/[0.09] px-3 py-2">
+        <div className="ml-auto w-4/5 rounded-xl rounded-br-sm border border-[#2DD4BF]/30 bg-[#2DD4BF]/[0.09] px-2.5 py-1.5 lg:px-3 lg:py-2">
           <span className="block h-1.5 w-11/12 rounded-full bg-[#2DD4BF]/65" />
-          <span className="mt-1.5 block h-1.5 w-2/3 rounded-full bg-[#22D3EE]/45" />
+          <span className="mt-1 block h-1.5 w-2/3 rounded-full bg-[#22D3EE]/45 lg:mt-1.5" />
         </div>
       </div>
     );
   }
   if (id === 'ecommerce') {
     return (
-      <div aria-hidden="true" className="mt-5 grid grid-cols-3 gap-2 opacity-85">
+      <div aria-hidden="true" className="mt-3 grid grid-cols-3 gap-1.5 opacity-85 lg:mt-5 lg:gap-2">
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="rounded-lg border border-white/[0.07] bg-[#0B0F14]/70 p-2"
+            className="rounded-lg border border-white/[0.07] bg-[#0B0F14]/70 p-1.5 lg:p-2"
           >
-            <div className="h-5 rounded bg-gradient-to-br from-[#2DD4BF]/20 to-transparent" />
-            <div className="mt-2 h-1.5 w-3/4 rounded-full bg-white/[0.2]" />
+            <div className="h-3.5 rounded bg-gradient-to-br from-[#2DD4BF]/20 to-transparent lg:h-5" />
+            <div className="mt-1.5 h-1.5 w-3/4 rounded-full bg-white/[0.2] lg:mt-2" />
           </div>
         ))}
       </div>
     );
   }
   return (
-    <div aria-hidden="true" className="mt-5 space-y-2 opacity-85">
-      <div className="flex items-center gap-2.5 rounded-lg border border-[#2DD4BF]/30 bg-[#2DD4BF]/[0.08] px-3 py-2">
+    <div aria-hidden="true" className="mt-3 space-y-1.5 opacity-85 lg:mt-5 lg:space-y-2">
+      <div className="flex items-center gap-2 rounded-lg border border-[#2DD4BF]/30 bg-[#2DD4BF]/[0.08] px-2.5 py-1.5 lg:gap-2.5 lg:px-3 lg:py-2">
         <Check className="h-3.5 w-3.5 shrink-0 text-[#2DD4BF]" strokeWidth={2.5} />
         <span className="h-1.5 flex-1 rounded-full bg-[#2DD4BF]/55" />
       </div>
-      <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-[#0B0F14]/70 px-3 py-2">
+      <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0B0F14]/70 px-2.5 py-1.5 lg:gap-2.5 lg:px-3 lg:py-2">
         <span className="h-2 w-2 shrink-0 rounded-full bg-[#E9A426]/80" />
         <span className="h-1.5 w-2/3 rounded-full bg-white/[0.18]" />
       </div>
@@ -137,15 +137,15 @@ function ServiceMiniVisual({ service, reducedMotion }: MiniVisualCardProps) {
           : `perspective(800px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
         transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
-      className="relative overflow-hidden rounded-[20px] border border-white/[0.09] bg-gradient-to-br from-[#131C24] via-[#0F161D] to-[#0B0F14] p-5 shadow-[0_18px_44px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]"
+      className="relative overflow-hidden rounded-[18px] border border-white/[0.09] bg-gradient-to-br from-[#131C24] via-[#0F161D] to-[#0B0F14] p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] lg:rounded-[20px] lg:p-5"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.22)_0%,transparent_70%)] blur-xl"
+        className="pointer-events-none absolute -top-10 -right-10 h-24 w-24 rounded-full bg-[radial-gradient(circle,rgba(45,212,191,0.22)_0%,transparent_70%)] blur-xl lg:h-32 lg:w-32"
       />
       <div className="relative flex items-center justify-between gap-3">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#2DD4BF]/25 bg-[#2DD4BF]/12 text-[#2DD4BF] shadow-[0_0_24px_rgba(45,212,191,0.18)]">
-          <Icon className="h-6 w-6" aria-hidden="true" />
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#2DD4BF]/25 bg-[#2DD4BF]/12 text-[#2DD4BF] shadow-[0_0_24px_rgba(45,212,191,0.18)] lg:h-12 lg:w-12 lg:rounded-[14px]">
+          <Icon className="h-5 w-5 lg:h-6 lg:w-6" aria-hidden="true" />
         </div>
         <span className="h-1.5 w-1.5 rounded-full bg-[#E9A426]/80" aria-hidden="true" />
       </div>

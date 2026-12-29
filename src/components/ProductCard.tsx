@@ -381,7 +381,7 @@ export function ProductCard({
 
             <Link
               to={detailPath}
-              className="footer-link-slide shrink-0 py-1.5 text-[13px] font-semibold whitespace-nowrap text-[#9AA7B0] transition-colors duration-200 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              className="footer-link-slide inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[12px] border border-white/[0.12] px-3.5 text-[13px] font-semibold whitespace-nowrap text-[#F4F1EA]/85 transition-colors duration-200 hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] lg:min-h-0 lg:rounded-none lg:border-0 lg:px-0 lg:py-1.5 lg:text-[#9AA7B0]"
             >
               {lang === 'bn' ? 'বিস্তারিত' : 'Details'}
             </Link>

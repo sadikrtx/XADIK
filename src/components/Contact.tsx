@@ -233,7 +233,7 @@ export function Contact() {
           {/* Giant Kinetic Finale Headline + Magnetic CTAs */}
           <div className="max-w-[900px]">
             <p className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold tracking-[0.06em] text-[#2DD4BF]">
-              <span className="font-mono text-[#2DD4BF]/90 tabular-nums">09</span>
+              <span className="font-mono text-[#2DD4BF]/90 tabular-nums">10</span>
               <span aria-hidden="true" className="h-px w-5 bg-[#2DD4BF]/55" />
               <span>{t.contact.eyebrow}</span>
             </p>

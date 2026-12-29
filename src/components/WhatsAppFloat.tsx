@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { trackPublicEvent } from '../services/brandSeoService';
 import { buildWhatsAppLink } from '../utils/format';
-import { subscribeScroll } from '../utils/scrollHub';
+import { subscribeScroll, subscribeScrollActive } from '../utils/scrollHub';
 import { WhatsAppIcon } from './SocialIcons';
 
 const DEFAULT_WHATSAPP_URL = 'https://wa.me/8801887713212';
@@ -27,6 +27,7 @@ export function WhatsAppFloat() {
   const [hasTapped, setHasTapped] = useState<boolean>(() => readHasTapped());
   const [isHovered, setIsHovered] = useState(false);
   const [footerInView, setFooterInView] = useState(false);
+  const [isScrolling, setIsScrolling] = useState(false);
 
   const isAdmin = pathname.startsWith('/admin');
   const hasBottomMobileBar =
@@ -52,6 +53,11 @@ export function WhatsAppFloat() {
     });
   }, [isAdmin, hasBottomMobileBar, pathname]);
 
+  useEffect(() => {
+    if (isAdmin) return;
+    return subscribeScrollActive(setIsScrolling, 220);
+  }, [isAdmin]);
+
   // Never render inside /admin
   if (isAdmin) {
     return null;
@@ -62,11 +68,15 @@ export function WhatsAppFloat() {
     buildWhatsAppLink(rawBase, t.whatsappFloat.prefillMessage) ||
     `${DEFAULT_WHATSAPP_URL}?text=${encodeURIComponent(t.whatsappFloat.prefillMessage)}`;
 
-  // Lift cleanly above sticky mobile buy bar on product/checkout pages, and settle into the footer's pb-24 safe zone once footer enters view
+  // Lift cleanly above sticky mobile buy bar on product/checkout pages, respect iOS safe-area-inset-bottom
   const positionClass =
     hasBottomMobileBar && !footerInView
-      ? 'bottom-[90px] right-3 sm:right-4 lg:bottom-6 lg:right-6'
-      : 'bottom-4 right-3 sm:bottom-6 sm:right-6';
+      ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] right-3 sm:right-4 lg:bottom-6 lg:right-6'
+      : 'bottom-[calc(16px+env(safe-area-inset-bottom))] right-3 sm:bottom-6 sm:right-6';
+
+  const scrollDimClass = isScrolling
+    ? 'opacity-45 scale-90 lg:opacity-100 lg:scale-100'
+    : 'opacity-100 scale-100';
 
   const handleTap = () => {
     void trackPublicEvent({
@@ -87,7 +97,7 @@ export function WhatsAppFloat() {
 
   return (
     <div
-      className={`fixed z-40 flex items-center gap-2.5 transition-[bottom] duration-200 ${positionClass}`}
+      className={`fixed z-40 flex items-center gap-2.5 transition-[bottom,opacity,transform] duration-200 ${positionClass} ${scrollDimClass}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >

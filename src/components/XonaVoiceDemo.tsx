@@ -899,25 +899,25 @@ export function XonaVoiceDemo({ variant = 'section', endpointOverride }: XonaVoi
               onClick={() => setMockMuted((m) => !m)}
               aria-label={mockMuted ? (lang === 'bn' ? 'আনমিউট' : 'Unmute') : (lang === 'bn' ? 'মিউট' : 'Mute')}
               aria-pressed={mockMuted}
-              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-transform duration-150 hover:scale-105 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
+              className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border transition-transform duration-150 hover:scale-105 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
                 mockMuted
                   ? 'border-[#E9A426]/45 bg-[#E9A426]/14 text-[#E9A426]'
                   : 'border-white/[0.12] bg-[#0B0F14] text-[#F4F1EA] hover:border-[#2DD4BF]/50 hover:text-[#2DD4BF]'
               }`}
             >
               {mockMuted ? (
-                <VolumeX className="h-4 w-4" aria-hidden="true" />
+                <VolumeX className="h-4.5 w-4.5" aria-hidden="true" />
               ) : (
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
+                <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
               )}
             </button>
             <button
               type="button"
               onClick={isCallActive ? handleEndCall : () => setPreviewListening(false)}
               aria-label={lang === 'bn' ? 'কল শেষ করুন' : 'End call'}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#F87171]/40 bg-[#F87171]/16 text-[#F87171] transition-transform duration-150 hover:scale-105 hover:bg-[#F87171]/25 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F87171]"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#F87171]/40 bg-[#F87171]/16 text-[#F87171] transition-transform duration-150 hover:scale-105 hover:bg-[#F87171]/25 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F87171]"
             >
-              <PhoneOff className="h-4 w-4" aria-hidden="true" />
+              <PhoneOff className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           </div>
         </div>

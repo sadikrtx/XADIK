@@ -181,18 +181,18 @@ function SliderInputPair({
       transition={{ duration: staticMotion ? 0 : 0.36, delay: staticMotion ? 0 : delay, ease: MOTION_EASE }}
       className="rounded-[18px] border border-white/[0.07] bg-[#0B0F14]/72 p-4 transition-colors duration-200 hover:border-white/[0.14] sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2.5">
         <label
           htmlFor={id}
-          className={`text-[14px] font-semibold transition-colors duration-200 ${
+          className={`min-w-0 flex-1 text-[13.5px] font-semibold leading-snug transition-colors duration-200 sm:text-[14px] ${
             focused || dragging ? 'text-[#2DD4BF]' : 'text-[#F4F1EA]'
           }`}
         >
           {label}
         </label>
 
-        {/* Numeric Input with Focus Glow + Floating Micro-label */}
-        <div className="relative flex items-center gap-1.5">
+        {/* Numeric Input with Focus Glow, centered digits, and hidden native spinners */}
+        <div className="relative flex shrink-0 items-center gap-1.5">
           <div className="relative">
             <span
               aria-hidden="true"
@@ -219,10 +219,14 @@ function SliderInputPair({
                 }
                 onChange(Math.min(max, raw));
               }}
-              className="w-[104px] rounded-[12px] border border-white/[0.12] bg-[#070B0F] px-3 py-2 text-right font-mono text-[15px] font-bold text-[#F4F1EA] tabular-nums transition-[border-color,box-shadow] duration-200 focus:border-[#2DD4BF] focus:shadow-[0_0_0_3px_rgba(45,212,191,0.2)] focus:outline-none"
+              className="no-number-spinner w-[88px] rounded-[12px] border border-white/[0.12] bg-[#070B0F] px-2.5 py-2 text-center font-mono text-[15px] font-bold text-[#F4F1EA] tabular-nums transition-[border-color,box-shadow] duration-200 focus:border-[#2DD4BF] focus:shadow-[0_0_0_3px_rgba(45,212,191,0.2)] focus:outline-none sm:w-[104px] sm:px-3"
             />
           </div>
-          {unit && <span className="text-[12.5px] font-medium text-[#9AA7B0]">{unit}</span>}
+          {unit && (
+            <span className="whitespace-nowrap text-[12px] font-medium text-[#9AA7B0] sm:text-[12.5px]">
+              {unit}
+            </span>
+          )}
         </div>
       </div>
 
@@ -283,8 +287,8 @@ function SliderInputPair({
         />
       </div>
 
-      {/* Step Ticks */}
-      <div className="mt-2.5 flex items-center justify-between px-0.5 font-mono text-[10.5px] text-[#9AA7B0]/65 tabular-nums">
+      {/* Step Ticks (same baseline min/max) */}
+      <div className="mt-2.5 flex items-baseline justify-between px-0.5 font-mono text-[10.5px] leading-none text-[#9AA7B0]/65 tabular-nums">
         {tickMarks.map((ratio) => {
           const tickVal = Math.round((min + (max - min) * ratio) * 100) / 100;
           const isEdge = ratio === 0 || ratio === 1;

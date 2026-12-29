@@ -18,8 +18,8 @@ export interface StoryChapter {
 }
 
 /**
- * Exact 9-chapter journey order matching the live Home page sections.
- * Chapter numbers always stay Latin mono ("01" .. "09"); labels translate BN/EN.
+ * Exact 10-chapter journey order matching the live Home page sections.
+ * Chapter numbers always stay Latin mono ("01" .. "10"); labels translate BN/EN.
  */
 export const HOME_CHAPTERS: readonly StoryChapter[] = [
   { id: 'home', triggerId: 'home', num: '01', labelBn: 'হিরো', labelEn: 'Hero' },
@@ -30,7 +30,8 @@ export const HOME_CHAPTERS: readonly StoryChapter[] = [
   { id: 'store', triggerId: 'store', num: '06', labelBn: 'স্টোর', labelEn: 'Store' },
   { id: 'about', triggerId: 'about', num: '07', labelBn: 'আমার সম্পর্কে', labelEn: 'About' },
   { id: 'process', triggerId: 'process', num: '08', labelBn: 'প্রসেস', labelEn: 'Process' },
-  { id: 'faq', triggerId: 'faq', num: '09', labelBn: 'FAQ / যোগাযোগ', labelEn: 'FAQ / Contact' },
+  { id: 'faq', triggerId: 'faq', num: '09', labelBn: 'FAQ', labelEn: 'FAQ' },
+  { id: 'contact', triggerId: 'contact', num: '10', labelBn: 'যোগাযোগ', labelEn: 'Contact' },
 ];
 
 const TOTAL_CHAPTERS_LABEL = String(HOME_CHAPTERS.length).padStart(2, '0');

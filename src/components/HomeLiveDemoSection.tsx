@@ -253,11 +253,11 @@ export function HomeLiveDemoSection() {
           </motion.p>
         </div>
 
-        {/* Mobile Horizontal Scroll Pill Tabs (stacked above phone on < lg) */}
+        {/* Mobile Horizontal Scroll Pill Tabs (stacked above phone on < lg, subtle right fade hint) */}
         <div
           role="tablist"
           aria-label={lang === 'bn' ? 'প্রোডাক্ট নির্বাচন করুন' : 'Select product demo'}
-          className="no-scrollbar -mx-4 mt-8 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:justify-center sm:px-0 lg:hidden"
+          className="no-scrollbar scroll-fade-right-mask -mx-4 mt-8 flex items-center gap-2 overflow-x-auto px-4 pr-12 pb-1 sm:mx-0 sm:justify-center sm:px-0 lg:hidden"
         >
           {demoProducts.map((item) => {
             const selected = item.slug === activeProduct.slug;

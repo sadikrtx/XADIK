@@ -503,22 +503,22 @@ export function Portfolio() {
 
         <div
           ref={mobileCarouselRef}
-          className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2"
+          className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-2"
         >
           {projects.map((project, index) => (
             <GalleryPanel
               key={project.slug}
               project={project}
               index={index}
-              className="w-[86vw] max-w-[440px] shrink-0 snap-center"
+              className="w-[85vw] max-w-[360px] shrink-0 snap-center sm:max-w-[440px]"
             />
           ))}
         </div>
 
-        {/* Dots Indicator */}
+        {/* Dots Indicator (>=28px tap target around 8px visual dot) */}
         <div
           aria-label={lang === 'bn' ? 'প্রজেক্ট স্লাইড' : 'Project slides'}
-          className="mt-5 flex items-center justify-center gap-2"
+          className="mt-4 flex items-center justify-center gap-0.5"
         >
           {projects.map((project, index) => {
             const active = index === activeMobileIdx;
@@ -529,12 +529,17 @@ export function Portfolio() {
                 aria-label={`${String(index + 1).padStart(2, '0')} ${project.name}`}
                 aria-current={active ? 'true' : undefined}
                 onClick={() => scrollMobileTo(index)}
-                className={`h-2 cursor-pointer rounded-full transition-all duration-250 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF] ${
-                  active
-                    ? 'w-6 bg-gradient-to-r from-[#2DD4BF] to-[#22D3EE]'
-                    : 'w-2 bg-white/[0.2]'
-                }`}
-              />
+                className="inline-flex min-h-[28px] min-w-[28px] cursor-pointer items-center justify-center rounded-full p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2DD4BF]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`block h-2 rounded-full transition-all duration-250 ${
+                    active
+                      ? 'w-6 bg-gradient-to-r from-[#2DD4BF] to-[#22D3EE]'
+                      : 'w-2 bg-white/[0.24]'
+                  }`}
+                />
+              </button>
             );
           })}
         </div>

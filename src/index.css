@@ -1590,3 +1590,33 @@ html.xadik-tab-hidden .music-eq-bar {
     transform: scaleY(0.75);
   }
 }
+
+/* Prompt 51 — Mobile anchor offset & input/tab polish */
+section[id] {
+  scroll-margin-top: 88px;
+}
+
+.no-number-spinner {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.no-number-spinner::-webkit-outer-spin-button,
+.no-number-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+
+.scroll-fade-right-mask {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
+}
+
+@media (min-width: 1024px) {
+  .scroll-fade-right-mask {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
